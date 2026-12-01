@@ -3,14 +3,17 @@
 [![CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
-> **Project status: v0.2.2 (pre-1.0).**
+> **Project status: v0.3.0 (pre-1.0).**
 >
 > This code is a working systems demonstration of durable task
 > submission, process-level execution, scheduling, and crash recovery.
 > WAL 2.0 makes durability bounded and crash-tested (1,000,000 lifetime
 > tasks, restart every 10,000 tasks, 1 ms recovery), and uncertain
 > non-idempotent outcomes return
-> `TASK_UNKNOWN` instead of being silently retried. It is **not**
+> `TASK_UNKNOWN` instead of being silently retried.
+> v0.3.0 adds fair-share priority scheduling, explicit queue backpressure,
+> worker epochs/fencing, per-worker enrollment credentials, and
+> configurable coordinator endpoints. It is **not**
 > production-ready: capacities are still demo-scale, transport is
 > plaintext, and there is a single coordinator. See
 > [Status and limitations](#status-and-limitations) and
@@ -136,18 +139,19 @@ This section is a summary. The canonical reference is in
 contain any byte, including `|` and newlines. Variable-length string
 fields are encoded as `<len>:<bytes>`, where `<len>` is the byte count.
 
-*   **Submit a task:** `SUBMIT|<len>:<cmd>|<argc>|<len>:<arg1>|...|<idempotent>|<timeout_seconds>`
-*   **Task assignment:** `TASK_ASSIGN|<task_id>|<len>:<cmd>|<argc>|<len>:<arg1>|...|<timeout_seconds>`
+*   **Submit a task:** `SUBMIT|<len>:<cmd>|<argc>|<len>:<arg1>|...|<idempotent>|<timeout_seconds>|<priority>`
+*   **Task assignment:** `TASK_ASSIGN|<task_id>|<len>:<cmd>|<argc>|<len>:<arg1>|...|<timeout_seconds>|<epoch>|<priority>`
 *   **Task acceptance:** `TASK_ACCEPT|<task_id>`
 *   **Result:** `TASK_RESULT|<task_id>|<worker_id>|<exit_status>|<state>`
+*   **Submit acknowledgement:** `SUBMIT_ACK|<task_id>|<backpressure_flag>` (0 = normal, 1 = queue at high-water mark)
 *   **Query:** `QUERY|<task_id>`, answered with `QUERY_RESULT`, `QUERY_PENDING` (queued or in flight), `QUERY_EXPIRED`, or `QUERY_UNKNOWN`
-*   **State codes:** `0=CREATED, 1=RUNNING, 2=COMPLETED, 3=FAILED, 4=TIMED_OUT`
+*   **State codes:** `0=CREATED, 1=RUNNING, 2=COMPLETED, 3=FAILED, 4=TIMED_OUT, 5=UNKNOWN`
 
 `<len>` is the byte count of the field that follows, for example `4:echo`.
-The `idempotent` and `timeout_seconds` trailer fields are optional and
+The `idempotent`, `timeout_seconds`, `priority` (default 0, higher = scheduled first), and `epoch` trailer fields are optional and
 default to `0`.
 
-**Example:** `SUBMIT|4:echo|2|5:hello|5:world|0|0`
+**Example:** `SUBMIT|4:echo|2|5:hello|5:world|0|0|10`
 
 ## Authentication
 
@@ -216,9 +220,11 @@ IDR_INSECURE=1 ./build/worker_agent 1
 **Terminal 3 — submit and query a task**
 
 ```bash
-out=$(IDR_INSECURE=1 ./build/client_submit echo hello world)
+# Submit a task with optional priority (default 0, higher = scheduled first)
+out=$(IDR_INSECURE=1 ./build/client_submit --priority 10 echo hello world)
 printf '%s\n' "$out"
 
+# Parse task_id from SUBMIT_ACK|<task_id>|<backpressure_flag>
 task_id=$(printf '%s\n' "$out" |
   sed -n 's/.*SUBMIT_ACK|\([0-9][0-9]*\).*/\1/p' |
   tail -n 1)
@@ -374,6 +380,17 @@ than live load balancing.
     silently. If that result report itself fails (for example, the
     coordinator is unreachable), the task stays in flight until the
     worker stops heartbeating or the coordinator restarts.
+*   **v0.3.0 scheduling:** Fair-share priority scheduler scans the queue
+    and picks the highest-priority task that fits any available worker,
+    avoiding Head-of-Line blocking. Priority defaults to 0; clients can
+    set it with `--priority`.
+*   **v0.3.0 backpressure:** Queue high-water mark at 80% capacity.
+    `SUBMIT_ACK` returns a backpressure flag (`|0` = normal, `|1` =
+    high-water) so clients can throttle.
+*   **v0.3.0 worker identity:** Per-worker enrollment credentials via
+    `IDR_WORKER_CREDENTIALS_FILE`. Worker epochs/fencing tokens in
+    `TASK_ASSIGN` / `TASK_ACCEPT` / `TASK_RESULT` reject stale results
+    from prior dispatch attempts.
 
 ### Benchmark caveats
 
@@ -387,9 +404,11 @@ multiple measured runs, and percentile reporting. See
 
 ## Roadmap
 
-Phases 0 and 1 are complete. v0.2.0 shipped WAL 2.0, v0.2.1 hardened
-recovery, and v0.2.2 completes the Phase 1 scale evidence. Phase 2 is
-next. The phases and exit criteria are in
+Phases 0, 1, and 2 are complete. v0.2.0 shipped WAL 2.0, v0.2.1 hardened
+recovery, v0.2.2 completes the Phase 1 scale evidence, and v0.3.0
+completes Phase 2 (fair-share scheduling, backpressure, worker
+identity/epochs, configurable endpoints). Phase 3 is next. The phases
+and exit criteria are in
 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 | Phase | Focus |
@@ -399,7 +418,7 @@ next. The phases and exit criteria are in
 
 | 1 | WAL 2.0: snapshots, segments, checksums, recovery policy (done, v0.2.0) |
 
-| 2 | Live scheduling, worker lifecycle, per-worker identity and epochs (in progress, v0.3.0) |
+| 2 | Live scheduling, worker lifecycle, per-worker identity and epochs (done, v0.3.0) |
 
 | 3 | Persistent connections, scale, reproducible benchmarks |
 
