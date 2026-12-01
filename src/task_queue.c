@@ -112,6 +112,17 @@ int is_task_queue_full(struct TaskQueue *queue)
     return queue->count == (int)queue->capacity;
 }
 
+int is_task_queue_high_water(const struct TaskQueue *queue)
+{
+    if (queue == NULL)
+    {
+        return 0;
+    }
+
+    /* High-water mark at 80% capacity */
+    return queue->count >= ((int)queue->capacity * 8) / 10;
+}
+
 int task_queue_peek(const struct TaskQueue *queue,
                     int index,
                     struct Task *task)

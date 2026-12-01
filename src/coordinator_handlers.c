@@ -123,6 +123,25 @@ static int parse_submit(const char *message,
         task->timeout_seconds = (int)timeout;
     }
 
+    /*
+     * Optional trailing field: "<priority>". If absent, defaults to 0.
+     * Only meaningful when the timeout field is present, per the
+     * positional trailing-field rule.
+     */
+    if (*cursor == '|')
+    {
+        cursor++;
+
+        long priority = 0;
+
+        if (!wire_read_int(&cursor, &priority))
+        {
+            return 0;
+        }
+
+        task->priority = (int)priority;
+    }
+
     return 1;
 }
 
@@ -196,6 +215,13 @@ static int build_task_assign(const struct Task *task,
                              task->epoch);
     if (offset == 0) return 0;
 
+    offset = wire_append_delimiter(buffer, buffer_size, offset);
+    if (offset == 0) return 0;
+
+    offset = wire_append_int(buffer, buffer_size, offset,
+                             task->priority);
+    if (offset == 0) return 0;
+
     return 1;
 }
 
@@ -260,6 +286,13 @@ static int build_wal_submit(const struct Task *task,
 
     offset = wire_append_int(buffer, buffer_size, offset,
                              task->timeout_seconds);
+    if (offset == 0) return 0;
+
+    offset = wire_append_delimiter(buffer, buffer_size, offset);
+    if (offset == 0) return 0;
+
+    offset = wire_append_int(buffer, buffer_size, offset,
+                             task->priority);
     if (offset == 0) return 0;
 
     return 1;
@@ -525,6 +558,21 @@ int coordinator_handle_submit(struct Runtime *runtime,
         return 0;
     }
 
+    /*
+     * High-water mark: warn the client that backpressure is building.
+     * The task is still accepted, but the client can use this signal
+     * to throttle submissions.
+     */
+    if (is_task_queue_high_water(&runtime->task_manager->queue))
+    {
+        log_warn("queue_high_water",
+                 "Task queue at high-water mark (%zu/%zu); "
+                 "accepting task %d with backpressure signal.",
+                 runtime->task_manager->queue.count,
+                 runtime->task_manager->queue.capacity,
+                 id);
+    }
+
     char wal_line[NETWORK_MAX_MESSAGE_SIZE];
 
     if (!build_wal_submit(&task, wal_line, sizeof(wal_line)))
@@ -558,11 +606,14 @@ int coordinator_handle_submit(struct Runtime *runtime,
              task.command,
              task.argument_count);
 
+    int high_water = is_task_queue_high_water(&runtime->task_manager->queue);
+
     char response[64];
     int n = snprintf(response,
                      sizeof(response),
-                     "SUBMIT_ACK|%d",
-                     id);
+                     "SUBMIT_ACK|%d|%d",
+                     id,
+                     high_water ? 1 : 0);
 
     if (n <= 0 || (size_t)n >= sizeof(response))
     {

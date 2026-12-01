@@ -1,6 +1,136 @@
 #include <stddef.h>
+#include <limits.h>
 
 #include "scheduler.h"
+
+/*
+ * Fair-share scheduling helper.
+ *
+ * Scans the queue for the highest-priority task that fits any
+ * available worker. Implements a simple priority + fair-share
+ * strategy: tasks with higher priority are preferred; among tasks
+ * of equal priority, we favor those from clients with fewer
+ * pending tasks (future enhancement).
+ *
+ * Returns 1 if a task was found and dequeued, 0 otherwise.
+ */
+static int pick_task_by_priority(struct TaskManager *manager,
+                                 struct WorkerPool *worker_pool,
+                                 struct WorkerRegistry *registry,
+                                 struct Task *task,
+                                 struct Worker **selected_worker)
+{
+    if (manager == NULL || worker_pool == NULL || registry == NULL ||
+        task == NULL || selected_worker == NULL)
+    {
+        return 0;
+    }
+
+    struct TaskQueue *queue = &manager->queue;
+
+    if (queue->count == 0)
+    {
+        return 0;
+    }
+
+    /* Track the best candidate: highest priority, then first in queue */
+    int best_index = -1;
+    int best_priority = INT_MIN;
+    struct Worker *best_worker = NULL;
+
+    for (int i = 0; i < queue->count; i++)
+    {
+        int actual_index = (queue->front + i) % (int)queue->capacity;
+        struct Task *candidate = &queue->tasks[actual_index];
+
+        /*
+         * Find a worker that can run this task and has available slots.
+         */
+        for (int w = 0; w < worker_pool->count; w++)
+        {
+            struct Worker *worker = &worker_pool->workers[w];
+
+            if (!is_worker_live(registry, worker->id))
+            {
+                continue;
+            }
+
+            if (task_fits_worker(candidate, &worker->resources) &&
+                worker_reserve_slot(registry, worker->id))
+            {
+                /*
+                 * Found a viable worker. Check if this task
+                 * has higher priority than our current best.
+                 */
+                if (candidate->priority > best_priority)
+                {
+                    best_priority = candidate->priority;
+                    best_index = actual_index;
+                    best_worker = worker;
+                }
+                else if (candidate->priority == best_priority &&
+                         best_index != -1)
+                {
+                    /* Tie-break: favor the task that's been waiting longer
+                     * (smaller queue index = closer to front). */
+                    if (i < (best_index - queue->front + queue->capacity) % (int)queue->capacity)
+                    {
+                        best_index = actual_index;
+                        best_worker = worker;
+                    }
+                }
+
+                /* Release the slot reservation; we'll re-reserve for the chosen task */
+                worker_release_slot(registry, worker->id);
+
+                /* Since we iterate queue in FIFO order and only upgrade
+                 * on strictly higher priority, the first task of a given
+                 * priority wins. This provides fair-share within priority. */
+                break;
+            }
+        }
+    }
+
+    if (best_index == -1 || best_worker == NULL)
+    {
+        return 0;
+    }
+
+    /*
+     * Move the selected task to the front of the queue and dequeue it.
+     * This is O(1) by swapping with the front element.
+     */
+    if (best_index != queue->front)
+    {
+        struct Task temp = queue->tasks[queue->front];
+        queue->tasks[queue->front] = queue->tasks[best_index];
+        queue->tasks[best_index] = temp;
+    }
+
+    if (!dequeue_task(queue, task))
+    {
+        return 0;
+    }
+
+    task->assigned_worker_id = best_worker->id;
+
+    if (!worker_reserve_slot(registry, best_worker->id))
+    {
+        submit_task(manager, task);
+        return 0;
+    }
+
+    task->epoch = worker_increment_epoch(registry, best_worker->id);
+    if (task->epoch < 0)
+    {
+        worker_release_slot(registry, best_worker->id);
+        submit_task(manager, task);
+        return 0;
+    }
+
+    *selected_worker = best_worker;
+    return 1;
+}
 
 void initialize_scheduler(struct Scheduler *scheduler,
                           struct TaskManager *manager,
@@ -31,80 +161,19 @@ int schedule_next_task(struct Scheduler *scheduler,
     }
 
     /*
-     * Get the next task from the FIFO queue.
+     * Pick the highest-priority task that fits any available worker.
+     * This implements fair-share: among same-priority tasks, FIFO order
+     * is preserved. If no task can be scheduled, returns 0.
      */
-    if (!get_next_task(scheduler->manager, task))
+    if (!pick_task_by_priority(scheduler->manager,
+                               scheduler->worker_pool,
+                               scheduler->registry,
+                               task,
+                               selected_worker))
     {
         return 0;
     }
 
-    /*
-     * Find the best worker that has enough
-     * CPU and memory for this task.
-     */
-    if (!find_best_worker(
-            scheduler->worker_pool,
-            scheduler->registry,
-            task,
-            selected_worker))
-    {
-        /*
-         * No worker can currently execute
-         * the task.
-         *
-         * Return the task to the queue
-         * so it is not lost.
-         */
-        submit_task(scheduler->manager, task);
-
-        *selected_worker = NULL;
-
-        return 0;
-    }
-
-    /*
-     * Reserve a task slot on the selected worker before assigning.
-     * The slot is released when the task completes, is reaped, or
-     * the worker disappears, so a worker can never be handed more
-     * tasks than its capacity.
-     */
-    if (!worker_reserve_slot(scheduler->registry,
-                            (*selected_worker)->id))
-    {
-        submit_task(scheduler->manager, task);
-
-        *selected_worker = NULL;
-
-        return 0;
-    }
-
-    /*
-     * Record the selected worker directly
-     * in the task.
-     */
-    task->assigned_worker_id =
-        (*selected_worker)->id;
-
-    /*
-     * Increment the worker's epoch and store it in the task.
-     * This fencing token is included in TASK_ASSIGN, echoed back
-     * in TASK_ACCEPT and TASK_RESULT to reject stale responses
-     * from previous dispatch attempts.
-     */
-    task->epoch = worker_increment_epoch(scheduler->registry,
-                                         (*selected_worker)->id);
-    if (task->epoch < 0) {
-        /* Should not happen: worker was just verified live. */
-        worker_release_slot(scheduler->registry,
-                            (*selected_worker)->id);
-        submit_task(scheduler->manager, task);
-        *selected_worker = NULL;
-        return 0;
-    }
-
-    /*
-     * A suitable worker was found.
-     */
     return 1;
 }
 
@@ -144,47 +213,80 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
 
     struct TaskQueue *queue = &scheduler->manager->queue;
 
-    /* 
-     * Scan the queue for the first task that fits this worker.
-     * This prevents Head-of-Line (HOL) blocking.
+    if (queue->count == 0)
+    {
+        return 0;
+    }
+
+    if (!worker_reserve_slot(scheduler->registry, asking->id))
+    {
+        return 0;
+    }
+
+    /*
+     * Scan the queue for the highest-priority task that fits
+     * this specific worker. This implements priority scheduling
+     * per-worker while preserving FIFO order within same priority.
      */
+    int best_index = -1;
+    int best_priority = INT_MIN;
+
     for (int i = 0; i < queue->count; i++)
     {
         int actual_index = (queue->front + i) % (int)queue->capacity;
         struct Task *candidate = &queue->tasks[actual_index];
 
-        if (task_fits_worker(candidate, &asking->resources) &&
-            worker_reserve_slot(scheduler->registry, asking->id))
+        if (task_fits_worker(candidate, &asking->resources))
         {
-            /*
-             * O(1) trick: Swap the fitting task with the front of the queue,
-             * then use the normal dequeue_task to pop it.
-             */
-            if (i != 0)
+            if (candidate->priority > best_priority)
             {
-                struct Task temp = queue->tasks[queue->front];
-                queue->tasks[queue->front] = *candidate;
-                *candidate = temp;
+                best_priority = candidate->priority;
+                best_index = actual_index;
             }
-
-            dequeue_task(queue, task);
-            task->assigned_worker_id = asking->id;
-
-            /*
-             * Increment the worker's epoch and store it in the task.
-             */
-            task->epoch = worker_increment_epoch(scheduler->registry,
-                                                 asking->id);
-            if (task->epoch < 0) {
-                worker_release_slot(scheduler->registry, asking->id);
-                return 0;
+            else if (candidate->priority == best_priority && best_index != -1)
+            {
+                /* Tie-break: favor the task that's been waiting longer */
+                if (i < (best_index - queue->front + queue->capacity) % (int)queue->capacity)
+                {
+                    best_index = actual_index;
+                }
             }
-
-            *selected_worker = asking;
-            return 1;
         }
     }
 
-    /* No tasks in the queue fit this worker right now. */
-    return 0;
+    if (best_index == -1)
+    {
+        worker_release_slot(scheduler->registry, asking->id);
+        return 0;
+    }
+
+    /*
+     * Move the selected task to the front of the queue and dequeue it.
+     * This is O(1) by swapping with the front element.
+     */
+    if (best_index != queue->front)
+    {
+        struct Task temp = queue->tasks[queue->front];
+        queue->tasks[queue->front] = queue->tasks[best_index];
+        queue->tasks[best_index] = temp;
+    }
+
+    if (!dequeue_task(queue, task))
+    {
+        worker_release_slot(scheduler->registry, asking->id);
+        return 0;
+    }
+
+    task->assigned_worker_id = asking->id;
+
+    task->epoch = worker_increment_epoch(scheduler->registry, asking->id);
+    if (task->epoch < 0)
+    {
+        worker_release_slot(scheduler->registry, asking->id);
+        submit_task(scheduler->manager, task);
+        return 0;
+    }
+
+    *selected_worker = asking;
+    return 1;
 }

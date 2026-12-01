@@ -99,6 +99,15 @@ struct Task
      */
     int epoch;
 
+    /*
+     * Task priority. Higher values are scheduled first.
+     *
+     * Default is 0. Negative values are allowed but not
+     * recommended. Only meaningful when fair-share scheduling
+     * is enabled (future use).
+     */
+    int priority;
+
     int pid;
     int exit_status;
 };

@@ -4,15 +4,17 @@
  *
  * Usage:
  *   ./build/client_submit [--idempotent] [--timeout SECONDS] \
- *       <command> [args...]
+ *       [--priority VALUE] <command> [args...]
  *
  * Examples:
  *   ./build/client_submit echo hello
  *   ./build/client_submit --idempotent echo hello
  *   ./build/client_submit --timeout 2 sleep 5
  *   ./build/client_submit --idempotent --timeout 2 sleep 5
+ *   ./build/client_submit --priority 10 echo hello
  *
  * timeout_seconds = 0 means no execution timeout.
+ * priority defaults to 0; higher values = higher scheduling priority.
  */
 
 #include <stdio.h>
@@ -36,6 +38,8 @@ int main(int argc, char *argv[])
     int idempotent = 0;
     int timeout_seconds = 0;
     int timeout_specified = 0;
+    int priority = 0;
+    int priority_specified = 0;
     int first_arg = 1;
 
     const char *runtime_address = runtime_connect_host();
@@ -84,6 +88,28 @@ int main(int argc, char *argv[])
             timeout_specified = 1;
             first_arg += 2;
         }
+        else if (strcmp(argv[first_arg], "--priority") == 0)
+        {
+            if (first_arg + 1 >= argc)
+            {
+                fprintf(stderr, "--priority requires value\n");
+                return 2;
+            }
+
+            char *end = NULL;
+            long value = strtol(argv[first_arg + 1], &end, 10);
+
+            if (end == argv[first_arg + 1] || *end != '\0')
+            {
+                fprintf(stderr, "Invalid priority: %s\n",
+                        argv[first_arg + 1]);
+                return 2;
+            }
+
+            priority = (int)value;
+            priority_specified = 1;
+            first_arg += 2;
+        }
         else
         {
             break;
@@ -94,7 +120,7 @@ int main(int argc, char *argv[])
     {
         fprintf(stderr,
                 "Usage: %s [--idempotent] [--timeout SECONDS] "
-                "<command> [args...]\n",
+                "[--priority VALUE] <command> [args...]\n",
                 argv[0]);
         return 2;
     }
@@ -172,11 +198,12 @@ int main(int argc, char *argv[])
 
     /*
      * Append optional trailing fields in protocol order:
-     * idempotent, then timeout_seconds.
+     * idempotent, then timeout_seconds, then priority.
      *
-     * Include both fields when either option was specified.
+     * Include fields when either option was specified, maintaining
+     * positional order.
      */
-    if (idempotent || timeout_specified)
+    if (idempotent || timeout_specified || priority_specified)
     {
         offset = wire_append_delimiter(
             plain, sizeof(plain), offset);
@@ -211,6 +238,24 @@ int main(int argc, char *argv[])
         if (offset == 0)
         {
             fprintf(stderr, "build failed at 10\n");
+            return 1;
+        }
+
+        offset = wire_append_delimiter(
+            plain, sizeof(plain), offset);
+
+        if (offset == 0)
+        {
+            fprintf(stderr, "build failed at 11\n");
+            return 1;
+        }
+
+        offset = wire_append_int(
+            plain, sizeof(plain), offset, priority);
+
+        if (offset == 0)
+        {
+            fprintf(stderr, "build failed at 12\n");
             return 1;
         }
     }
@@ -327,8 +372,37 @@ int main(int argc, char *argv[])
 
     if (strncmp(final_response, "SUBMIT_ACK|", 11) == 0)
     {
-        printf("PASS: task accepted, id=%s\n",
-               final_response + 11);
+        /* Parse task_id and optional backpressure flag */
+        const char *ptr = final_response + 11;
+        int task_id = 0;
+        int backpressure = 0;
+
+        /* Parse task_id */
+        while (*ptr && *ptr != '|')
+        {
+            if (*ptr >= '0' && *ptr <= '9')
+            {
+                task_id = task_id * 10 + (*ptr - '0');
+            }
+            ptr++;
+        }
+
+        /* Parse optional backpressure flag */
+        if (*ptr == '|')
+        {
+            ptr++;
+            if (*ptr == '1')
+            {
+                backpressure = 1;
+            }
+        }
+
+        printf("PASS: task accepted, id=%d", task_id);
+        if (backpressure)
+        {
+            printf(" (BACKPRESSURE)");
+        }
+        printf("\n");
         return 0;
     }
 

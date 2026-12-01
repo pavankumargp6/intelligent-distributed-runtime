@@ -225,6 +225,21 @@ static int parse_task_assign(const char *message,
         task->epoch = 0;
     }
 
+    /*
+     * Priority is optional for backward compatibility.
+     * If not present, default to 0.
+     */
+    long priority = 0;
+    if (wire_read_delimiter(&cursor) &&
+        wire_read_int(&cursor, &priority))
+    {
+        task->priority = (int)priority;
+    }
+    else
+    {
+        task->priority = 0;
+    }
+
     return 1;
 }
 

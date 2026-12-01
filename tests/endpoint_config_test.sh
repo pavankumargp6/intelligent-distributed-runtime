@@ -151,7 +151,7 @@ if ! grep -q "Listening on 127.0.0.1:$PORT" "$COORD_LOG"; then
 fi
 
 SUBMIT_OUT=$(IDR_COORDINATOR_PORT="$PORT" "$CLIENT_BIN" echo endpoint-ok)
-TASK_ID=$(printf '%s\n' "$SUBMIT_OUT" | sed -n 's/^Response: SUBMIT_ACK|\([0-9][0-9]*\)$/\1/p' | head -1)
+TASK_ID=$(printf '%s\n' "$SUBMIT_OUT" | sed -n 's/^Response: SUBMIT_ACK|\([0-9]*\).*/\1/p' | head -1)
 if [ -z "$TASK_ID" ]; then
     echo "FAIL: submit against port $PORT failed: $SUBMIT_OUT"
     cat "$COORD_LOG"
