@@ -99,11 +99,14 @@ connections per task because every request and response uses a new
 connection. Worker polling dominates the churn. Persistent connections
 with proper outgoing queues are future work (Phase 3).
 
+
 The table below is the canonical current result: 4 client processes, 4
 local workers, 1,000 `/bin/true` tasks, default worker poll interval.
 
+
 **Hardware:** WSL2, Ubuntu (Windows 11 host)  
 **Workload:** 1,000 no-op tasks / 4 clients / 4 workers
+
 
 | Metric | p50 (Median) | p95 (Tail) |
 | :--- | :--- | :--- |
