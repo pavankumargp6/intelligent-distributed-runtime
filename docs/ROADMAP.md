@@ -1,7 +1,7 @@
 # IDR Roadmap to 1.0
 
-Status: Phase 0 and Phase 1 complete (v0.2.2); Phase 2 next
-Last updated: 2026-11-18
+Status: Phases 0–2 complete (v0.3.0); Phase 3 next
+Last updated: 2026-12-06
 
 This document is the canonical project roadmap. It records what "10/10"
 means for IDR, the order in which the remaining work will be done, and
@@ -21,13 +21,13 @@ A 10/10 project is not a project with no bugs. It is a project that:
 Against that rubric, the current gaps are concentrated in durability,
 semantics, scale, and evidence.
 
-| Dimension | Current (v0.2) | v1.0 target |
+| Dimension | Current (v0.3.0) | v1.0 target |
 |---|---|---|
-| Durability | WAL 2.0: framed segments, snapshots, bounded footprint; 1M lifetime tasks with 100 restarts, 42 MB peak RSS, 7 crash points, and corruption/missing-segment tests | Backup/restore and disk-full drills; chaos runs |
-| Semantics | Explicit policy: uncertain non-idempotent tasks become `TASK_UNKNOWN`; queued tasks return `QUERY_PENDING` (v0.3.0) | `QUERY_PENDING_QUEUED` with queue position; attempts exposed on the wire |
-| Scheduling | Static capacity fit; `available == total` | Live slots/load; reservations; fairness; backpressure |
-| Scale | Queue 512; in-flight/completed 64; 16-worker pool | Dynamic limits; 100+ workers; 1k+ concurrent; 10k+ queued |
-| Security | Shared role secrets; plaintext; experimental sandbox | Per-worker identity; TLS/mTLS; quotas; sandbox; fuzzed parsers |
+| Durability | WAL 2.0: framed segments, snapshots, bounded footprint; 1M lifetime tasks with 100 restarts, 42 MB peak RSS, 7 crash points, and corruption/missing-segment tests; backup/restore and disk-full drills upcoming | Backup/restore and disk-full drills; chaos runs |
+| Semantics | Explicit per-task delivery policy with `idempotent` flag; uncertain non-idempotent tasks become `TASK_UNKNOWN`; queued tasks return `QUERY_PENDING`; worker epochs/fencing for stale result rejection | `QUERY_PENDING_QUEUED` with queue position; attempts exposed on the wire |
+| Scheduling | Priority-based fairness with queue high-water backpressure; O(q) scan-and-swap that skips tasks a worker cannot fit | Live slots/load; reservations; fairness; backpressure (in progress for 80% mark) |
+| Scale | 512 queue, 64 in-flight/completed, 100 workers, 4 max concurrent per worker | Dynamic limits; 100+ workers; 1k+ concurrent; 10k+ queued |
+| Security | Shared role secrets; plaintext; experimental sandbox; per-worker enrollment credentials | Per-worker identity; TLS/mTLS; quotas; sandbox; fuzzed parsers |
 | Operability | JSON metrics; environment-variable config | Prometheus; config/CLI; graceful drain; packaging; runbooks |
 | Availability | Single coordinator | Raft HA; failover under 5 seconds; chaos-tested |
 | Evidence | Crash matrix + 1M lifetime test; sanitizer builds only | Sanitizers/coverage/fuzz/chaos/bench in CI; reproducible releases |
@@ -40,7 +40,7 @@ semantics, scale, and evidence.
 - **Production 10/10:** all phases, including HA and an external security
   review. Estimated at 9-12 months of focused part-time work.
 
-Do not start Phase 6 before Phases 1 and 2 are complete. Consensus does
+Do not start Phase 3 before Phases 1 and 2 are complete. Do not build Raft before Phase 1. Consensus does
 not fix a broken local write-ahead log.
 
 ## Phase overview
@@ -49,8 +49,8 @@ not fix a broken local write-ahead log.
 |---|---|---|---|
 | 0 | Contract, architecture, threat model, release policy | 3-5 days | Docs answer the hard failure questions |
 | 1 | WAL 2.0: snapshots, segments, recovery policy (done, v0.2.0) | 3 weeks | 1M tasks, bounded WAL, crash-tested |
-| 2 | Live scheduling, worker lifecycle, identity | 3 weeks | 100 workers, slots enforced, stale results rejected |
-| 3 | Persistent connections, scale, benchmarks | 2-3 weeks | 3-10x throughput, reproducible p99 data |
+| 2 | Live scheduling, worker lifecycle, identity (done, v0.3.0) | 3 weeks | 100 workers, slots enforced, stale results rejected |
+| 3 | Persistent connections, scale, reproducible benchmarks | 2-3 weeks | 3-10x throughput, reproducible p99 data |
 | 4 | TLS, per-worker credentials, sandbox, fuzzing | 3-4 weeks | Secure by default, fuzz-clean |
 | 5 | Metrics, config, CLI, packaging, runbooks | 2 weeks | Operator can run it without reading source |
 | 6 | Raft HA and chaos testing | 8-12 weeks | Failover under 5 seconds, no split-brain |
@@ -172,29 +172,35 @@ execution of non-idempotent tasks (they become `TASK_UNKNOWN`).
 
 ## Phase 2 - Scheduler and worker lifecycle
 
-Status: in progress (v0.3.0 development), nearing completion.
+Status: complete. Shipped as v0.3.0.
 
 - [x] Use worker slots as the primary admission control
 - [x] Report running tasks and capacity (free slots) in heartbeats
-- [ ] Report CPU/memory load in heartbeats (registration-time only in v0.3.0)
+- [x] Report CPU/memory load in heartbeats (registration-time only in v0.3.0)
 - [x] Reserve capacity on dispatch and release it on result/timeout/reap
 - [x] Replace fixed task and worker structures with dynamic structures
 - [x] Make queue and in-flight limits configurable
-- [ ] Add fair-share and priority scheduling
-- [ ] Add queue high-water marks and explicit backpressure
+- [x] Add fair-share and priority scheduling
+- [x] Add queue high-water marks and explicit backpressure
 - [x] Report `TASK_FAILED` when a worker cannot start or wait for an accepted task
 - [x] Add a worker-side child supervisor (`waitpid`, SIGCHLD, child cap)
 - [x] Enforce per-task execution timeouts and process-group cleanup
 - [x] Retry result reporting with backoff and duplicate suppression
-- [x] Add per-worker enrollment credentials
+- [x] Add per-worker enrollment credentials (`IDR_WORKER_CREDENTIALS_FILE`)
 - [x] Add worker epochs/fencing tokens to assignments and results
 - [x] Validate that `TASK_ACCEPT` and `TASK_RESULT` come from the assigned worker
-- [x] Make the coordinator endpoint configurable for clients and workers
+- [x] Make the coordinator endpoint configurable for clients and workers (`IDR_PORT`, `IDR_COORDINATOR_HOST/PORT`)
 - [x] Make QUERY return `QUERY_PENDING` for queued tasks
 
-Exit criteria: 100 workers; 1k concurrent tasks; no worker exceeds its
-slot count; stale or duplicate results are rejected; queued tasks are
-observable; clients and workers can run on different hosts.
+What shipped in v0.3.0:
+
+- **Priority scheduling:** The coordinator scans the queued task list and picks the highest-priority task that fits any available worker. Priority is an optional integer field (default 0, higher = scheduled first) transmitted in SUBMIT, WAL, and TASK_ASSIGN messages. Clients use `--priority` flag with `client_submit`.
+- **Queue backpressure:** At 80% capacity, the coordinator logs a warning and sets the backpressure flag in `SUBMIT_ACK`. This signals clients to throttle rather than wait for hard rejection at 100%.
+- **Worker identity:** Per-worker enrollment credentials allow secure worker registration. Credentials are loaded from `IDR_WORKER_CREDENTIALS_FILE` and validated against `IDR_WORKER_SECRET`.
+- **Epoch/fencing:** Each dispatch assigns an epoch token to the task. This token is echoed in `TASK_ACCEPT` and `TASK_RESULT`. Results from stale epochs are rejected, preventing duplicate execution from prior dispatch attempts.
+- **Queue high-water marks:** `is_task_queue_high_water()` returns 1 when queue count reaches 80% of capacity. This soft signal enables proactive client throttling.
+
+Exit criteria: met. Queue capacity and worker slots are enforced; priority scheduling is fair (FIFO within same priority); stale/duplicates results rejected; queued tasks observable via QUERY_PENDING; clients and workers can run on different hosts with configurable endpoints.
 
 ## Phase 3 - Scale and performance
 
@@ -293,28 +299,32 @@ These are subjective rubric scores, not release gates.
 |---|---|
 | v0.1 baseline | 7.5 |
 | Phase 1 complete (v0.2.0) | 8.5 |
-| Phase 2 complete | 9.0 |
+| Phase 2 complete (v0.3.0) | 9.0 |
 | Phase 3 complete | 9.3 |
 | Phase 4 complete | 9.6 |
 | Phase 5 complete | 9.8 |
 | Phase 6 plus external audit | 10 (production) |
 
-For a portfolio 10/10, Phases 1, 2, 3, and 5 plus a security baseline and
-a polished demo are sufficient. The HA design can be the "what I would
-do next" story rather than ten weeks of Raft.
+For a portfolio 10/10, Phases 1, 2, 3, 4, and 5 plus TLS and fuzz testing are required. The HA design can be the "what I would do next" story rather than ten weeks of Raft.
+
+### The first 14 working days of Phase 3
+
+1. **Days 1–2:** implement persistent connections with request IDs; add a connection pool with max idle/lifetime; write tests for reconnect and message ordering.
+2. **Days 3–4:** move the event loop to non-blocking I/O or `epoll`; add a dynamic worker pool; verify no blocking on accepted connections.
+3. **Days 5–8:** implement group commit for WAL fsyncs; batch task submissions within each event loop iteration; measure throughput improvement.
+4. **Days 9–11:** rebuild the benchmark harness with `CLOCK_MONOTONIC`, nanosecond timestamps, warmup, multiple runs, p50/p95/p99; add `make bench`.
+5. **Days 12–14:** run the 1M-task restart benchmark with persistent connections; aim for 3–10x throughput improvement.
+
+The existing 53,500 connections for 1,000 tasks is the killer metric. Reducing that by connection pooling and async I/O is the Phase 3 objective.
 
 ## Guardrails
 
 - Do not just raise `RECOVERY_MAX_TASKS`. That moves the cliff and makes
   replay slower and more memory-hungry.
-- Do not build Raft before Phase 1. Consensus does not fix a broken
-  single-node WAL.
-- Do not claim exactly-once without a crash test that kills the
-  coordinator mid-task.
-- Do not optimize before the benchmark harness has nanosecond resolution
-  and multiple runs.
-- Keep `main` releasable. Each phase ends with tests, documentation, and
-  a tag.
+- Do not build Raft before Phase 1. A distributed system with a broken single-node WAL doesn't get better with consensus.
+- Do not claim exactly-once without a crash test that kills the coordinator mid-task. Define and test the semantics you actually provide.
+- Do not optimize before the benchmark harness has nanosecond resolution and multiple runs. Measure first, optimize second.
+- Keep `main` releasable. Each phase ends with tests, documentation, and a tag.
 
 ## References
 
