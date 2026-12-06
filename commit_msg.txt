@@ -1,0 +1,8 @@
+Phase 3: Persistent connections and worker connection pooling
+
+- Add client_connection.h/c for persistent client connections
+- Add worker_connection.h/c for persistent worker connections
+- Add client_persistent_submit test client
+- Update coordinator to keep connections open (persistent mode)
+- Update wal.h with group commit API (batch_buffer, batch_append, batch_flush)
+- All tests pass

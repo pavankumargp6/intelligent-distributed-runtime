@@ -754,7 +754,10 @@ int start_runtime_server(
                                           &pool.conns[slot],
                                           payload);
 
-                    pool.conns[slot].closing_after_flush = 1;
+                    /* For persistent connections, don't close after one request.
+                     * The connection will be closed by pool_expire_idle after
+                     * CONNECTION_IDLE_TIMEOUT_SECONDS of inactivity. */
+                    pool.conns[slot].last_activity = time(NULL);
                 }
             }
 

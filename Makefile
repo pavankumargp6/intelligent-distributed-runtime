@@ -49,12 +49,19 @@ WORKER_SRCS = \
     src/worker_registration.c \
     src/worker_registration_client.c \
     src/worker_task_client.c \
+    src/worker_connection.c \
     src/task_executor.c \
     src/task_metrics.c
 
 CLIENT_SUBMIT_SRCS = \
     $(COMMON_SRCS) \
-    tests/client_submit.c
+    tests/client_submit.c \
+    src/client_connection.c
+
+CLIENT_PERSISTENT_SUBMIT_SRCS = \
+    $(COMMON_SRCS) \
+    tests/client_persistent_submit.c \
+    src/client_connection.c
 
 CLIENT_QUERY_SRCS = \
     $(COMMON_SRCS) \
@@ -66,9 +73,10 @@ CLIENT_STATUS_SRCS = \
 
 COORDINATOR_BIN   = $(BUILD)/runtime_server
 WORKER_BIN        = $(BUILD)/worker_agent
-CLIENT_SUB_BIN    = $(BUILD)/client_submit
-CLIENT_QRY_BIN    = $(BUILD)/client_query
-CLIENT_STATUS_BIN = $(BUILD)/client_status
+CLIENT_SUB_BIN         = $(BUILD)/client_submit
+CLIENT_PERSISTENT_BIN  = $(BUILD)/client_persistent_submit
+CLIENT_QRY_BIN         = $(BUILD)/client_query
+CLIENT_STATUS_BIN      = $(BUILD)/client_status
 
 ASAN_BUILD  = $(BUILD)/asan
 ASAN_CFLAGS = $(CFLAGS) -g -O1 \
@@ -104,13 +112,14 @@ ANALYZER_CLIENT_STATUS = $(ANALYZER_BUILD)/client_status
 .PHONY: all asan ubsan analyzer test clean help
 
 all: $(COORDINATOR_BIN) $(WORKER_BIN) \
-     $(CLIENT_SUB_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
+     $(CLIENT_SUB_BIN) $(CLIENT_PERSISTENT_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
      $(BUILD)/raw_submit $(BUILD)/client_metrics
 	@echo ""
 	@echo "Build complete:"
 	@echo "  $(COORDINATOR_BIN)"
 	@echo "  $(WORKER_BIN)"
 	@echo "  $(CLIENT_SUB_BIN)"
+	@echo "  $(CLIENT_PERSISTENT_BIN)"
 	@echo "  $(CLIENT_QRY_BIN)"
 	@echo "  $(CLIENT_STATUS_BIN)"
 
@@ -126,6 +135,10 @@ $(WORKER_BIN): $(WORKER_SRCS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 $(CLIENT_SUB_BIN): $(CLIENT_SUBMIT_SRCS)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $^ -o $@
+
+$(CLIENT_PERSISTENT_BIN): $(CLIENT_PERSISTENT_SUBMIT_SRCS)
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 
