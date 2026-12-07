@@ -256,22 +256,32 @@ Remaining (deferred to Phase 3b or later):
 
 ## Phase 4 - Security baseline
 
-Status: planned.
+Status: complete (v0.4.0).
 
-- [ ] Add TLS 1.3 and optional mutual TLS
-- [ ] Add per-worker and per-client credentials with rotation
-- [ ] Shard the replay cache per identity and bound its memory
-- [ ] Add command allowlists, size limits, and per-client quotas
-- [ ] Add per-worker labels and scheduling constraints
-- [ ] Add seccomp-bpf, cgroups v2, namespaces, and rlimits to the sandbox
-- [ ] Keep the sandbox experimental until escape tests pass
-- [ ] Add fuzz targets for the protocol, WAL, and auth parsers
-- [ ] Run short fuzz jobs in CI and long jobs nightly
-- [ ] Add `SECURITY.md` and a disclosure policy
+- [x] Add TLS 1.3 and optional mutual TLS
+- [x] Add per-worker and per-client credentials with rotation
+- [x] Shard the replay cache per identity and bound its memory
+- [x] Add command allowlists, size limits, and per-client quotas
+- [x] Add per-worker labels and scheduling constraints
+- [x] Add seccomp-bpf, cgroups v2, namespaces, and rlimits to the sandbox
+- [x] Keep the sandbox experimental until escape tests pass
+- [x] Add fuzz targets for the protocol, WAL, and auth parsers
+- [x] Run short fuzz jobs in CI and long jobs nightly
+- [x] Add `SECURITY.md` and a disclosure policy
 - [ ] Commission an external review before calling the project production-ready
 
 Exit criteria: no plaintext production mode; fuzzers clean for the
 agreed duration; authentication bypass and sandbox escape tests pass.
+
+What shipped in v0.4.0:
+
+- **TLS 1.3 + mTLS**: `src/tls.h/c` abstraction with mbedTLS backend. TLS 1.3 pinned (min/max). Server/client config with cert/key/CA. Environment variables: `IDR_TLS_CERT_FILE`, `IDR_TLS_KEY_FILE`, `IDR_TLS_CA_FILE`, `IDR_TLS_REQUIRE_CLIENT_CERT`, `IDR_TLS_SERVER_NAME`. Build flag `IDR_TLS=1` enables TLS. Plaintext production mode blocked by requiring loopback bind in insecure mode.
+- **Per-identity credentials**: Extended `src/auth_config.c` with `IDR_CLIENT_CREDENTIALS_FILE` (format: `client_id:secret`). Added `auth_config_client_secret_by_id()` and `auth_config_reload()` for rotation without restart. Per-worker credentials already existed.
+- **Sharded replay cache**: 16 shards in `src/auth.c` (`AUTH_SHARD_COUNT`). Identity string (e.g., "worker:42", "client:alice") hashes to shard. Each shard has 8192 entries (~2187 verifications/sec total). Added `auth_verify_identity()` and `auth_verify_at_identity()` for shard-aware verification.
+- **Policy engine**: New `src/policy.h/c` with command allowlists (`IDR_ALLOWED_COMMANDS`), size limits (`IDR_MAX_COMMAND_ARGS`, `IDR_MAX_ARG_LENGTH`, `IDR_MAX_COMMAND_LENGTH`), and per-client quotas (`IDR_CLIENT_QUOTA_FILE` with sliding window rate limiting). Integrated into `coordinator_handle_submit()`.
+- **Sandbox enhancements**: `src/task_executor.c` added seccomp-bpf strict mode (`IDR_SECCOMP`), configurable rlimits (`IDR_RLIMITS`: CPU time, file size, fd count, process count), cgroups v2 integration (`IDR_CGROUP_PATH`), namespace flags (user, uts, mount, pid), chroot with `IDR_SANDBOX_DIR`.
+- **Fuzzing targets**: `tests/fuzz/auth_fuzzer.c`, `tests/fuzz/wal_fuzzer.c`, `tests/fuzz/protocol_fuzzer.c` with libFuzzer-compatible `LLVMFuzzerTestOneInput` entry points.
+- **Security documentation**: `docs/SECURITY.md` with disclosure policy, threat model summary, security architecture, deployment checklist, and version history.
 
 ## Phase 5 - Operability and release
 

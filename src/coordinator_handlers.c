@@ -12,6 +12,7 @@
 #include "connection_pool.h"
 #include "log.h"
 #include "wal.h"
+#include "policy.h"
 static int parse_submit(const char *message,
                         struct Task *task)
 {
@@ -536,6 +537,29 @@ int coordinator_handle_submit(struct Runtime *runtime,
     if (!parse_submit(message, &task))
     {
         log_warn("submit_invalid", "Invalid SUBMIT message.");
+        pool_send_message(conn, "SUBMIT_REJECT");
+        return 0;
+    }
+
+    /* Policy checks: command allowlist and argument limits */
+    if (!policy_check_command(task.command))
+    {
+        log_warn("command_rejected", "Command not allowed: %s", task.command);
+        pool_send_message(conn, "SUBMIT_REJECT");
+        return 0;
+    }
+
+    /* Build argv array for policy args check */
+    char *argv[TASK_ARGUMENT_COUNT + 1];
+    for (int i = 0; i < task.argument_count; i++)
+    {
+        argv[i] = task.arguments[i];
+    }
+    argv[task.argument_count] = NULL;
+
+    if (!policy_check_command_args(task.argument_count, (const char **)argv))
+    {
+        log_warn("args_rejected", "Arguments rejected by policy for task");
         pool_send_message(conn, "SUBMIT_REJECT");
         return 0;
     }

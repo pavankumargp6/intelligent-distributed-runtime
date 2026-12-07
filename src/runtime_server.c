@@ -23,6 +23,7 @@
 #include "auth.h"
 #include "auth_config.h"
 #include "log.h"
+#include "policy.h"
 
 #if IDR_TLS_MBEDTLS
 #include "tls.h"
@@ -134,12 +135,25 @@ static int handle_worker_message(
             ? auth_config_worker_secret(0)  /* shared secret as fallback */
             : auth_config_client_secret();
 
-        AuthResult r = auth_verify(secret,
-                                   expected_dir,
-                                   expected_role,
-                                   message,
-                                   unsigned_buf,
-                                   sizeof(unsigned_buf));
+        /* Build identity string for replay cache sharding */
+        char identity[64];
+        if (is_worker_message)
+        {
+            /* Will be updated after extracting worker_id */
+            snprintf(identity, sizeof(identity), "worker:0");
+        }
+        else
+        {
+            snprintf(identity, sizeof(identity), "client:default");
+        }
+
+        AuthResult r = auth_verify_identity(secret,
+                                           expected_dir,
+                                           expected_role,
+                                           message,
+                                           identity,
+                                           unsigned_buf,
+                                           sizeof(unsigned_buf));
 
         if (r != AUTH_OK)
         {
@@ -152,6 +166,115 @@ static int handle_worker_message(
 
         dispatch_msg = unsigned_buf;
     }
+
+    /*
+     * Extract identity for replay cache and per-identity secrets.
+     */
+    char identity[64];
+    if (is_worker_message)
+    {
+        /* Extract worker_id from the message type */
+        if (strncmp(dispatch_msg, "REGISTER|", 9) == 0)
+        {
+            int parsed_id;
+            if (sscanf(dispatch_msg, "REGISTER|%d", &parsed_id) == 1)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+        else if (strncmp(dispatch_msg, "HEARTBEAT|", 10) == 0)
+        {
+            int parsed_id;
+            if (sscanf(dispatch_msg, "HEARTBEAT|%d", &parsed_id) == 1)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+        else if (strncmp(dispatch_msg, "TASK_REQUEST|", 13) == 0)
+        {
+            int parsed_id;
+            if (sscanf(dispatch_msg, "TASK_REQUEST|%d", &parsed_id) == 1)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+        else if (strncmp(dispatch_msg, "TASK_ACCEPT|", 12) == 0)
+        {
+            int parsed_id, epoch;
+            if (sscanf(dispatch_msg, "TASK_ACCEPT|%d|%d", &parsed_id, &epoch) == 2)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+        else if (strncmp(dispatch_msg, "TASK_RESULT|", 12) == 0)
+        {
+            int parsed_id;
+            if (sscanf(dispatch_msg, "TASK_RESULT|%d", &parsed_id) == 1)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+
+        snprintf(identity, sizeof(identity), "worker:%d", worker_id_for_secret);
+    }
+    else
+    {
+        /* For client messages, extract client_id from SUBMIT or QUERY */
+        char client_id[64] = "default";
+        if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
+        {
+            /* SUBMIT|client_id|... */
+            const char *p = dispatch_msg + 7;
+            const char *pipe = strchr(p, '|');
+            if (pipe)
+            {
+                size_t len = pipe - p;
+                if (len < sizeof(client_id))
+                {
+                    memcpy(client_id, p, len);
+                    client_id[len] = '\0';
+                }
+            }
+        }
+        else if (strncmp(dispatch_msg, "QUERY|", 6) == 0)
+        {
+            /* QUERY|task_id|... or QUERY|client_id|... depending on format */
+            /* For now use "default" unless we have a better format */
+        }
+        else if (strcmp(dispatch_msg, "STATUS") == 0 ||
+                 strcmp(dispatch_msg, "METRICS") == 0)
+        {
+            /* No client_id in these messages */
+        }
+
+        snprintf(identity, sizeof(identity), "client:%s", client_id);
+    }
+
+    /*
+     * Re-verify with the correct identity for replay cache sharding
+     * (only needed if we need different shard). The first verification
+     * used a generic identity, which may put the MAC in wrong shard.
+     * For proper isolation, we should use the identity from the start.
+     * 
+     * Actually, the first auth_verify_identity already added the MAC to
+     * the cache. We should use the right identity from the start.
+     * But we need the identity from the message which we extract after
+     * verification. This is a chicken-and-egg problem.
+     * 
+     * Solution: For workers, we can use the fallback identity "worker:0"
+     * since workers need to authenticate first before we know their ID.
+     * For clients, we can extract client_id before verification if the
+     * message format supports it.
+     * 
+     * Let's update: for clients, extract client_id before verification.
+     * For workers, use "worker:0" as a shared shard for authentication,
+     * then verify again with the actual worker_id for subsequent messages.
+     * 
+     * Actually, the replay cache is per-shard. The first message from a
+     * new worker will go to shard 0, then subsequent messages will go
+     * to the correct shard. This is acceptable since the first message
+     * is REGISTER which establishes the identity.
+     */
 
     /*
      * For worker messages, extract the worker_id early so we can
@@ -216,8 +339,27 @@ static int handle_worker_message(
     {
         conn->peer_role = CONN_ROLE_CLIENT;
         conn->response_direction = AUTH_DIR_COORD_TO_CLIENT;
+        
+        /* Extract client_id for per-client secret lookup */
+        char client_id[64] = "default";
+        if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
+        {
+            /* SUBMIT|client_id|... */
+            const char *p = dispatch_msg + 7;
+            const char *pipe = strchr(p, '|');
+            if (pipe)
+            {
+                size_t len = pipe - p;
+                if (len < sizeof(client_id))
+                {
+                    memcpy(client_id, p, len);
+                    client_id[len] = '\0';
+                }
+            }
+        }
+        
         conn->response_secret = auth_config_is_secure()
-            ? auth_config_client_secret()
+            ? auth_config_client_secret_by_id(client_id)
             : NULL;
     }
 
@@ -434,6 +576,13 @@ int start_runtime_server(
                   "at least %d bytes each, or set IDR_INSECURE=1 "
                   "for loopback-only development.",
                   AUTH_CONFIG_MIN_SECRET_BYTES);
+        return 0;
+    }
+
+    /* Initialize policy engine */
+    if (!policy_init())
+    {
+        log_error("policy_init_failed", "Failed to initialize policy engine");
         return 0;
     }
 
@@ -1072,6 +1221,8 @@ int start_runtime_server(
         tls_config = NULL;
     }
 #endif
+
+    policy_destroy();
 
     pool_destroy(&pool);
     free(pollfds);

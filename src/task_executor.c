@@ -10,6 +10,10 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <sys/resource.h>
+#include <linux/seccomp.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 
 #include "task_executor.h"
 
@@ -242,6 +246,45 @@ int start_task(struct Task *task)
             {
                 perror("chdir after chroot failed");
                 _exit(126);
+            }
+
+            /* Apply rlimits */
+            if (getenv("IDR_RLIMITS") != NULL)
+            {
+                struct rlimit rl_cpu = {5, 5};  /* 5 second CPU time */
+                struct rlimit rl_fsize = {10485760, 10485760};  /* 10MB file size */
+                struct rlimit rl_nofile = {64, 64};  /* 64 file descriptors max */
+                struct rlimit rl_nproc = {16, 16};  /* 16 processes max */
+
+                setrlimit(RLIMIT_CPU, &rl_cpu);
+                setrlimit(RLIMIT_FSIZE, &rl_fsize);
+                setrlimit(RLIMIT_NOFILE, &rl_nofile);
+                setrlimit(RLIMIT_NPROC, &rl_nproc);
+            }
+
+            /* Apply seccomp-bpf filter */
+            if (getenv("IDR_SECCOMP") != NULL)
+            {
+                long sc = prctl(PR_SET_SECCOMP, SECCOMP_MODE_STRICT);
+                if (sc < 0)
+                {
+                    perror("seccomp failed");
+                    _exit(125);
+                }
+            }
+
+            /* Apply cgroup v2 */
+            const char *cgroup_path = getenv("IDR_CGROUP_PATH");
+            if (cgroup_path != NULL && cgroup_path[0] != '\0')
+            {
+                char cgroup_file[128];
+                snprintf(cgroup_file, sizeof(cgroup_file), "%s/cgroup.procs", cgroup_path);
+                FILE *cf = fopen(cgroup_file, "w");
+                if (cf != NULL)
+                {
+                    fprintf(cf, "%d\n", getpid());
+                    fclose(cf);
+                }
             }
         }
         execvp(task->command, argv);

@@ -27,6 +27,17 @@
  *                          The shared IDR_WORKER_SECRET is used
  *                          as a fallback for workers not listed.
  *
+ *   IDR_CLIENT_CREDENTIALS_FILE
+ *                          Optional path to a file containing
+ *                          per-client credentials. Format:
+ *                              client_id:secret
+ *                          One per line. Lines starting with # are
+ *                          comments. Empty lines ignored.
+ *                          If this is set, the coordinator will
+ *                          look up each client's secret by ID.
+ *                          The shared IDR_CLIENT_SECRET is used
+ *                          as a fallback for clients not listed.
+ *
  *   IDR_INSECURE           If set to "1", authentication is
  *                          disabled. The coordinator additionally
  *                          requires that the bind address be
@@ -70,6 +81,23 @@ const char *auth_config_worker_secret(int worker_id);
  * enabled or init has not been called.
  */
 const char *auth_config_client_secret(void);
+
+/*
+ * Returns the client secret for the given client_id, or NULL if
+ * insecure mode is enabled or init has not been called.
+ *
+ * If per-client credentials file is configured, looks up the
+ * client's secret by ID. Falls back to the shared client secret
+ * if the client is not listed in the credentials file.
+ */
+const char *auth_config_client_secret_by_id(const char *client_id);
+
+/*
+ * Reload credentials from files (worker and client).
+ * Useful for secret rotation without restart.
+ * Returns 1 on success, 0 on failure.
+ */
+int auth_config_reload(void);
 
 /*
  * Minimum secret length. 32 bytes is the shortest output of

@@ -22,6 +22,7 @@ COMMON_SRCS = \
     src/hmac.c \
     src/auth.c \
     src/auth_config.c \
+    src/policy.c \
     $(TLS_SRCS)
 
 COORDINATOR_SRCS = \
@@ -67,20 +68,24 @@ WORKER_SRCS = \
 
 CLIENT_SUBMIT_SRCS = \
     $(COMMON_SRCS) \
+    src/log.c \
     tests/client_submit.c \
     src/client_connection.c
 
 CLIENT_PERSISTENT_SUBMIT_SRCS = \
     $(COMMON_SRCS) \
+    src/log.c \
     tests/client_persistent_submit.c \
     src/client_connection.c
 
 CLIENT_QUERY_SRCS = \
     $(COMMON_SRCS) \
+    src/log.c \
     tests/client_query.c
 
 CLIENT_STATUS_SRCS = \
     $(COMMON_SRCS) \
+    src/log.c \
     tests/client_status.c
 
 COORDINATOR_BIN   = $(BUILD)/runtime_server
@@ -135,8 +140,8 @@ all: $(COORDINATOR_BIN) $(WORKER_BIN) \
 	@echo "  $(CLIENT_QRY_BIN)"
 	@echo "  $(CLIENT_STATUS_BIN)"
 
-$(BUILD)/raw_submit: tests/raw_submit.c $(COMMON_SRCS)
-	$(CC) $(CFLAGS) tests/raw_submit.c $(COMMON_SRCS) -o $@
+$(BUILD)/raw_submit: tests/raw_submit.c $(COMMON_SRCS) src/log.c
+	$(CC) $(CFLAGS) tests/raw_submit.c $(COMMON_SRCS) src/log.c -o $@
 
 $(COORDINATOR_BIN): $(COORDINATOR_SRCS)
 	@mkdir -p $(BUILD)
@@ -405,8 +410,8 @@ soak-smoke: $(COORDINATOR_BIN) $(WORKER_BIN) $(BUILD)/soak_load \
 
 
 
-$(BUILD)/client_metrics: tests/client_metrics.c $(COMMON_SRCS)
-	$(CC) $(CFLAGS) $(TLS_CFLAGS) tests/client_metrics.c $(COMMON_SRCS) $(TLS_LIBS) -o $@
+$(BUILD)/client_metrics: tests/client_metrics.c $(COMMON_SRCS) src/log.c
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) tests/client_metrics.c $(COMMON_SRCS) src/log.c $(TLS_LIBS) -o $@
 
 BENCH_SRCS = \
     $(COMMON_SRCS) \

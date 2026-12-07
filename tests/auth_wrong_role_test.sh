@@ -43,7 +43,7 @@ gcc -Wall -Wextra \
     src/runtime_stats.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/worker_registration.c \
     src/coordinator_tasks.c src/coordinator_handlers.c src/wire_fields.c \
     src/log.c src/wal.c src/recovery.c src/metrics_json.c src/connection_pool.c \
-    src/sha256.c src/hmac.c src/auth.c src/auth_config.c \
+    src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c \
     -o "$COORD_BIN" || exit 1
 
 echo "===== Building wrong-role worker stub ====="
@@ -53,7 +53,7 @@ gcc -Wall -Wextra -Isrc \
     src/process_info.c src/cpu_monitor.c \
     src/worker_registration.c \
     src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c \
-    src/log.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c \
+    src/log.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c \
     -o "$STUB_BIN" || exit 1
 
 : > "$COORD_LOG"
