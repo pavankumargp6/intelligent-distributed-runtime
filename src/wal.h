@@ -77,6 +77,14 @@ struct Wal
     char batch_buffer[WAL_LINE_MAX * 32];
     size_t batch_bytes;
     size_t batch_records;
+
+    /*
+     * Durability cost counters exposed through the metrics
+     * endpoint. fsync_seconds accumulates wall time spent in
+     * fsync() for both single-record and group-commit paths.
+     */
+    uint64_t fsync_calls;
+    double fsync_seconds;
 };
 
 /*

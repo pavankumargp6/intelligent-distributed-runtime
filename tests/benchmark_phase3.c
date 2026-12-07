@@ -48,6 +48,7 @@ struct BenchmarkStats
     int fail_count;
     int conn_count_start;
     int conn_count_end;
+    int connections_opened;
 };
 
 int read_tcp_connections()
@@ -90,6 +91,7 @@ void stats_init(struct BenchmarkStats *stats, size_t capacity)
     stats->fail_count = 0;
     stats->conn_count_start = read_tcp_connections();
     stats->conn_count_end = 0;
+    stats->connections_opened = 0;
 }
 
 void stats_add(struct BenchmarkStats *stats, long long latency_ns, int success)
@@ -131,6 +133,9 @@ void stats_print(struct BenchmarkStats *stats, const char *test_name, double ela
     printf("Success rate:       %.2f%%\n",
            (double)stats->success_count * 100.0 / (stats->success_count + stats->fail_count));
     printf("Throughput:         %.0f req/s\n", (double)stats->success_count / elapsed_sec);
+    printf("Connections opened: %d (including %d warmup requests)\n",
+           stats->connections_opened,
+           WARMUP_SAMPLES);
     printf("Connections start:  %d\n", stats->conn_count_start);
     printf("Connections end:    %d\n", stats->conn_count_end);
     printf("Connection delta:   %d\n", stats->conn_count_end - stats->conn_count_start);
@@ -142,12 +147,14 @@ void stats_print(struct BenchmarkStats *stats, const char *test_name, double ela
         size_t p50_idx = stats->count * 50 / 100;
         size_t p95_idx = stats->count * 95 / 100;
         size_t p99_idx = stats->count * 99 / 100;
+        size_t p999_idx = stats->count * 999 / 1000;
 
         printf("\nLatency (nanoseconds):\n");
         printf("  Min:              %lld ns (%.3f ms)\n", stats->min_ns, stats->min_ns / 1e6);
         printf("  p50:              %lld ns (%.3f ms)\n", stats->latencies_ns[p50_idx], stats->latencies_ns[p50_idx] / 1e6);
         printf("  p95:              %lld ns (%.3f ms)\n", stats->latencies_ns[p95_idx], stats->latencies_ns[p95_idx] / 1e6);
         printf("  p99:              %lld ns (%.3f ms)\n", stats->latencies_ns[p99_idx], stats->latencies_ns[p99_idx] / 1e6);
+        printf("  p99.9:            %lld ns (%.3f ms)\n", stats->latencies_ns[p999_idx], stats->latencies_ns[p999_idx] / 1e6);
         printf("  Max:              %lld ns (%.3f ms)\n", stats->max_ns, stats->max_ns / 1e6);
         printf("  Mean:             %.0f ns (%.3f ms)\n", (double)stats->sum_ns / stats->count, ((double)stats->sum_ns / stats->count) / 1e6);
     }
@@ -207,6 +214,8 @@ void run_benchmark(const char *name, int num_requests, int use_persistent)
             stats_free(&stats);
             return;
         }
+
+        stats.connections_opened++;
     }
 
     char response[AUTH_MAX_SIGNED_SIZE];
@@ -232,6 +241,7 @@ void run_benchmark(const char *name, int num_requests, int use_persistent)
             memset(&tmp, 0, sizeof(tmp));
             if (client_connect(&tmp, host, port))
             {
+                stats.connections_opened++;
                 ok = submit_task(&tmp, i, response, sizeof(response));
                 client_disconnect(&tmp);
             }
@@ -432,6 +442,8 @@ void run_concurrent_benchmark(const char *name,
         fprintf(stderr, "%d/%d clients failed to connect\n",
                 clients - ready_count, clients);
     }
+
+    stats.connections_opened = ready_count;
 
     struct timespec start_ts, end_ts;
     clock_gettime(CLOCK_MONOTONIC, &start_ts);

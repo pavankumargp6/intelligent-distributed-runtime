@@ -109,7 +109,7 @@ ANALYZER_CLIENT_SUB    = $(ANALYZER_BUILD)/client_submit
 ANALYZER_CLIENT_QRY    = $(ANALYZER_BUILD)/client_query
 ANALYZER_CLIENT_STATUS = $(ANALYZER_BUILD)/client_status
 
-.PHONY: all asan ubsan analyzer test clean help bench
+.PHONY: all asan ubsan analyzer test clean help bench bench-single bench-runs soak soak-smoke
 
 all: $(COORDINATOR_BIN) $(WORKER_BIN) \
      $(CLIENT_SUB_BIN) $(CLIENT_PERSISTENT_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
@@ -366,7 +366,11 @@ help:
 	@echo "  make ubsan   build with UndefinedBehaviorSanitizer into $(UBSAN_BUILD)/"
 	@echo "  make analyzer  build with GCC -fanalyzer into $(ANALYZER_BUILD)/"
 	@echo "  make test    run unit and integration tests"
-	@echo "  make bench   run benchmark (requires running coordinator)"
+	@echo "  make bench   run the 8-client benchmark against an isolated coordinator"
+	@echo "  make bench-single  run the single-client benchmark"
+	@echo "  make bench-runs  repeat the benchmark and report run-to-run variance"
+	@echo "  make soak    run the 24-hour coordinator soak test"
+	@echo "  make soak-smoke  run a 60-second soak smoke test"
 	@echo "  make clean   remove $(BUILD)/"
 	@echo "  make help    this message"
 
@@ -375,6 +379,17 @@ bench: $(BUILD)/benchmark_phase3
 
 bench-single: $(BUILD)/benchmark_phase3
 	@bash tests/bench_phase3.sh 10000 1
+
+bench-runs: $(COORDINATOR_BIN) $(BUILD)/benchmark_phase3
+	@bash tests/bench_phase3_runs.sh 3 20000 8
+
+soak: $(COORDINATOR_BIN) $(WORKER_BIN) $(BUILD)/soak_load \
+      $(CLIENT_SUB_BIN) $(CLIENT_QRY_BIN)
+	@bash tests/soak_test.sh
+
+soak-smoke: $(COORDINATOR_BIN) $(WORKER_BIN) $(BUILD)/soak_load \
+            $(CLIENT_SUB_BIN) $(CLIENT_QRY_BIN)
+	@IDR_SOAK_SECONDS=60 IDR_SOAK_SAMPLE_SECONDS=5 bash tests/soak_test.sh
 
 
 
@@ -387,4 +402,12 @@ BENCH_SRCS = \
     src/client_connection.c
 
 $(BUILD)/benchmark_phase3: $(BENCH_SRCS)
+	$(CC) $(CFLAGS) $^ -o $@
+
+SOAK_SRCS = \
+    $(COMMON_SRCS) \
+    tests/soak_load.c \
+    src/client_connection.c
+
+$(BUILD)/soak_load: $(SOAK_SRCS)
 	$(CC) $(CFLAGS) $^ -o $@

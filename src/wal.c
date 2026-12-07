@@ -36,6 +36,18 @@
 #define SNAPSHOT_DEFAULT_SECONDS WAL_DEFAULT_SNAPSHOT_SECONDS
 #define MIN_FREE_BYTES_DEFAULT (16u * 1024u * 1024u)
 
+static double monotonic_seconds(void)
+{
+    struct timespec ts;
+
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+    {
+        return 0.0;
+    }
+
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+}
+
 static void put_u16_le(unsigned char *out, uint16_t value)
 {
     out[0] = (unsigned char)(value & 0xffu);
@@ -1051,7 +1063,13 @@ int wal_append_typed(struct Wal *wal,
 
     idr_test_crash_point("wal_after_write");
 
-    if (!wal_fsync_record(wal->fd))
+    double fsync_start = monotonic_seconds();
+    int fsync_ok = wal_fsync_record(wal->fd);
+
+    wal->fsync_calls++;
+    wal->fsync_seconds += monotonic_seconds() - fsync_start;
+
+    if (!fsync_ok)
     {
         log_error("wal_append_fsync_failed",
                   "fsync of WAL segment %llu failed: %s",
@@ -1196,7 +1214,13 @@ int wal_batch_flush(struct Wal *wal)
     idr_test_crash_point("wal_after_write");
     idr_test_crash_point("wal_batch_after_write");
 
-    if (!wal_fsync_record(wal->fd))
+    double fsync_start = monotonic_seconds();
+    int fsync_ok = wal_fsync_record(wal->fd);
+
+    wal->fsync_calls++;
+    wal->fsync_seconds += monotonic_seconds() - fsync_start;
+
+    if (!fsync_ok)
     {
         log_error("wal_batch_fsync_failed",
                   "fsync of WAL segment %llu failed: %s",
