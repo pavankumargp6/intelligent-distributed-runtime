@@ -78,7 +78,7 @@ void pool_remove(struct ConnectionPool *pool, int index);
 int pool_step(struct Connection *conn);
 
 /*
- * Queue a response on the connection.
+ * Queue a response on the connection and try to send it now.
  *
  * If conn->response_secret is non-NULL, the message is first
  * signed with HMAC-SHA256 using the given secret and
@@ -91,6 +91,20 @@ int pool_step(struct Connection *conn);
  * the connection.
  */
 int pool_send_message(struct Connection *conn, const char *message);
+
+/*
+ * Queue a response without flushing it.
+ *
+ * Used by the coordinator's group-commit path: WAL-backed
+ * responses are queued while records are staged, and the event
+ * loop flushes the WAL batch once per iteration before calling
+ * pool_flush on the connections, so an acknowledgement is never
+ * sent before its record is durable.
+ *
+ * Returns 1 on success, 0 on error. A connection can hold at
+ * most one queued response.
+ */
+int pool_queue_message(struct Connection *conn, const char *message);
 
 int pool_flush(struct Connection *conn);
 

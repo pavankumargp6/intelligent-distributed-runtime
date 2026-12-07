@@ -761,21 +761,59 @@ int start_runtime_server(
                 }
             }
 
-            if (pool.conns[slot].send_offset <
-                pool.conns[slot].send_length)
+        }
+
+        /*
+         * Group commit: records appended while handling this
+         * batch of ready connections share one write and one
+         * fsync. WAL-backed responses are queued with
+         * pool_queue_message, so no acknowledgement is sent
+         * before its record is durable.
+         */
+        int batch_failed = 0;
+
+        if (runtime->wal.batch_records > 0 &&
+            !wal_batch_flush(&runtime->wal))
+        {
+            log_error("wal_group_commit_failed",
+                      "Group commit failed while flushing %zu "
+                      "record(s); dropping connections with "
+                      "unacknowledged responses.",
+                      runtime->wal.batch_records);
+            batch_failed = 1;
+        }
+
+        for (size_t j = 0; j < pool.capacity; j++)
+        {
+            struct Connection *c = &pool.conns[j];
+
+            if (c->fd < 0)
             {
-                if (!pool_flush(&pool.conns[slot]))
+                continue;
+            }
+
+            if (batch_failed)
+            {
+                if (c->send_offset < c->send_length)
                 {
-                    pool_remove(&pool, slot);
+                    pool_remove(&pool, (int)j);
+                }
+                continue;
+            }
+
+            if (c->send_offset < c->send_length)
+            {
+                if (!pool_flush(c))
+                {
+                    pool_remove(&pool, (int)j);
                     continue;
                 }
             }
 
-            if (pool.conns[slot].closing_after_flush &&
-                pool.conns[slot].send_offset ==
-                pool.conns[slot].send_length)
+            if (c->closing_after_flush &&
+                c->send_offset == c->send_length)
             {
-                pool_remove(&pool, slot);
+                pool_remove(&pool, (int)j);
             }
         }
 

@@ -209,7 +209,7 @@ int pool_step(struct Connection *conn)
     return 1;
 }
 
-int pool_send_message(struct Connection *conn, const char *message)
+int pool_queue_message(struct Connection *conn, const char *message)
 {
     if (conn == NULL || conn->fd < 0 || message == NULL)
     {
@@ -266,6 +266,16 @@ int pool_send_message(struct Connection *conn, const char *message)
 
     conn->send_length = 4 + message_length;
     conn->send_offset = 0;
+
+    return 1;
+}
+
+int pool_send_message(struct Connection *conn, const char *message)
+{
+    if (!pool_queue_message(conn, message))
+    {
+        return 0;
+    }
 
     return pool_flush(conn);
 }

@@ -998,6 +998,16 @@ int wal_append_typed(struct Wal *wal,
         return 0;
     }
 
+    /*
+     * A synchronous append must not overtake records staged in
+     * the group-commit buffer, otherwise their LSNs would
+     * interleave.
+     */
+    if (wal->batch_records > 0 && !wal_batch_flush(wal))
+    {
+        return 0;
+    }
+
     if (wal->segment_bytes >= wal->segment_max_bytes)
     {
         if (!wal_rotate(wal))
@@ -1090,10 +1100,19 @@ int wal_batch_append(struct Wal *wal,
         return 0;
     }
 
-    /* Check if we need to rotate segment */
+    /*
+     * Rotate based on the bytes already on disk plus the bytes
+     * staged in the batch buffer. Flush the staged records first
+     * so the batch never straddles a segment boundary.
+     */
     size_t record_size = WAL_RECORD_OVERHEAD + payload_length;
-    if (wal->segment_bytes + record_size >= wal->segment_max_bytes)
+    if (wal->segment_bytes + wal->batch_bytes + record_size >= wal->segment_max_bytes)
     {
+        if (!wal_batch_flush(wal))
+        {
+            return 0;
+        }
+
         if (!wal_rotate(wal))
         {
             log_error("wal_rotate_failed",
@@ -1115,11 +1134,16 @@ int wal_batch_append(struct Wal *wal,
 
     unsigned char *buffer = (unsigned char *)(wal->batch_buffer + wal->batch_bytes);
 
+    /*
+     * Each record in a batch takes the next LSN. next_lsn itself
+     * only advances at flush, so offset by the records already
+     * staged in this batch.
+     */
     memcpy(buffer, RECORD_MAGIC, 4);
     put_u16_le(buffer + 4, WAL_FORMAT_VERSION);
     buffer[6] = (unsigned char)type;
     buffer[7] = 0;
-    put_u64_le(buffer + 8, wal->next_lsn);
+    put_u64_le(buffer + 8, wal->next_lsn + wal->batch_records);
     put_u32_le(buffer + 16, (uint32_t)payload_length);
 
     memcpy(buffer + WAL_RECORD_HEADER_SIZE,
@@ -1164,6 +1188,12 @@ int wal_batch_flush(struct Wal *wal)
         return 0;
     }
 
+    /*
+     * The legacy per-record crash points are fired here too so the
+     * crash matrix keeps covering the durability path now that
+     * coordinator appends go through the group-commit buffer.
+     */
+    idr_test_crash_point("wal_after_write");
     idr_test_crash_point("wal_batch_after_write");
 
     if (!wal_fsync_record(wal->fd))
@@ -1177,6 +1207,7 @@ int wal_batch_flush(struct Wal *wal)
         return 0;
     }
 
+    idr_test_crash_point("wal_after_fsync");
     idr_test_crash_point("wal_batch_after_fsync");
 
     /* Update WAL state */
