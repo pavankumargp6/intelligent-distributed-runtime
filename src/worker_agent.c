@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 
 #include "worker.h"
+#include "worker_connection.h"
 #include "worker_registration_client.h"
 #include "worker_task_client.h"
 #include "task.h"
@@ -296,6 +297,16 @@ int main(int argc, char *argv[])
     printf("Max tasks        : %d\n", max_running_tasks);
     printf("========================================\n");
 
+    /*
+     * One persistent coordinator connection carries registration,
+     * heartbeats, task requests, and accepts. The per-task result
+     * still uses its own connection because the task runs in a
+     * forked child that must not share this socket.
+     */
+    struct WorkerConnection conn;
+    memset(&conn, 0, sizeof(conn));
+    conn.fd = -1;
+
     int registered = 0;
 
     while (1)
@@ -306,23 +317,23 @@ int main(int argc, char *argv[])
                      "Registering worker %d with runtime...",
                      worker.id);
 
-            if (register_worker_with_runtime_with_load(&worker,
-                                             g_runtime_host,
-                                             (int)g_child_count,
-                                             max_running_tasks))
+            if (!worker_connect(&conn,
+                                g_runtime_host,
+                                connect_port,
+                                worker.id) ||
+                !worker_register(&conn, &worker, max_running_tasks))
             {
-                registered = 1;
-                log_info("worker_registered",
-                         "Worker registered. Status: ACTIVE");
-            }
-            else
-            {
+                worker_disconnect(&conn);
                 log_warn("worker_registration_failed",
                          "Registration failed. Retrying in %d seconds...",
                          RETRY_INTERVAL_SECONDS);
                 sleep(RETRY_INTERVAL_SECONDS);
                 continue;
             }
+
+            registered = 1;
+            log_info("worker_registered",
+                     "Worker registered. Status: ACTIVE");
         }
 
         sleep_seconds(agent_interval);
@@ -331,17 +342,36 @@ int main(int argc, char *argv[])
                   "Sending heartbeat for worker %d...",
                   worker.id);
 
-        if (!send_worker_heartbeat_with_load(&worker,
-                                              g_runtime_host,
-                                              (int)g_child_count,
-                                              max_running_tasks))
+        int heartbeat = worker_heartbeat(&conn,
+                                         &worker,
+                                         (int)g_child_count,
+                                         max_running_tasks);
+
+        if (heartbeat <= 0)
         {
-            log_warn("heartbeat_failed",
-                     "Heartbeat failed. Will retry on next cycle.");
-            /* Do not re-register immediately: the failure may be
-             * transient (auth replay on the ACK). The next loop
-             * iteration will retry the heartbeat with a fresh
-             * timestamp. */
+            worker_disconnect(&conn);
+
+            /*
+             * A transport failure (or a replayed ACK timestamp)
+             * does not mean the coordinator forgot this worker:
+             * retry the heartbeat on a fresh connection next
+             * cycle without re-registering. A HEARTBEAT_REJECT
+             * does mean the registry no longer knows us, so the
+             * next cycle must register from scratch.
+             */
+            if (heartbeat < 0)
+            {
+                registered = 0;
+                log_warn("heartbeat_rejected",
+                         "Coordinator rejected worker %d. Re-registering.",
+                         worker.id);
+            }
+            else
+            {
+                log_warn("heartbeat_failed",
+                         "Heartbeat failed. Will retry on next cycle.");
+            }
+
             sleep_seconds(1.0);
             continue;
         }
@@ -368,11 +398,9 @@ int main(int argc, char *argv[])
 
         log_debug("task_requesting", "Requesting task from runtime...");
 
-        if (!request_task_from_runtime(&worker,
-                                       g_runtime_host,
-                                       &task,
-                                       &has_task))
+        if (!worker_request_task(&conn, &worker, &task, &has_task))
         {
+            worker_disconnect(&conn);
             log_warn("task_request_failed", "Task request failed.");
             continue;
         }
@@ -390,11 +418,12 @@ int main(int argc, char *argv[])
                  task.argument_count,
                  task.epoch);
 
-        if (!send_task_accept_to_runtime(&worker,
-                                         g_runtime_host,
-                                         task.id,
-                                         task.epoch))
+        if (!worker_accept_task(&conn,
+                                &worker,
+                                task.id,
+                                task.epoch))
         {
+            worker_disconnect(&conn);
             log_warn("task_accept_failed",
                      "Could not accept task %d; discarding.",
                      task.id);

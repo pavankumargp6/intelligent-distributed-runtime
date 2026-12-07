@@ -35,6 +35,7 @@ gcc -Wall -Wextra -Isrc \
     src/worker_registration.c \
     src/worker_registration_client.c \
     src/worker_task_client.c \
+    src/worker_connection.c \
     src/wire_fields.c \
     src/task_executor.c \
     src/task_metrics.c \

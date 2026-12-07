@@ -58,10 +58,20 @@ int worker_connect(struct WorkerConnection *conn,
         return 1;
     }
 
+    /*
+     * Callers may pass conn->host back in (see the reconnect path in
+     * worker_request_response), so save the arguments before the
+     * reset clears the struct.
+     */
+    const char *saved_host = host;
+    int saved_port = port;
+    int saved_worker_id = worker_id;
+
     memset(conn, 0, sizeof(*conn));
-    conn->host = host;
-    conn->port = port;
-    conn->worker_id = worker_id;
+    conn->fd = -1;
+    conn->host = saved_host;
+    conn->port = saved_port;
+    conn->worker_id = saved_worker_id;
 
     int fd = connect_to_runtime(host, port);
     if (fd < 0)
@@ -229,10 +239,26 @@ int worker_heartbeat(struct WorkerConnection *conn,
                      int running_tasks,
                      int max_running_tasks)
 {
+    if (conn == NULL)
+    {
+        return 0;
+    }
+
     char plain[128];
 
-    if (!build_worker_heartbeat_with_load(worker, running_tasks, max_running_tasks,
-                                           plain, sizeof(plain)))
+    /*
+     * Append a nonce so two heartbeats in the same second do not
+     * carry identical message text and get flagged as replays.
+     * The coordinator parses the leading three fields and ignores
+     * the trailing one.
+     */
+    int n = snprintf(plain, sizeof(plain),
+                     "HEARTBEAT|%d|%d|%d|%lu",
+                     worker->id,
+                     running_tasks,
+                     max_running_tasks,
+                     conn->sequence++);
+    if (n <= 0 || (size_t)n >= sizeof(plain))
     {
         return 0;
     }
@@ -243,7 +269,22 @@ int worker_heartbeat(struct WorkerConnection *conn,
         return 0;
     }
 
-    return strcmp(verified, "HEARTBEAT_ACK") == 0;
+    if (strcmp(verified, "HEARTBEAT_ACK") == 0)
+    {
+        return 1;
+    }
+
+    /*
+     * The coordinator answered but does not know this worker
+     * (for example it restarted and lost the registry). The
+     * caller must register again.
+     */
+    if (strcmp(verified, "HEARTBEAT_REJECT") == 0)
+    {
+        return -1;
+    }
+
+    return 0;
 }
 
 static int parse_task_assign(const char *message, struct Task *task)
@@ -357,8 +398,16 @@ int worker_request_task(struct WorkerConnection *conn,
 {
     if (has_task) *has_task = 0;
 
+    if (conn == NULL)
+    {
+        return 0;
+    }
+
     char plain[64];
-    int n = snprintf(plain, sizeof(plain), "TASK_REQUEST|%d", worker->id);
+    int n = snprintf(plain, sizeof(plain),
+                     "TASK_REQUEST|%d|%lu",
+                     worker->id,
+                     conn->sequence++);
     if (n <= 0 || (size_t)n >= sizeof(plain))
     {
         return 0;

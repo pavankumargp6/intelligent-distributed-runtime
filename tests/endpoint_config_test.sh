@@ -78,7 +78,7 @@ gcc -Wall -Wextra -Isrc \
     src/worker_agent.c src/worker.c src/worker_resources.c \
     src/process_info.c src/cpu_monitor.c \
     src/worker_registration.c src/worker_registration_client.c \
-    src/worker_task_client.c src/task_executor.c src/task_metrics.c \
+    src/worker_task_client.c src/worker_connection.c src/task_executor.c src/task_metrics.c \
     src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c \
     src/log.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c \
     -o "$WORKER_BIN" || exit 1

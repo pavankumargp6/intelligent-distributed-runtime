@@ -24,6 +24,15 @@ struct WorkerConnection
     int port;
     int worker_id;
 
+    /*
+     * Monotonic nonce for messages whose text would otherwise be
+     * identical when sent twice within one second (heartbeats and
+     * task polls). The replay cache keys on the MAC, which includes
+     * the timestamp and message text, so without a nonce a fast
+     * worker agent would trip replay detection against itself.
+     */
+    unsigned long sequence;
+
     char signed_buffer[AUTH_MAX_SIGNED_SIZE];
     size_t signed_length;
 
@@ -61,7 +70,9 @@ int worker_register(struct WorkerConnection *conn,
 
 /*
  * Send heartbeat with load info.
- * Returns 1 on success (HEARTBEAT_ACK received), 0 on failure.
+ * Returns 1 on success (HEARTBEAT_ACK received), 0 on transport or
+ * authentication failure, and -1 when the coordinator explicitly
+ * rejects the worker (unknown id, e.g. after a coordinator restart).
  */
 int worker_heartbeat(struct WorkerConnection *conn,
                      const struct Worker *worker,
