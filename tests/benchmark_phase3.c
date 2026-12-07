@@ -263,6 +263,223 @@ void run_benchmark(const char *name, int num_requests, int use_persistent)
     stats_free(&stats);
 }
 
+struct ChildSample
+{
+    long long latency_ns;
+    int ok;
+};
+
+static void child_path(char *buffer, size_t size, int index)
+{
+    snprintf(buffer, size, "/tmp/idr_bench_child_%d.bin", index);
+}
+
+/*
+ * One benchmark client process. Each child owns one persistent
+ * connection and sends its whole share of requests sequentially,
+ * so N children put N requests in flight at the coordinator and
+ * give the group-commit path something to batch.
+ */
+static void run_client_child(int index,
+                             int requests,
+                             int ready_fd,
+                             int start_fd)
+{
+    const char *host = runtime_connect_host();
+    int port = runtime_connect_port();
+
+    struct ClientConnection conn;
+    memset(&conn, 0, sizeof(conn));
+
+    int connected = client_connect(&conn, host, port);
+
+    char ready = connected ? 1 : 0;
+    ssize_t written = write(ready_fd, &ready, 1);
+    (void)written;
+    close(ready_fd);
+
+    char start = 0;
+    ssize_t got = read(start_fd, &start, 1);
+    close(start_fd);
+
+    if (!connected || got != 1)
+    {
+        if (connected) client_disconnect(&conn);
+        _exit(1);
+    }
+
+    char path[256];
+    child_path(path, sizeof(path), index);
+
+    FILE *out = fopen(path, "wb");
+
+    if (!out)
+    {
+        client_disconnect(&conn);
+        _exit(1);
+    }
+
+    char response[AUTH_MAX_SIGNED_SIZE];
+
+    for (int i = 0; i < requests + WARMUP_SAMPLES; i++)
+    {
+        struct timespec req_start, req_end;
+
+        clock_gettime(CLOCK_MONOTONIC, &req_start);
+        int ok = submit_task(&conn, i, response, sizeof(response));
+        clock_gettime(CLOCK_MONOTONIC, &req_end);
+
+        if (i < WARMUP_SAMPLES)
+        {
+            continue;
+        }
+
+        struct ChildSample sample;
+        sample.latency_ns =
+            (req_end.tv_sec - req_start.tv_sec) * 1000000000LL +
+            (req_end.tv_nsec - req_start.tv_nsec);
+        sample.ok = ok;
+
+        if (fwrite(&sample, sizeof(sample), 1, out) != 1)
+        {
+            break;
+        }
+    }
+
+    fclose(out);
+    client_disconnect(&conn);
+    _exit(0);
+}
+
+void run_concurrent_benchmark(const char *name,
+                              int num_requests,
+                              int clients)
+{
+    if (clients < 2 || clients > 64)
+    {
+        fprintf(stderr, "clients must be between 2 and 64\n");
+        return;
+    }
+
+    int per_client = num_requests / clients;
+
+    if (per_client <= 0)
+    {
+        fprintf(stderr, "request count too small for %d clients\n", clients);
+        return;
+    }
+
+    struct BenchmarkStats stats;
+    stats_init(&stats, num_requests + clients * WARMUP_SAMPLES);
+
+    int ready_pipe[64][2];
+    int start_pipe[64][2];
+    pid_t pids[64];
+
+    for (int i = 0; i < clients; i++)
+    {
+        if (pipe(ready_pipe[i]) != 0 || pipe(start_pipe[i]) != 0)
+        {
+            perror("pipe");
+            stats_free(&stats);
+            return;
+        }
+    }
+
+    for (int i = 0; i < clients; i++)
+    {
+        pid_t pid = fork();
+
+        if (pid < 0)
+        {
+            perror("fork");
+            stats_free(&stats);
+            return;
+        }
+
+        if (pid == 0)
+        {
+            close(ready_pipe[i][0]);
+            close(start_pipe[i][1]);
+
+            run_client_child(i, per_client,
+                             ready_pipe[i][1],
+                             start_pipe[i][0]);
+            _exit(1);
+        }
+
+        pids[i] = pid;
+        close(ready_pipe[i][1]);
+        close(start_pipe[i][0]);
+    }
+
+    /* Wait until every child has connected. */
+    int ready_count = 0;
+
+    for (int i = 0; i < clients; i++)
+    {
+        char byte = 0;
+
+        if (read(ready_pipe[i][0], &byte, 1) == 1 && byte == 1)
+        {
+            ready_count++;
+        }
+        close(ready_pipe[i][0]);
+    }
+
+    if (ready_count != clients)
+    {
+        fprintf(stderr, "%d/%d clients failed to connect\n",
+                clients - ready_count, clients);
+    }
+
+    struct timespec start_ts, end_ts;
+    clock_gettime(CLOCK_MONOTONIC, &start_ts);
+
+    for (int i = 0; i < clients; i++)
+    {
+        char start = 1;
+        ssize_t written = write(start_pipe[i][1], &start, 1);
+        (void)written;
+        close(start_pipe[i][1]);
+    }
+
+    for (int i = 0; i < clients; i++)
+    {
+        waitpid(pids[i], NULL, 0);
+    }
+
+    clock_gettime(CLOCK_MONOTONIC, &end_ts);
+
+    double elapsed_sec = (end_ts.tv_sec - start_ts.tv_sec) +
+                         (end_ts.tv_nsec - start_ts.tv_nsec) / 1e9;
+
+    for (int i = 0; i < clients; i++)
+    {
+        char path[256];
+        child_path(path, sizeof(path), i);
+
+        FILE *in = fopen(path, "rb");
+
+        if (in)
+        {
+            struct ChildSample sample;
+
+            while (fread(&sample, sizeof(sample), 1, in) == 1)
+            {
+                stats_add(&stats, sample.latency_ns, sample.ok);
+            }
+
+            fclose(in);
+        }
+
+        unlink(path);
+    }
+
+    stats_print(&stats, name, elapsed_sec);
+    stats_free(&stats);
+}
+
 int main(int argc, char *argv[])
 {
     signal(SIGINT, handle_sigint);
@@ -280,19 +497,42 @@ int main(int argc, char *argv[])
         num_requests = atoi(argv[1]);
     }
 
+    int clients = 1;
+    if (argc > 2)
+    {
+        clients = atoi(argv[2]);
+    }
+
     printf("Phase 3 Benchmark Harness\n");
     printf("Requests per test: %d (+%d warmup)\n", num_requests, WARMUP_SAMPLES);
     printf("Host: %s:%d\n", runtime_connect_host(), runtime_connect_port());
+    printf("Clients: %d\n", clients);
 
-    /* Test 1: Persistent connection */
-    run_benchmark("Persistent Connection", num_requests, 1);
+    if (clients > 1)
+    {
+        /* Test 1: N persistent connections, group commit path */
+        run_concurrent_benchmark("Concurrent Persistent Connections",
+                                 num_requests, clients);
 
-    if (g_shutdown) return 0;
+        if (g_shutdown) return 0;
 
-    sleep(1); /* Cool down */
+        sleep(1); /* Cool down */
 
-    /* Test 2: One connection per request (baseline) */
-    run_benchmark("Per-Request Connection", num_requests, 0);
+        /* Test 2: One connection per request (baseline) */
+        run_benchmark("Per-Request Connection", num_requests, 0);
+    }
+    else
+    {
+        /* Test 1: Persistent connection */
+        run_benchmark("Persistent Connection", num_requests, 1);
+
+        if (g_shutdown) return 0;
+
+        sleep(1); /* Cool down */
+
+        /* Test 2: One connection per request (baseline) */
+        run_benchmark("Per-Request Connection", num_requests, 0);
+    }
 
     return 0;
 }

@@ -115,39 +115,25 @@ int send_message(int socket_fd,
     }
 
     /*
-     * Convert the message length to a fixed
-     * 32-bit integer.
+     * Build the whole frame in one buffer and send it with a
+     * single send() call.
+     *
+     * Sending the 4-byte length and the payload as separate
+     * small writes lets Nagle and delayed ACK add a ~40 ms
+     * stall to every request/response exchange. A persistent
+     * connection makes that stall visible on every message,
+     * so the frame must go out as one write.
      */
-    uint32_t length = (uint32_t)message_length;
+    char frame[4 + NETWORK_MAX_MESSAGE_SIZE];
 
-    /*
-     * Convert to network byte order.
-     */
-    uint32_t network_length = htonl(length);
+    uint32_t network_length = htonl((uint32_t)message_length);
 
-    /*
-     * Send the 4-byte length header.
-     */
-    if (!send_all(
-            socket_fd,
-            &network_length,
-            sizeof(network_length)))
-    {
-        return 0;
-    }
+    memcpy(frame, &network_length, sizeof(network_length));
+    memcpy(frame + sizeof(network_length), message, message_length);
 
-    /*
-     * Send the message payload.
-     */
-    if (!send_all(
-            socket_fd,
-            message,
-            message_length))
-    {
-        return 0;
-    }
-
-    return 1;
+    return send_all(socket_fd,
+                    frame,
+                    sizeof(network_length) + message_length);
 }
 
 /*

@@ -371,8 +371,10 @@ help:
 	@echo "  make help    this message"
 
 bench: $(BUILD)/benchmark_phase3
-	@echo "Starting benchmark - ensure coordinator is running on port \$$(IDR_PORT)..."
-	@./$(BUILD)/benchmark_phase3 10000
+	@bash tests/bench_phase3.sh 20000 8
+
+bench-single: $(BUILD)/benchmark_phase3
+	@bash tests/bench_phase3.sh 10000 1
 
 
 

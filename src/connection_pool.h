@@ -78,6 +78,16 @@ void pool_remove(struct ConnectionPool *pool, int index);
 int pool_step(struct Connection *conn);
 
 /*
+ * Drop the complete message returned by the last successful
+ * pool_step, shift any pipelined bytes to the front of the
+ * buffer, and parse the next frame header when possible.
+ *
+ * Returns 1 on success (including "no message was pending"),
+ * 0 when the next frame declares an oversized payload.
+ */
+int pool_consume_message(struct Connection *conn);
+
+/*
  * Queue a response on the connection and try to send it now.
  *
  * If conn->response_secret is non-NULL, the message is first

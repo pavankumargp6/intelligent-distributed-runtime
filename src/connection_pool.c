@@ -209,6 +209,55 @@ int pool_step(struct Connection *conn)
     return 1;
 }
 
+int pool_consume_message(struct Connection *conn)
+{
+    if (conn == NULL || conn->fd < 0)
+    {
+        return 0;
+    }
+
+    if (conn->expected == 0 || conn->received < conn->expected)
+    {
+        return 0;
+    }
+
+    /*
+     * Drop the frame that was just handled and keep any
+     * pipelined bytes that arrived with it. The next frame
+     * header is parsed here so the caller can keep pulling
+     * complete messages out of the buffer without waiting
+     * for another poll event.
+     */
+    size_t remaining = conn->received - conn->expected;
+
+    if (remaining > 0)
+    {
+        memmove(conn->buffer,
+                conn->buffer + conn->expected,
+                remaining);
+    }
+
+    conn->received = remaining;
+    conn->expected = 0;
+
+    if (conn->received >= 4)
+    {
+        uint32_t network_length = 0;
+        memcpy(&network_length, conn->buffer, 4);
+        uint32_t payload_length = ntohl(network_length);
+
+        if (payload_length > NETWORK_MAX_MESSAGE_SIZE)
+        {
+            return 0;
+        }
+
+        conn->expected = 4 + (size_t)payload_length;
+    }
+
+    conn->buffer[conn->received] = '\0';
+    return 1;
+}
+
 int pool_queue_message(struct Connection *conn, const char *message)
 {
     if (conn == NULL || conn->fd < 0 || message == NULL)

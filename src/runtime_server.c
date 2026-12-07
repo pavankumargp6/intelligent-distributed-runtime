@@ -734,18 +734,57 @@ int start_runtime_server(
 
             if (slot < 0) continue;
 
+            int remove_conn = 0;
+
             if (revents & (POLLIN | POLLHUP | POLLERR))
             {
-                int step = pool_step(&pool.conns[slot]);
-
-                if (step < 0)
+                /*
+                 * Drain every complete frame already buffered on
+                 * this connection, not just one per poll event.
+                 * This is what keeps a persistent connection in
+                 * sync when a client pipelines requests.
+                 */
+                while (!remove_conn)
                 {
-                    pool_remove(&pool, slot);
-                    continue;
-                }
+                    int step = pool_step(&pool.conns[slot]);
 
-                if (step == 1)
-                {
+                    if (step < 0)
+                    {
+                        pool_remove(&pool, slot);
+                        remove_conn = 1;
+                        break;
+                    }
+
+                    if (step == 0)
+                    {
+                        break;
+                    }
+
+                    /*
+                     * A previous response is still queued. Make
+                     * its WAL record durable and send it before
+                     * handling the next request, so one connection
+                     * never needs two responses in flight.
+                     */
+                    if (pool.conns[slot].send_offset <
+                        pool.conns[slot].send_length)
+                    {
+                        if (!wal_batch_flush(&runtime->wal) ||
+                            !pool_flush(&pool.conns[slot]))
+                        {
+                            pool_remove(&pool, slot);
+                            remove_conn = 1;
+                            break;
+                        }
+
+                        if (pool.conns[slot].send_offset <
+                            pool.conns[slot].send_length)
+                        {
+                            /* Socket is backed up; wait for POLLOUT. */
+                            break;
+                        }
+                    }
+
                     const char *payload =
                         pool.conns[slot].buffer + 4;
 
@@ -758,9 +797,27 @@ int start_runtime_server(
                      * The connection will be closed by pool_expire_idle after
                      * CONNECTION_IDLE_TIMEOUT_SECONDS of inactivity. */
                     pool.conns[slot].last_activity = time(NULL);
+
+                    if (!pool_consume_message(&pool.conns[slot]))
+                    {
+                        pool_remove(&pool, slot);
+                        remove_conn = 1;
+                        break;
+                    }
+
+                    if (pool.conns[slot].expected == 0 ||
+                        pool.conns[slot].received <
+                        pool.conns[slot].expected)
+                    {
+                        break;
+                    }
                 }
             }
 
+            if (remove_conn)
+            {
+                continue;
+            }
         }
 
         /*
