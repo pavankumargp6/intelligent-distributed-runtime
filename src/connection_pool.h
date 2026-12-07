@@ -6,6 +6,7 @@
 
 #include "network_protocol.h"
 #include "auth.h"
+#include "tls.h"
 
 #define CONNECTION_IDLE_TIMEOUT_SECONDS 5
 
@@ -58,6 +59,11 @@ struct Connection
     ConnRole peer_role;
     const char *response_secret;
     AuthDirection response_direction;
+
+#if IDR_TLS_MBEDTLS
+    struct TlsContext *tls_ctx;       /* TLS context for encrypted connection */
+    int tls_handshake_done;           /* Has TLS handshake been completed? */
+#endif
 };
 
 struct ConnectionPool
