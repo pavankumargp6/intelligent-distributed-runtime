@@ -92,6 +92,10 @@ int pool_add(struct ConnectionPool *pool, int fd)
             c->peer_role = CONN_ROLE_UNSET;
             c->response_secret = NULL;
             c->response_direction = AUTH_DIR_WORKER_TO_COORD;
+#if IDR_TLS_MBEDTLS
+            c->tls_ctx = NULL;
+            c->tls_handshake_done = 0;
+#endif
             pool->count++;
             return (int)i;
         }
@@ -117,6 +121,14 @@ void pool_remove(struct ConnectionPool *pool, int index)
         close(c->fd);
         c->fd = -1;
     }
+
+#if IDR_TLS_MBEDTLS
+    if (c->tls_ctx != NULL)
+    {
+        tls_context_free(c->tls_ctx);
+        c->tls_ctx = NULL;
+    }
+#endif
 
     c->received = 0;
     c->expected = 0;
@@ -152,10 +164,21 @@ int pool_step(struct Connection *conn)
         return -1;
     }
 
-    ssize_t n = recv(conn->fd,
-                     conn->buffer + conn->received,
-                     space,
-                     0);
+    size_t n = 0;
+
+#if IDR_TLS_MBEDTLS
+    if (conn->tls_ctx != NULL && conn->tls_handshake_done)
+    {
+        n = tls_read(conn->tls_ctx, conn->buffer + conn->received, space);
+    }
+    else
+#endif
+    {
+        n = recv(conn->fd,
+                 conn->buffer + conn->received,
+                 space,
+                 0);
+    }
 
     if (n == 0)
     {
@@ -209,7 +232,56 @@ int pool_step(struct Connection *conn)
     return 1;
 }
 
-int pool_send_message(struct Connection *conn, const char *message)
+int pool_consume_message(struct Connection *conn)
+{
+    if (conn == NULL || conn->fd < 0)
+    {
+        return 0;
+    }
+
+    if (conn->expected == 0 || conn->received < conn->expected)
+    {
+        return 0;
+    }
+
+    /*
+     * Drop the frame that was just handled and keep any
+     * pipelined bytes that arrived with it. The next frame
+     * header is parsed here so the caller can keep pulling
+     * complete messages out of the buffer without waiting
+     * for another poll event.
+     */
+    size_t remaining = conn->received - conn->expected;
+
+    if (remaining > 0)
+    {
+        memmove(conn->buffer,
+                conn->buffer + conn->expected,
+                remaining);
+    }
+
+    conn->received = remaining;
+    conn->expected = 0;
+
+    if (conn->received >= 4)
+    {
+        uint32_t network_length = 0;
+        memcpy(&network_length, conn->buffer, 4);
+        uint32_t payload_length = ntohl(network_length);
+
+        if (payload_length > NETWORK_MAX_MESSAGE_SIZE)
+        {
+            return 0;
+        }
+
+        conn->expected = 4 + (size_t)payload_length;
+    }
+
+    conn->buffer[conn->received] = '\0';
+    return 1;
+}
+
+int pool_queue_message(struct Connection *conn, const char *message)
 {
     if (conn == NULL || conn->fd < 0 || message == NULL)
     {
@@ -267,6 +339,16 @@ int pool_send_message(struct Connection *conn, const char *message)
     conn->send_length = 4 + message_length;
     conn->send_offset = 0;
 
+    return 1;
+}
+
+int pool_send_message(struct Connection *conn, const char *message)
+{
+    if (!pool_queue_message(conn, message))
+    {
+        return 0;
+    }
+
     return pool_flush(conn);
 }
 
@@ -279,10 +361,23 @@ int pool_flush(struct Connection *conn)
 
     while (conn->send_offset < conn->send_length)
     {
-        ssize_t n = send(conn->fd,
-                         conn->send_buffer + conn->send_offset,
-                         conn->send_length - conn->send_offset,
-                         MSG_NOSIGNAL);
+        ssize_t n = 0;
+
+#if IDR_TLS_MBEDTLS
+        if (conn->tls_ctx != NULL && conn->tls_handshake_done)
+        {
+            n = tls_write(conn->tls_ctx,
+                          conn->send_buffer + conn->send_offset,
+                          conn->send_length - conn->send_offset);
+        }
+        else
+#endif
+        {
+            n = send(conn->fd,
+                     conn->send_buffer + conn->send_offset,
+                     conn->send_length - conn->send_offset,
+                     MSG_NOSIGNAL);
+        }
 
         if (n > 0)
         {

@@ -68,6 +68,23 @@ struct Wal
     uint64_t total_records;
 
     time_t last_snapshot_time;
+
+    /*
+     * Group commit buffer for batching writes.
+     * Multiple records can be written to the buffer and fsynced
+     * in one batch.
+     */
+    char batch_buffer[WAL_LINE_MAX * 32];
+    size_t batch_bytes;
+    size_t batch_records;
+
+    /*
+     * Durability cost counters exposed through the metrics
+     * endpoint. fsync_seconds accumulates wall time spent in
+     * fsync() for both single-record and group-commit paths.
+     */
+    uint64_t fsync_calls;
+    double fsync_seconds;
 };
 
 /*
@@ -191,6 +208,21 @@ int wal_remove_segments_before(const char *base_path,
  * Fsync the directory containing path.
  */
 int wal_fsync_directory(const char *path);
+
+/*
+ * Group commit: batch write multiple records without fsync.
+ * Call wal_batch_append for each record, then wal_batch_flush
+ * to fsync the batch. Returns 1 on success.
+ */
+int wal_batch_append(struct Wal *wal,
+                     enum WalRecordType type,
+                     const char *payload);
+
+/*
+ * Flush the batch buffer and fsync once.
+ * Returns 1 on success.
+ */
+int wal_batch_flush(struct Wal *wal);
 
 uint32_t wal_crc32c(uint32_t seed, const void *data, size_t length);
 

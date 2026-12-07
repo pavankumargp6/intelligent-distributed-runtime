@@ -123,6 +123,25 @@ static int parse_submit(const char *message,
         task->timeout_seconds = (int)timeout;
     }
 
+    /*
+     * Optional trailing field: "<priority>". If absent, defaults to 0.
+     * Only meaningful when the timeout field is present, per the
+     * positional trailing-field rule.
+     */
+    if (*cursor == '|')
+    {
+        cursor++;
+
+        long priority = 0;
+
+        if (!wire_read_int(&cursor, &priority))
+        {
+            return 0;
+        }
+
+        task->priority = (int)priority;
+    }
+
     return 1;
 }
 
@@ -196,6 +215,13 @@ static int build_task_assign(const struct Task *task,
                              task->epoch);
     if (offset == 0) return 0;
 
+    offset = wire_append_delimiter(buffer, buffer_size, offset);
+    if (offset == 0) return 0;
+
+    offset = wire_append_int(buffer, buffer_size, offset,
+                             task->priority);
+    if (offset == 0) return 0;
+
     return 1;
 }
 
@@ -262,6 +288,13 @@ static int build_wal_submit(const struct Task *task,
                              task->timeout_seconds);
     if (offset == 0) return 0;
 
+    offset = wire_append_delimiter(buffer, buffer_size, offset);
+    if (offset == 0) return 0;
+
+    offset = wire_append_int(buffer, buffer_size, offset,
+                             task->priority);
+    if (offset == 0) return 0;
+
     return 1;
 }
 
@@ -289,10 +322,10 @@ static int append_result_record(struct Runtime *runtime,
         return 0;
     }
 
-    if (!wal_append(&runtime->wal, line))
+    if (!wal_batch_append(&runtime->wal, WAL_RECORD_RESULT, line))
     {
         log_error("wal_append_failed",
-                  "Could not append RESULT record for task %d. "
+                  "Could not stage RESULT record for task %d. "
                   "Keeping the task in-flight so the result can be "
                   "made durable later.",
                   task_id);
@@ -322,10 +355,10 @@ static int append_dispatch_record(struct Runtime *runtime,
         return 0;
     }
 
-    if (!wal_append(&runtime->wal, line))
+    if (!wal_batch_append(&runtime->wal, WAL_RECORD_DISPATCH, line))
     {
         log_error("wal_dispatch_append_failed",
-                  "Could not append DISPATCH record for task %d.",
+                  "Could not stage DISPATCH record for task %d.",
                   task_id);
         return 0;
     }
@@ -353,10 +386,10 @@ static int append_accept_record(struct Runtime *runtime,
         return 0;
     }
 
-    if (!wal_append(&runtime->wal, line))
+    if (!wal_batch_append(&runtime->wal, WAL_RECORD_ACCEPT, line))
     {
         log_error("wal_accept_append_failed",
-                  "Could not append ACCEPT record for task %d.",
+                  "Could not stage ACCEPT record for task %d.",
                   task_id);
         return 0;
     }
@@ -525,6 +558,21 @@ int coordinator_handle_submit(struct Runtime *runtime,
         return 0;
     }
 
+    /*
+     * High-water mark: warn the client that backpressure is building.
+     * The task is still accepted, but the client can use this signal
+     * to throttle submissions.
+     */
+    if (is_task_queue_high_water(&runtime->task_manager->queue))
+    {
+        log_warn("queue_high_water",
+                 "Task queue at high-water mark (%zu/%zu); "
+                 "accepting task %d with backpressure signal.",
+                 runtime->task_manager->queue.count,
+                 runtime->task_manager->queue.capacity,
+                 id);
+    }
+
     char wal_line[NETWORK_MAX_MESSAGE_SIZE];
 
     if (!build_wal_submit(&task, wal_line, sizeof(wal_line)))
@@ -535,10 +583,10 @@ int coordinator_handle_submit(struct Runtime *runtime,
         return 0;
     }
 
-    if (!wal_append(&runtime->wal, wal_line))
+    if (!wal_batch_append(&runtime->wal, WAL_RECORD_SUBMIT, wal_line))
     {
         log_error("wal_append_failed",
-                  "Could not append WAL record for task %d.", id);
+                  "Could not stage WAL record for task %d.", id);
         pool_send_message(conn, "SUBMIT_REJECT");
         return 0;
     }
@@ -558,11 +606,14 @@ int coordinator_handle_submit(struct Runtime *runtime,
              task.command,
              task.argument_count);
 
+    int high_water = is_task_queue_high_water(&runtime->task_manager->queue);
+
     char response[64];
     int n = snprintf(response,
                      sizeof(response),
-                     "SUBMIT_ACK|%d",
-                     id);
+                     "SUBMIT_ACK|%d|%d",
+                     id,
+                     high_water ? 1 : 0);
 
     if (n <= 0 || (size_t)n >= sizeof(response))
     {
@@ -570,7 +621,17 @@ int coordinator_handle_submit(struct Runtime *runtime,
         return 0;
     }
 
-    pool_send_message(conn, response);
+    /*
+     * The task record is still staged in the WAL batch. Queue
+     * the acknowledgement so the event loop sends it only after
+     * the batch is fsynced.
+     */
+    if (!pool_queue_message(conn, response))
+    {
+        log_warn("submit_ack_queue_failed",
+                 "Could not queue SUBMIT_ACK for task %d.", id);
+        return 0;
+    }
 
     return 1;
 }
@@ -672,7 +733,7 @@ int coordinator_handle_task_request(struct Runtime *runtime,
         return 0;
     }
 
-    if (!pool_send_message(conn, assign))
+    if (!pool_queue_message(conn, assign))
     {
         log_warn("assign_send_failed",
                  "Failed to queue TASK_ASSIGN for task %d; "
@@ -811,7 +872,7 @@ int coordinator_handle_task_accept(struct Runtime *runtime,
 
     if (n > 0 && (size_t)n < sizeof(ack))
     {
-        pool_send_message(conn, ack);
+        pool_queue_message(conn, ack);
     }
 
     return 1;
@@ -1021,7 +1082,12 @@ int coordinator_handle_task_result(struct Runtime *runtime,
     {
         record_task_failed(&runtime->stats);
     }
-    pool_send_message(conn, "TASK_RESULT_ACK");
+
+    /*
+     * The RESULT record is staged; acknowledge only after the
+     * event loop fsyncs the batch.
+     */
+    pool_queue_message(conn, "TASK_RESULT_ACK");
 
     return 1;
 }

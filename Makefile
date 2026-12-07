@@ -4,13 +4,25 @@ CC       ?= gcc
 CFLAGS   ?= -Wall -Wextra -Isrc
 BUILD    ?= build
 
+# TLS support (optional, requires mbedTLS)
+ifeq ($(IDR_TLS),1)
+    TLS_SRCS = src/tls.c
+    TLS_CFLAGS = -DIDR_TLS_MBEDTLS
+    TLS_LIBS = -lmbedtls -lmbedx509 -lmbedcrypto
+else
+    TLS_SRCS =
+    TLS_CFLAGS =
+    TLS_LIBS =
+endif
+
 COMMON_SRCS = \
     src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c \
     src/wire_fields.c \
     src/sha256.c \
     src/hmac.c \
     src/auth.c \
-    src/auth_config.c
+    src/auth_config.c \
+    $(TLS_SRCS)
 
 COORDINATOR_SRCS = \
     src/log.c \
@@ -49,12 +61,19 @@ WORKER_SRCS = \
     src/worker_registration.c \
     src/worker_registration_client.c \
     src/worker_task_client.c \
+    src/worker_connection.c \
     src/task_executor.c \
     src/task_metrics.c
 
 CLIENT_SUBMIT_SRCS = \
     $(COMMON_SRCS) \
-    tests/client_submit.c
+    tests/client_submit.c \
+    src/client_connection.c
+
+CLIENT_PERSISTENT_SUBMIT_SRCS = \
+    $(COMMON_SRCS) \
+    tests/client_persistent_submit.c \
+    src/client_connection.c
 
 CLIENT_QUERY_SRCS = \
     $(COMMON_SRCS) \
@@ -66,9 +85,10 @@ CLIENT_STATUS_SRCS = \
 
 COORDINATOR_BIN   = $(BUILD)/runtime_server
 WORKER_BIN        = $(BUILD)/worker_agent
-CLIENT_SUB_BIN    = $(BUILD)/client_submit
-CLIENT_QRY_BIN    = $(BUILD)/client_query
-CLIENT_STATUS_BIN = $(BUILD)/client_status
+CLIENT_SUB_BIN         = $(BUILD)/client_submit
+CLIENT_PERSISTENT_BIN  = $(BUILD)/client_persistent_submit
+CLIENT_QRY_BIN         = $(BUILD)/client_query
+CLIENT_STATUS_BIN      = $(BUILD)/client_status
 
 ASAN_BUILD  = $(BUILD)/asan
 ASAN_CFLAGS = $(CFLAGS) -g -O1 \
@@ -101,16 +121,17 @@ ANALYZER_CLIENT_SUB    = $(ANALYZER_BUILD)/client_submit
 ANALYZER_CLIENT_QRY    = $(ANALYZER_BUILD)/client_query
 ANALYZER_CLIENT_STATUS = $(ANALYZER_BUILD)/client_status
 
-.PHONY: all asan ubsan analyzer test clean help
+.PHONY: all asan ubsan analyzer test clean help bench bench-single bench-runs soak soak-smoke
 
 all: $(COORDINATOR_BIN) $(WORKER_BIN) \
-     $(CLIENT_SUB_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
+     $(CLIENT_SUB_BIN) $(CLIENT_PERSISTENT_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
      $(BUILD)/raw_submit $(BUILD)/client_metrics
 	@echo ""
 	@echo "Build complete:"
 	@echo "  $(COORDINATOR_BIN)"
 	@echo "  $(WORKER_BIN)"
 	@echo "  $(CLIENT_SUB_BIN)"
+	@echo "  $(CLIENT_PERSISTENT_BIN)"
 	@echo "  $(CLIENT_QRY_BIN)"
 	@echo "  $(CLIENT_STATUS_BIN)"
 
@@ -119,23 +140,27 @@ $(BUILD)/raw_submit: tests/raw_submit.c $(COMMON_SRCS)
 
 $(COORDINATOR_BIN): $(COORDINATOR_SRCS)
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(WORKER_BIN): $(WORKER_SRCS)
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(CLIENT_SUB_BIN): $(CLIENT_SUBMIT_SRCS)
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+
+$(CLIENT_PERSISTENT_BIN): $(CLIENT_PERSISTENT_SUBMIT_SRCS)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(CLIENT_QRY_BIN): $(CLIENT_QUERY_SRCS)
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(CLIENT_STATUS_BIN): $(CLIENT_STATUS_SRCS)
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 asan: $(ASAN_COORDINATOR) $(ASAN_WORKER) \
       $(ASAN_CLIENT_SUB) $(ASAN_CLIENT_QRY) $(ASAN_CLIENT_STATUS)
@@ -144,23 +169,23 @@ asan: $(ASAN_COORDINATOR) $(ASAN_WORKER) \
 
 $(ASAN_COORDINATOR): $(COORDINATOR_SRCS)
 	@mkdir -p $(ASAN_BUILD)
-	$(CC) $(ASAN_CFLAGS) $^ -o $@
+	$(CC) $(ASAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(ASAN_WORKER): $(WORKER_SRCS)
 	@mkdir -p $(ASAN_BUILD)
-	$(CC) $(ASAN_CFLAGS) $^ -o $@
+	$(CC) $(ASAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(ASAN_CLIENT_SUB): $(CLIENT_SUBMIT_SRCS)
 	@mkdir -p $(ASAN_BUILD)
-	$(CC) $(ASAN_CFLAGS) $^ -o $@
+	$(CC) $(ASAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(ASAN_CLIENT_QRY): $(CLIENT_QUERY_SRCS)
 	@mkdir -p $(ASAN_BUILD)
-	$(CC) $(ASAN_CFLAGS) $^ -o $@
+	$(CC) $(ASAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(ASAN_CLIENT_STATUS): $(CLIENT_STATUS_SRCS)
 	@mkdir -p $(ASAN_BUILD)
-	$(CC) $(ASAN_CFLAGS) $^ -o $@
+	$(CC) $(ASAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 ubsan: $(UBSAN_COORDINATOR) $(UBSAN_WORKER) \
        $(UBSAN_CLIENT_SUB) $(UBSAN_CLIENT_QRY) $(UBSAN_CLIENT_STATUS)
@@ -170,23 +195,23 @@ ubsan: $(UBSAN_COORDINATOR) $(UBSAN_WORKER) \
 
 $(UBSAN_COORDINATOR): $(COORDINATOR_SRCS)
 	@mkdir -p $(UBSAN_BUILD)
-	$(CC) $(UBSAN_CFLAGS) $^ -o $@
+	$(CC) $(UBSAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(UBSAN_WORKER): $(WORKER_SRCS)
 	@mkdir -p $(UBSAN_BUILD)
-	$(CC) $(UBSAN_CFLAGS) $^ -o $@
+	$(CC) $(UBSAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(UBSAN_CLIENT_SUB): $(CLIENT_SUBMIT_SRCS)
 	@mkdir -p $(UBSAN_BUILD)
-	$(CC) $(UBSAN_CFLAGS) $^ -o $@
+	$(CC) $(UBSAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(UBSAN_CLIENT_QRY): $(CLIENT_QUERY_SRCS)
 	@mkdir -p $(UBSAN_BUILD)
-	$(CC) $(UBSAN_CFLAGS) $^ -o $@
+	$(CC) $(UBSAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(UBSAN_CLIENT_STATUS): $(CLIENT_STATUS_SRCS)
 	@mkdir -p $(UBSAN_BUILD)
-	$(CC) $(UBSAN_CFLAGS) $^ -o $@
+	$(CC) $(UBSAN_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 analyzer: $(ANALYZER_COORDINATOR) $(ANALYZER_WORKER) \
 	  $(ANALYZER_CLIENT_SUB) $(ANALYZER_CLIENT_QRY) $(ANALYZER_CLIENT_STATUS)
@@ -197,30 +222,30 @@ analyzer: $(ANALYZER_COORDINATOR) $(ANALYZER_WORKER) \
 
 $(ANALYZER_COORDINATOR): $(COORDINATOR_SRCS)
 	@mkdir -p $(ANALYZER_BUILD)
-	$(CC) $(ANALYZER_CFLAGS) $^ -o $@
+	$(CC) $(ANALYZER_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(ANALYZER_WORKER): $(WORKER_SRCS)
 	@mkdir -p $(ANALYZER_BUILD)
-	$(CC) $(ANALYZER_CFLAGS) $^ -o $@
+	$(CC) $(ANALYZER_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(ANALYZER_CLIENT_SUB): $(CLIENT_SUBMIT_SRCS)
 	@mkdir -p $(ANALYZER_BUILD)
-	$(CC) $(ANALYZER_CFLAGS) $^ -o $@
+	$(CC) $(ANALYZER_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(ANALYZER_CLIENT_QRY): $(CLIENT_QUERY_SRCS)
 	@mkdir -p $(ANALYZER_BUILD)
-	$(CC) $(ANALYZER_CFLAGS) $^ -o $@
+	$(CC) $(ANALYZER_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 $(ANALYZER_CLIENT_STATUS): $(CLIENT_STATUS_SRCS)
 	@mkdir -p $(ANALYZER_BUILD)
-	$(CC) $(ANALYZER_CFLAGS) $^ -o $@
+	$(CC) $(ANALYZER_CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
 
 
 test:
 	@mkdir -p $(BUILD)
 	@echo "===== connection pool unit test ====="
-	$(CC) $(CFLAGS) tests/connection_pool_test.c \
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) tests/connection_pool_test.c \
 	    src/connection_pool.c src/network_protocol.c src/runtime_endpoint.c src/log.c \
 	    src/runtime_limits.c \
 	    src/sha256.c src/hmac.c src/auth.c src/auth_config.c \
@@ -228,7 +253,7 @@ test:
 	$(BUILD)/connection_pool_test
 	@echo ""
 	@echo "===== network protocol unit test ====="
-	$(CC) $(CFLAGS) src/network_protocol_test.c \
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \
 	    -o $(BUILD)/network_protocol_test
 	$(BUILD)/network_protocol_test
@@ -353,10 +378,48 @@ help:
 	@echo "  make ubsan   build with UndefinedBehaviorSanitizer into $(UBSAN_BUILD)/"
 	@echo "  make analyzer  build with GCC -fanalyzer into $(ANALYZER_BUILD)/"
 	@echo "  make test    run unit and integration tests"
+	@echo "  make bench   run the 8-client benchmark against an isolated coordinator"
+	@echo "  make bench-single  run the single-client benchmark"
+	@echo "  make bench-runs  repeat the benchmark and report run-to-run variance"
+	@echo "  make soak    run the 24-hour coordinator soak test"
+	@echo "  make soak-smoke  run a 60-second soak smoke test"
 	@echo "  make clean   remove $(BUILD)/"
 	@echo "  make help    this message"
+
+bench: $(BUILD)/benchmark_phase3
+	@bash tests/bench_phase3.sh 20000 8
+
+bench-single: $(BUILD)/benchmark_phase3
+	@bash tests/bench_phase3.sh 10000 1
+
+bench-runs: $(COORDINATOR_BIN) $(BUILD)/benchmark_phase3
+	@bash tests/bench_phase3_runs.sh 3 20000 8
+
+soak: $(COORDINATOR_BIN) $(WORKER_BIN) $(BUILD)/soak_load \
+      $(CLIENT_SUB_BIN) $(CLIENT_QRY_BIN)
+	@bash tests/soak_test.sh
+
+soak-smoke: $(COORDINATOR_BIN) $(WORKER_BIN) $(BUILD)/soak_load \
+            $(CLIENT_SUB_BIN) $(CLIENT_QRY_BIN)
+	@IDR_SOAK_SECONDS=60 IDR_SOAK_SAMPLE_SECONDS=5 bash tests/soak_test.sh
 
 
 
 $(BUILD)/client_metrics: tests/client_metrics.c $(COMMON_SRCS)
-	$(CC) $(CFLAGS) tests/client_metrics.c $(COMMON_SRCS) -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) tests/client_metrics.c $(COMMON_SRCS) $(TLS_LIBS) -o $@
+
+BENCH_SRCS = \
+    $(COMMON_SRCS) \
+    tests/benchmark_phase3.c \
+    src/client_connection.c
+
+$(BUILD)/benchmark_phase3: $(BENCH_SRCS)
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+
+SOAK_SRCS = \
+    $(COMMON_SRCS) \
+    tests/soak_load.c \
+    src/client_connection.c
+
+$(BUILD)/soak_load: $(SOAK_SRCS)
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@

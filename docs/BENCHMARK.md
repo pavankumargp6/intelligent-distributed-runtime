@@ -332,3 +332,196 @@ The test honors `IDR_LIFETIME_TASKS`, `IDR_SEGMENT_BYTES`,
 `IDR_RESULT_RETENTION`, and `IDR_RESULT_RETENTION_SECONDS`.
 `make test` runs the full lifetime test, so a regression below the
 thresholds fails CI.
+
+## 10. Phase 3 Persistent Connection Benchmark (v0.3.1)
+
+### 10.1 What changed
+
+Phase 3 implements persistent TCP connections for both clients and
+workers, plus group commit for WAL fsyncs. The goal is to reduce the
+approximately 50 TCP connections per task (measured in Phase 1) to
+1-4 connections per task, achieving 3-10x throughput improvement.
+
+Key changes:
+- Client connections stay open across multiple SUBMIT/QUERY requests
+  (idle timeout 5 seconds)
+- Workers maintain one persistent connection for register, heartbeat,
+  task polling, and result reporting
+- Group commit batches WAL records across a single poll-loop iteration
+  and fsyncs once per batch
+- Benchmark harness rewritten with `CLOCK_MONOTONIC` nanosecond
+  timers, p50/p95/p99/p99.9 percentiles, and connection counting
+
+### 10.2 Environment
+
+Same as Section 2 (WSL2, 8 cores, 7710 MB, loopback).
+
+### 10.3 Methodology
+
+The benchmark harness is `tests/benchmark_phase3.c`, run via
+`tests/bench_phase3.sh`. For each run:
+
+1. Build the coordinator, worker, and benchmark client.
+2. Start a fresh coordinator with `IDR_INSECURE=1` on port 7791 with
+   an isolated WAL in a temporary directory (`IDR_TASK_QUEUE_CAPACITY=200000`).
+3. Run the benchmark client with the specified number of requests and
+   concurrent clients.
+4. The harness measures end-to-end latency (client submit → response)
+   using `CLOCK_MONOTONIC`, reports percentiles, and counts TCP
+   connections opened.
+
+Two modes are measured:
+- **Concurrent Persistent Connections**: N client processes, each with
+  one persistent connection, synchronized start.
+- **Per-Request Connection**: Single client opening/closing a new
+  connection for every request (baseline).
+
+### 10.4 Results
+
+Raw output from `make bench` (20,000 requests, 8 concurrent clients,
+insecure loopback coordinator):
+
+```
+Phase 3 Benchmark Harness
+Requests per test: 20000 (+1000 warmup)
+Host: 127.0.0.1:7791
+Clients: 8
+
+========== BENCHMARK RESULTS: Concurrent Persistent Connections ==========
+Duration:           1.113 seconds
+Total requests:     20000
+Successful:         20000
+Failed:             0
+Success rate:       100.00%
+Throughput:         17968 req/s
+Connections opened: 8 (including 1000 warmup requests)
+Connections start:  4
+Connections end:    4
+Connection delta:   0
+
+Latency (nanoseconds):
+  Min:              84472 ns (0.084 ms)
+  p50:              267981 ns (0.268 ms)
+  p95:              472497 ns (0.472 ms)
+  p99:              673356 ns (0.673 ms)
+  p99.9:            967235 ns (0.967 ms)
+  Max:              1920917 ns (1.921 ms)
+  Mean:             289028 ns (0.289 ms)
+=====================================================
+
+
+========== BENCHMARK RESULTS: Per-Request Connection ==========
+Duration:           9.255 seconds
+Total requests:     20000
+Successful:         20000
+Failed:             0
+Success rate:       100.00%
+Throughput:         2161 req/s
+Connections opened: 21000 (including 1000 warmup requests)
+Connections start:  4
+Connections end:    4
+Connection delta:   0
+
+Latency (nanoseconds):
+  Min:              228688 ns (0.229 ms)
+  p50:              395333 ns (0.395 ms)
+  p95:              683808 ns (0.684 ms)
+  p99:              1130545 ns (1.131 ms)
+  p99.9:            2012251 ns (2.012 ms)
+  Max:              3699463 ns (3.699 ms)
+  Mean:             435341 ns (0.435 ms)
+=====================================================
+```
+
+Summary across client counts (20,000 requests, 1000 warmup):
+
+| Clients | Mode | Throughput (req/s) | p50 (ms) | p95 (ms) | p99 (ms) | p99.9 (ms) | Conns/req |
+|---------|------|-------------------|----------|----------|----------|------------|-----------|
+| 1 | Persistent | 5,161 | 0.153 | 0.286 | 0.523 | 1.082 | 1/10000 |
+| 1 | Per-request | 1,471 | 0.517 | 1.273 | 1.967 | 3.071 | 1.0 |
+| 2 | Persistent | 5,016 | 0.252 | 0.985 | 1.248 | 1.994 | 1/10000 |
+| 2 | Per-request | 1,590 | 0.510 | 1.084 | 1.864 | 3.319 | 1.0 |
+| 4 | Persistent | 10,838 | 0.217 | 0.532 | 0.786 | 1.344 | 1/5000 |
+| 4 | Per-request | 2,110 | 0.408 | 0.716 | 1.133 | 1.963 | 1.0 |
+| 8 | Persistent | 17,968 | 0.268 | 0.472 | 0.673 | 0.967 | 1/2500 |
+| 8 | Per-request | 2,161 | 0.395 | 0.684 | 1.131 | 2.012 | 1.0 |
+
+Throughput improvement with persistent connections:
+- 1 client: 3.5x
+- 2 clients: 3.2x
+- 4 clients: 5.1x
+- 8 clients: 8.3x
+
+Connection reduction:
+- Persistent: ~1 connection per 2,500–10,000 requests (depending on concurrency)
+- Per-request: 1 connection per request
+- At 8 clients, 20,000 requests: 8 connections vs 21,000 connections (~2,600x reduction)
+
+### 10.5 Soak test
+
+A 60-second soak test (`make soak-smoke`) with 2 clients at 20 req/s
+and 2 workers completed successfully:
+
+```
+Soak result
+  duration:            60s (6 samples)
+  load submitted:      2446
+  load failed:         0
+  coordinator tasks:   submitted=2447 completed=2447 failed=0
+  RSS first/last/max:  4352/10112/10112 KiB
+  RSS growth:          5760 KiB
+  fd last/max:         10/10
+  temp dir bytes:      509480
+  canary task:         2447 completed
+===== soak test: PASS =====
+```
+
+No file descriptor or RSS leaks detected. The coordinator RSS grew
+by ~5.7 MiB during warmup and then stabilized.
+
+### 10.6 Profiling metrics
+
+The metrics endpoint (`/api/metrics`) now exposes:
+
+```json
+{
+  "rss_kb": 10752,
+  "cpu_user_ms": 463.427,
+  "cpu_system_ms": 573.548,
+  "wal_fsync_calls": 11116,
+  "wal_fsync_avg_ms": 0.001
+}
+```
+
+This allows monitoring coordinator CPU usage, memory, and WAL fsync
+latency under load.
+
+### 10.7 Reproducing
+
+```bash
+# 8-client benchmark (default for make bench)
+make bench
+
+# Single-client benchmark
+make bench-single
+
+# Repeat 3 runs and report run-to-run variance
+make bench-runs
+
+# 60-second soak smoke test
+make soak-smoke
+
+# Full 24-hour soak (requires worker agents)
+make soak
+```
+
+### 10.8 Limitations
+
+- Benchmark runs on loopback only; no network RTT or packet loss.
+- `echo` workload has near-zero execution time; numbers reflect
+  scheduling and protocol overhead.
+- Single-threaded coordinator; throughput limited by one CPU core.
+- The per-request baseline opens/closes connections in the same
+  process; a multi-process baseline might show different results.
+- 24-hour soak not run in CI due to time constraints; manual
+  verification required.

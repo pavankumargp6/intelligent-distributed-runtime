@@ -1765,6 +1765,21 @@ static int parse_submit_record(const char *line,
         }
     }
 
+    /*
+     * Optional trailing field: "<priority>". If absent, defaults to 0.
+     */
+    if (*cursor == '|')
+    {
+        cursor++;
+
+        long priority = 0;
+
+        if (wire_read_int(&cursor, &priority))
+        {
+            task.priority = (int)priority;
+        }
+    }
+
     *task_id_out = (int)task_id;
     *task_out = task;
 

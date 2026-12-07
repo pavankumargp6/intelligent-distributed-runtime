@@ -6,6 +6,7 @@
 
 #include "network_protocol.h"
 #include "auth.h"
+#include "tls.h"
 
 #define CONNECTION_IDLE_TIMEOUT_SECONDS 5
 
@@ -58,6 +59,11 @@ struct Connection
     ConnRole peer_role;
     const char *response_secret;
     AuthDirection response_direction;
+
+#if IDR_TLS_MBEDTLS
+    struct TlsContext *tls_ctx;       /* TLS context for encrypted connection */
+    int tls_handshake_done;           /* Has TLS handshake been completed? */
+#endif
 };
 
 struct ConnectionPool
@@ -78,7 +84,17 @@ void pool_remove(struct ConnectionPool *pool, int index);
 int pool_step(struct Connection *conn);
 
 /*
- * Queue a response on the connection.
+ * Drop the complete message returned by the last successful
+ * pool_step, shift any pipelined bytes to the front of the
+ * buffer, and parse the next frame header when possible.
+ *
+ * Returns 1 on success (including "no message was pending"),
+ * 0 when the next frame declares an oversized payload.
+ */
+int pool_consume_message(struct Connection *conn);
+
+/*
+ * Queue a response on the connection and try to send it now.
  *
  * If conn->response_secret is non-NULL, the message is first
  * signed with HMAC-SHA256 using the given secret and
@@ -91,6 +107,20 @@ int pool_step(struct Connection *conn);
  * the connection.
  */
 int pool_send_message(struct Connection *conn, const char *message);
+
+/*
+ * Queue a response without flushing it.
+ *
+ * Used by the coordinator's group-commit path: WAL-backed
+ * responses are queued while records are staged, and the event
+ * loop flushes the WAL batch once per iteration before calling
+ * pool_flush on the connections, so an acknowledgement is never
+ * sent before its record is durable.
+ *
+ * Returns 1 on success, 0 on error. A connection can hold at
+ * most one queued response.
+ */
+int pool_queue_message(struct Connection *conn, const char *message);
 
 int pool_flush(struct Connection *conn);
 

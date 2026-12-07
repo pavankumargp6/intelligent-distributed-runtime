@@ -83,6 +83,7 @@ SUBMIT=$(./build/client_submit echo start-failure 2>/dev/null | grep -o 'SUBMIT_
 echo "$SUBMIT"
 
 case "$SUBMIT" in
+    SUBMIT_ACK\|1\|0) ;;
     SUBMIT_ACK\|1) ;;
     *) fail "expected SUBMIT_ACK|1, got: $SUBMIT" ;;
 esac

@@ -39,6 +39,14 @@ int is_task_queue_empty(struct TaskQueue *queue);
 int is_task_queue_full(struct TaskQueue *queue);
 
 /*
+ * Return 1 when the queue has reached the high-water mark.
+ *
+ * The high-water mark is 80% of capacity. This provides a
+ * "soft" backpressure signal before the queue is completely full.
+ */
+int is_task_queue_high_water(const struct TaskQueue *queue);
+
+/*
  * Copy the task at logical position index (0 = front) without
  * removing it.
  */

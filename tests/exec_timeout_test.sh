@@ -75,6 +75,7 @@ gcc -Wall -Wextra \
     src/worker_registration.c \
     src/worker_registration_client.c \
     src/worker_task_client.c \
+    src/worker_connection.c \
     src/task_executor.c \
     src/task_metrics.c \
     -o "$WORKER_BIN" || exit 1

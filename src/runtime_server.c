@@ -24,8 +24,16 @@
 #include "auth_config.h"
 #include "log.h"
 
+#if IDR_TLS_MBEDTLS
+#include "tls.h"
+#endif
+
 #define DEFAULT_WAL_PATH "./idr-wal.log"
 #define DEFAULT_BIND_ADDR "127.0.0.1"
+
+#if IDR_TLS_MBEDTLS
+static struct TlsConfig *tls_config = NULL;
+#endif
 
 static int is_loopback_address(const char *addr)
 {
@@ -584,8 +592,34 @@ int start_runtime_server(
     printf("Port   : %d\n", port);
     printf("Auth   : %s\n",
            auth_config_is_secure() ? "secure" : "insecure (loopback only)");
+#if IDR_TLS_MBEDTLS
+    printf("TLS    : %s\n", tls_config != NULL ? "enabled (TLS 1.3)" : "disabled");
+#endif
     printf("Status : LISTENING\n");
     printf("========================================\n");
+
+#if IDR_TLS_MBEDTLS
+    if (getenv("IDR_TLS_CERT_FILE") != NULL ||
+        getenv("IDR_TLS_REQUIRE_CLIENT_CERT") != NULL)
+    {
+        const char *cert_file = getenv("IDR_TLS_CERT_FILE");
+        const char *key_file = getenv("IDR_TLS_KEY_FILE");
+        const char *ca_file = getenv("IDR_TLS_CA_FILE");
+        int require_client_cert = getenv("IDR_TLS_REQUIRE_CLIENT_CERT") != NULL ? 1 : 0;
+
+        tls_config = tls_config_new_server(cert_file, key_file, ca_file);
+        if (tls_config == NULL)
+        {
+            log_error("tls_init", "Failed to initialize TLS configuration");
+            wal_close(&runtime->wal);
+            pool_destroy(&pool);
+            return 0;
+        }
+        tls_config->require_client_cert = require_client_cert;
+
+        log_info("tls_ready", "TLS 1.3 configuration initialized");
+    }
+#endif
 
     log_info("coordinator_listening",
              "Listening on %s:%d",
@@ -683,13 +717,109 @@ int start_runtime_server(
                 log_debug("connection_accepted",
                           "Connection accepted.");
 
-                int idx = pool_add(&pool, client_socket);
-
-                if (idx < 0)
+#if IDR_TLS_MBEDTLS
+                if (tls_config != NULL)
                 {
-                    log_warn("pool_full",
-                             "Connection pool full; rejecting.");
-                    close(client_socket);
+                    struct TlsContext *tls_ctx = tls_context_new(tls_config, client_socket, 1);
+                    if (tls_ctx == NULL)
+                    {
+                        log_warn("tls_context_failed",
+                                 "Failed to create TLS context; closing connection.");
+                        close(client_socket);
+                        continue;
+                    }
+
+                    int handshake_done = 0;
+                    while (!handshake_done)
+                    {
+                        int ret = tls_handshake(tls_ctx);
+                        if (ret == 1)
+                        {
+                            handshake_done = 1;
+                            log_info("tls_handshake_complete",
+                                     "TLS handshake completed. Peer: %s, Version: %s, Cipher: %s",
+                                     tls_get_peer_subject(tls_ctx),
+                                     tls_get_version(tls_ctx),
+                                     tls_get_cipher(tls_ctx));
+                        }
+                        else if (errno == EAGAIN)
+                        {
+                            short revents = client_socket;
+                            short expected_events = POLLIN;
+
+                            if (ret == 0)
+                            {
+                                expected_events = POLLIN | POLLOUT;
+                            }
+
+                            while (1)
+                            {
+                                struct pollfd pfd = {
+                                    .fd = client_socket,
+                                    .events = expected_events,
+                                    .revents = 0
+                                };
+
+                                int poll_result = poll(&pfd, 1, 1000);
+                                if (poll_result < 0)
+                                {
+                                    if (errno == EINTR) continue;
+                                    log_error("tls_poll_failed", "poll failed: %s", strerror(errno));
+                                    tls_context_free(tls_ctx);
+                                    close(client_socket);
+                                    return 0;
+                                }
+
+                                if (poll_result > 0)
+                                {
+                                    if (revents & POLLOUT && expected_events & POLLOUT)
+                                    {
+                                        break;
+                                    }
+                                }
+                                else
+                                {
+                                    log_error("tls_handshake_timeout", "TLS handshake timeout");
+                                    tls_context_free(tls_ctx);
+                                    close(client_socket);
+                                    return 0;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            log_error("tls_handshake_failed",
+                                      "TLS handshake failed: %s", strerror(errno));
+                            tls_context_free(tls_ctx);
+                            close(client_socket);
+                            return 0;
+                        }
+                    }
+
+                    int idx = pool_add(&pool, client_socket);
+                    if (idx >= 0)
+                    {
+                        pool.conns[idx].tls_ctx = tls_ctx;
+                        pool.conns[idx].tls_handshake_done = 1;
+                        log_debug("connection_added_to_pool",
+                                  "Connection added to pool with TLS.");
+                    }
+                    else
+                    {
+                        log_warn("pool_full", "Connection pool full; rejecting TLS connection.");
+                        tls_context_free(tls_ctx);
+                    }
+                }
+                else
+#endif
+                {
+                    int idx = pool_add(&pool, client_socket);
+                    if (idx < 0)
+                    {
+                        log_warn("pool_full",
+                                 "Connection pool full; rejecting.");
+                        close(client_socket);
+                    }
                 }
             }
         }
@@ -734,18 +864,57 @@ int start_runtime_server(
 
             if (slot < 0) continue;
 
+            int remove_conn = 0;
+
             if (revents & (POLLIN | POLLHUP | POLLERR))
             {
-                int step = pool_step(&pool.conns[slot]);
-
-                if (step < 0)
+                /*
+                 * Drain every complete frame already buffered on
+                 * this connection, not just one per poll event.
+                 * This is what keeps a persistent connection in
+                 * sync when a client pipelines requests.
+                 */
+                while (!remove_conn)
                 {
-                    pool_remove(&pool, slot);
-                    continue;
-                }
+                    int step = pool_step(&pool.conns[slot]);
 
-                if (step == 1)
-                {
+                    if (step < 0)
+                    {
+                        pool_remove(&pool, slot);
+                        remove_conn = 1;
+                        break;
+                    }
+
+                    if (step == 0)
+                    {
+                        break;
+                    }
+
+                    /*
+                     * A previous response is still queued. Make
+                     * its WAL record durable and send it before
+                     * handling the next request, so one connection
+                     * never needs two responses in flight.
+                     */
+                    if (pool.conns[slot].send_offset <
+                        pool.conns[slot].send_length)
+                    {
+                        if (!wal_batch_flush(&runtime->wal) ||
+                            !pool_flush(&pool.conns[slot]))
+                        {
+                            pool_remove(&pool, slot);
+                            remove_conn = 1;
+                            break;
+                        }
+
+                        if (pool.conns[slot].send_offset <
+                            pool.conns[slot].send_length)
+                        {
+                            /* Socket is backed up; wait for POLLOUT. */
+                            break;
+                        }
+                    }
+
                     const char *payload =
                         pool.conns[slot].buffer + 4;
 
@@ -754,25 +923,84 @@ int start_runtime_server(
                                           &pool.conns[slot],
                                           payload);
 
-                    pool.conns[slot].closing_after_flush = 1;
+                    /* For persistent connections, don't close after one request.
+                     * The connection will be closed by pool_expire_idle after
+                     * CONNECTION_IDLE_TIMEOUT_SECONDS of inactivity. */
+                    pool.conns[slot].last_activity = time(NULL);
+
+                    if (!pool_consume_message(&pool.conns[slot]))
+                    {
+                        pool_remove(&pool, slot);
+                        remove_conn = 1;
+                        break;
+                    }
+
+                    if (pool.conns[slot].expected == 0 ||
+                        pool.conns[slot].received <
+                        pool.conns[slot].expected)
+                    {
+                        break;
+                    }
                 }
             }
 
-            if (pool.conns[slot].send_offset <
-                pool.conns[slot].send_length)
+            if (remove_conn)
             {
-                if (!pool_flush(&pool.conns[slot]))
+                continue;
+            }
+        }
+
+        /*
+         * Group commit: records appended while handling this
+         * batch of ready connections share one write and one
+         * fsync. WAL-backed responses are queued with
+         * pool_queue_message, so no acknowledgement is sent
+         * before its record is durable.
+         */
+        int batch_failed = 0;
+
+        if (runtime->wal.batch_records > 0 &&
+            !wal_batch_flush(&runtime->wal))
+        {
+            log_error("wal_group_commit_failed",
+                      "Group commit failed while flushing %zu "
+                      "record(s); dropping connections with "
+                      "unacknowledged responses.",
+                      runtime->wal.batch_records);
+            batch_failed = 1;
+        }
+
+        for (size_t j = 0; j < pool.capacity; j++)
+        {
+            struct Connection *c = &pool.conns[j];
+
+            if (c->fd < 0)
+            {
+                continue;
+            }
+
+            if (batch_failed)
+            {
+                if (c->send_offset < c->send_length)
                 {
-                    pool_remove(&pool, slot);
+                    pool_remove(&pool, (int)j);
+                }
+                continue;
+            }
+
+            if (c->send_offset < c->send_length)
+            {
+                if (!pool_flush(c))
+                {
+                    pool_remove(&pool, (int)j);
                     continue;
                 }
             }
 
-            if (pool.conns[slot].closing_after_flush &&
-                pool.conns[slot].send_offset ==
-                pool.conns[slot].send_length)
+            if (c->closing_after_flush &&
+                c->send_offset == c->send_length)
             {
-                pool_remove(&pool, slot);
+                pool_remove(&pool, (int)j);
             }
         }
 
@@ -836,6 +1064,15 @@ int start_runtime_server(
     close(server_socket);
     wal_close(&runtime->wal);
     coordinator_tasks_destroy(&in_flight);
+
+#if IDR_TLS_MBEDTLS
+    if (tls_config != NULL)
+    {
+        tls_config_free(tls_config);
+        tls_config = NULL;
+    }
+#endif
+
     pool_destroy(&pool);
     free(pollfds);
 

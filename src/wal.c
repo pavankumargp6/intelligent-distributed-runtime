@@ -36,6 +36,18 @@
 #define SNAPSHOT_DEFAULT_SECONDS WAL_DEFAULT_SNAPSHOT_SECONDS
 #define MIN_FREE_BYTES_DEFAULT (16u * 1024u * 1024u)
 
+static double monotonic_seconds(void)
+{
+    struct timespec ts;
+
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+    {
+        return 0.0;
+    }
+
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+}
+
 static void put_u16_le(unsigned char *out, uint16_t value)
 {
     out[0] = (unsigned char)(value & 0xffu);
@@ -998,6 +1010,16 @@ int wal_append_typed(struct Wal *wal,
         return 0;
     }
 
+    /*
+     * A synchronous append must not overtake records staged in
+     * the group-commit buffer, otherwise their LSNs would
+     * interleave.
+     */
+    if (wal->batch_records > 0 && !wal_batch_flush(wal))
+    {
+        return 0;
+    }
+
     if (wal->segment_bytes >= wal->segment_max_bytes)
     {
         if (!wal_rotate(wal))
@@ -1041,7 +1063,13 @@ int wal_append_typed(struct Wal *wal,
 
     idr_test_crash_point("wal_after_write");
 
-    if (!wal_fsync_record(wal->fd))
+    double fsync_start = monotonic_seconds();
+    int fsync_ok = wal_fsync_record(wal->fd);
+
+    wal->fsync_calls++;
+    wal->fsync_seconds += monotonic_seconds() - fsync_start;
+
+    if (!fsync_ok)
     {
         log_error("wal_append_fsync_failed",
                   "fsync of WAL segment %llu failed: %s",
@@ -1058,6 +1086,163 @@ int wal_append_typed(struct Wal *wal,
     wal->segment_bytes += total;
     wal->records_since_snapshot++;
     wal->total_records++;
+
+    return 1;
+}
+
+/*
+ * Group commit: batch write multiple records without fsync.
+ * Call wal_batch_append for each record, then wal_batch_flush
+ * to fsync the batch. Returns 1 on success.
+ */
+int wal_batch_append(struct Wal *wal,
+                     enum WalRecordType type,
+                     const char *payload)
+{
+    if (wal == NULL || wal->fd < 0 || payload == NULL)
+    {
+        return 0;
+    }
+
+    size_t payload_length = strlen(payload);
+
+    if (payload_length == 0 ||
+        payload_length > WAL_LINE_MAX - 2 ||
+        memchr(payload, '\n', payload_length) != NULL)
+    {
+        return 0;
+    }
+
+    if (type < WAL_RECORD_SUBMIT || type > WAL_RECORD_RESULT)
+    {
+        return 0;
+    }
+
+    /*
+     * Rotate based on the bytes already on disk plus the bytes
+     * staged in the batch buffer. Flush the staged records first
+     * so the batch never straddles a segment boundary.
+     */
+    size_t record_size = WAL_RECORD_OVERHEAD + payload_length;
+    if (wal->segment_bytes + wal->batch_bytes + record_size >= wal->segment_max_bytes)
+    {
+        if (!wal_batch_flush(wal))
+        {
+            return 0;
+        }
+
+        if (!wal_rotate(wal))
+        {
+            log_error("wal_rotate_failed",
+                      "Could not rotate WAL segment; batch append rejected");
+            return 0;
+        }
+    }
+
+    /* Check if batch buffer has space */
+    if (wal->batch_bytes + record_size >= sizeof(wal->batch_buffer))
+    {
+        log_warn("wal_batch_buffer_full",
+                 "Batch buffer full, flushing before append");
+        if (!wal_batch_flush(wal))
+        {
+            return 0;
+        }
+    }
+
+    unsigned char *buffer = (unsigned char *)(wal->batch_buffer + wal->batch_bytes);
+
+    /*
+     * Each record in a batch takes the next LSN. next_lsn itself
+     * only advances at flush, so offset by the records already
+     * staged in this batch.
+     */
+    memcpy(buffer, RECORD_MAGIC, 4);
+    put_u16_le(buffer + 4, WAL_FORMAT_VERSION);
+    buffer[6] = (unsigned char)type;
+    buffer[7] = 0;
+    put_u64_le(buffer + 8, wal->next_lsn + wal->batch_records);
+    put_u32_le(buffer + 16, (uint32_t)payload_length);
+
+    memcpy(buffer + WAL_RECORD_HEADER_SIZE,
+           payload,
+           payload_length);
+
+    uint32_t crc = wal_crc32c(0, buffer, WAL_RECORD_HEADER_SIZE);
+    crc = wal_crc32c(crc, payload, payload_length);
+
+    put_u32_le(buffer + WAL_RECORD_HEADER_SIZE + payload_length, crc);
+
+    wal->batch_bytes += record_size;
+    wal->batch_records++;
+
+    return 1;
+}
+
+/*
+ * Flush the batch buffer and fsync once.
+ * Returns 1 on success.
+ */
+int wal_batch_flush(struct Wal *wal)
+{
+    if (wal == NULL || wal->fd < 0)
+    {
+        return 0;
+    }
+
+    if (wal->batch_records == 0)
+    {
+        return 1; /* Nothing to flush */
+    }
+
+    if (!write_all(wal->fd, wal->batch_buffer, wal->batch_bytes))
+    {
+        log_error("wal_batch_write_failed",
+                  "Write to WAL segment %llu failed: %s",
+                  (unsigned long long)wal->active_seq,
+                  strerror(errno));
+        close(wal->fd);
+        wal->fd = -1;
+        return 0;
+    }
+
+    /*
+     * The legacy per-record crash points are fired here too so the
+     * crash matrix keeps covering the durability path now that
+     * coordinator appends go through the group-commit buffer.
+     */
+    idr_test_crash_point("wal_after_write");
+    idr_test_crash_point("wal_batch_after_write");
+
+    double fsync_start = monotonic_seconds();
+    int fsync_ok = wal_fsync_record(wal->fd);
+
+    wal->fsync_calls++;
+    wal->fsync_seconds += monotonic_seconds() - fsync_start;
+
+    if (!fsync_ok)
+    {
+        log_error("wal_batch_fsync_failed",
+                  "fsync of WAL segment %llu failed: %s",
+                  (unsigned long long)wal->active_seq,
+                  strerror(errno));
+        close(wal->fd);
+        wal->fd = -1;
+        return 0;
+    }
+
+    idr_test_crash_point("wal_after_fsync");
+    idr_test_crash_point("wal_batch_after_fsync");
+
+    /* Update WAL state */
+    wal->next_lsn += wal->batch_records;
+    wal->segment_bytes += wal->batch_bytes;
+    wal->records_since_snapshot += wal->batch_records;
+    wal->total_records += wal->batch_records;
+
+    /* Clear batch buffer */
+    wal->batch_bytes = 0;
+    wal->batch_records = 0;
 
     return 1;
 }
