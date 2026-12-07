@@ -109,7 +109,7 @@ ANALYZER_CLIENT_SUB    = $(ANALYZER_BUILD)/client_submit
 ANALYZER_CLIENT_QRY    = $(ANALYZER_BUILD)/client_query
 ANALYZER_CLIENT_STATUS = $(ANALYZER_BUILD)/client_status
 
-.PHONY: all asan ubsan analyzer test clean help
+.PHONY: all asan ubsan analyzer test clean help bench
 
 all: $(COORDINATOR_BIN) $(WORKER_BIN) \
      $(CLIENT_SUB_BIN) $(CLIENT_PERSISTENT_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
@@ -366,10 +366,23 @@ help:
 	@echo "  make ubsan   build with UndefinedBehaviorSanitizer into $(UBSAN_BUILD)/"
 	@echo "  make analyzer  build with GCC -fanalyzer into $(ANALYZER_BUILD)/"
 	@echo "  make test    run unit and integration tests"
+	@echo "  make bench   run benchmark (requires running coordinator)"
 	@echo "  make clean   remove $(BUILD)/"
 	@echo "  make help    this message"
+
+bench: $(BUILD)/benchmark_phase3
+	@echo "Starting benchmark - ensure coordinator is running on port \$$(IDR_PORT)..."
+	@./$(BUILD)/benchmark_phase3 10000
 
 
 
 $(BUILD)/client_metrics: tests/client_metrics.c $(COMMON_SRCS)
 	$(CC) $(CFLAGS) tests/client_metrics.c $(COMMON_SRCS) -o $@
+
+BENCH_SRCS = \
+    $(COMMON_SRCS) \
+    tests/benchmark_phase3.c \
+    src/client_connection.c
+
+$(BUILD)/benchmark_phase3: $(BENCH_SRCS)
+	$(CC) $(CFLAGS) $^ -o $@
