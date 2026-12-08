@@ -89,6 +89,7 @@ int pool_add(struct ConnectionPool *pool, int fd)
             c->send_offset = 0;
             c->closing_after_flush = 0;
             c->last_activity = time(NULL);
+            c->corr_id = 0;
             c->peer_role = CONN_ROLE_UNSET;
             c->response_secret = NULL;
             c->response_direction = AUTH_DIR_WORKER_TO_COORD;
@@ -446,7 +447,7 @@ int pool_build_pollfds(struct ConnectionPool *pool,
         return 0;
     }
 
-    int n = 1;
+    int n = 0;
 
     for (size_t i = 0; i < pool->capacity && n < capacity; i++)
     {

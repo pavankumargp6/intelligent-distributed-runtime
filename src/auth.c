@@ -10,6 +10,7 @@
 
 #define AUTH_MAX_AGE_SECONDS    60
 #define AUTH_MAX_FUTURE_SECONDS 5
+#define AUTH_SHARD_COUNT        16  /* Number of replay cache shards */
 
 #define AUTH_MAGIC      "IDR-AUTH-V1"
 #define AUTH_HEX_LEN    64
@@ -28,7 +29,24 @@ struct ReplayEntry
     int in_use;
 };
 
-static struct ReplayEntry g_replay_cache[AUTH_REPLAY_CACHE_SIZE];
+/* Sharded replay cache: 16 shards, each with AUTH_REPLAY_CACHE_SIZE entries */
+static struct ReplayEntry g_replay_cache[AUTH_SHARD_COUNT][AUTH_REPLAY_CACHE_SIZE];
+
+/* Hash identity string to select shard */
+static int auth_shard_for_identity(const char *identity)
+{
+    if (identity == NULL)
+    {
+        return 0;
+    }
+    
+    uint32_t hash = 0;
+    for (const char *p = identity; *p; p++)
+    {
+        hash = hash * 31 + (unsigned char)*p;
+    }
+    return hash % AUTH_SHARD_COUNT;
+}
 
 void auth_replay_cache_reset(void)
 {
@@ -36,15 +54,15 @@ void auth_replay_cache_reset(void)
 }
 
 /*
- * Look for mac in the cache. Returns 1 on hit, 0 on miss.
+ * Look for mac in the cache for a specific shard. Returns 1 on hit, 0 on miss.
  * Constant-time within each entry, but the scan itself is not;
  * cache content is not secret, so this is fine.
  */
-static int replay_cache_lookup(const unsigned char mac[SHA256_DIGEST_SIZE])
+static int replay_cache_lookup_shard(int shard, const unsigned char mac[SHA256_DIGEST_SIZE])
 {
     for (int i = 0; i < AUTH_REPLAY_CACHE_SIZE; i++)
     {
-        if (!g_replay_cache[i].in_use)
+        if (!g_replay_cache[shard][i].in_use)
         {
             continue;
         }
@@ -53,7 +71,7 @@ static int replay_cache_lookup(const unsigned char mac[SHA256_DIGEST_SIZE])
 
         for (int j = 0; j < SHA256_DIGEST_SIZE; j++)
         {
-            diff |= (unsigned char)(g_replay_cache[i].mac[j] ^ mac[j]);
+            diff |= (unsigned char)(g_replay_cache[shard][i].mac[j] ^ mac[j]);
         }
 
         if (diff == 0)
@@ -66,16 +84,16 @@ static int replay_cache_lookup(const unsigned char mac[SHA256_DIGEST_SIZE])
 }
 
 /*
- * Pick a slot for a new entry. Preference order:
+ * Pick a slot for a new entry in a specific shard. Preference order:
  *   1. Any unused slot.
  *   2. A slot whose entry is older than the timestamp window.
  * If neither exists, return -1.
  */
-static int replay_cache_find_slot(time_t now)
+static int replay_cache_find_slot_shard(int shard, time_t now)
 {
     for (int i = 0; i < AUTH_REPLAY_CACHE_SIZE; i++)
     {
-        if (!g_replay_cache[i].in_use)
+        if (!g_replay_cache[shard][i].in_use)
         {
             return i;
         }
@@ -83,7 +101,7 @@ static int replay_cache_find_slot(time_t now)
 
     for (int i = 0; i < AUTH_REPLAY_CACHE_SIZE; i++)
     {
-        double age = difftime(now, g_replay_cache[i].inserted_at);
+        double age = difftime(now, g_replay_cache[shard][i].inserted_at);
 
         if (age > (double)AUTH_MAX_AGE_SECONDS)
         {
@@ -94,13 +112,13 @@ static int replay_cache_find_slot(time_t now)
     return -1;
 }
 
-static void replay_cache_insert(int slot,
-                                const unsigned char mac[SHA256_DIGEST_SIZE],
-                                time_t now)
+static void replay_cache_insert_shard(int shard, int slot,
+                                      const unsigned char mac[SHA256_DIGEST_SIZE],
+                                      time_t now)
 {
-    memcpy(g_replay_cache[slot].mac, mac, SHA256_DIGEST_SIZE);
-    g_replay_cache[slot].inserted_at = now;
-    g_replay_cache[slot].in_use = 1;
+    memcpy(g_replay_cache[shard][slot].mac, mac, SHA256_DIGEST_SIZE);
+    g_replay_cache[shard][slot].inserted_at = now;
+    g_replay_cache[shard][slot].in_use = 1;
 }
 
 static const char *direction_name(AuthDirection direction)
@@ -392,20 +410,21 @@ AuthResult auth_verify_at(const char *secret,
     /*
      * Replay check. Only reached after the MAC has matched,
      * so unauthenticated input cannot populate the cache.
+     * For backward compatibility, use shard 0 when no identity is provided.
      */
-    if (replay_cache_lookup(expected_mac))
+    if (replay_cache_lookup_shard(0, expected_mac))
     {
         return AUTH_ERR_REPLAY_DETECTED;
     }
 
-    int slot = replay_cache_find_slot(now);
+    int slot = replay_cache_find_slot_shard(0, now);
 
     if (slot < 0)
     {
         return AUTH_ERR_REPLAY_CACHE_FULL;
     }
 
-    replay_cache_insert(slot, expected_mac, now);
+    replay_cache_insert_shard(0, slot, expected_mac, now);
 
     size_t msg_len = strlen(message);
 
@@ -433,6 +452,209 @@ AuthResult auth_verify(const char *secret,
                           time(NULL),
                           message_out,
                           message_out_size);
+}
+
+AuthResult auth_verify_identity(const char *secret,
+                                AuthDirection expected_direction,
+                                AuthRole expected_signer_role,
+                                const char *signed_message,
+                                const char *identity,
+                                char *message_out,
+                                size_t message_out_size)
+{
+    return auth_verify_at_identity(secret,
+                                   expected_direction,
+                                   expected_signer_role,
+                                   signed_message,
+                                   identity,
+                                   time(NULL),
+                                   message_out,
+                                   message_out_size);
+}
+
+AuthResult auth_verify_at_identity(const char *secret,
+                                   AuthDirection expected_direction,
+                                   AuthRole expected_signer_role,
+                                   const char *signed_message,
+                                   const char *identity,
+                                   time_t now,
+                                   char *message_out,
+                                   size_t message_out_size)
+{
+    if (secret == NULL || signed_message == NULL ||
+        message_out == NULL || message_out_size == 0)
+    {
+        return AUTH_ERR_INVALID_INPUT;
+    }
+
+    const char *dir = direction_name(expected_direction);
+    const char *role = role_name(expected_signer_role);
+
+    if (dir == NULL || role == NULL)
+    {
+        return AUTH_ERR_INVALID_INPUT;
+    }
+
+    size_t len = strlen(signed_message);
+
+    if (len == 0 || len > AUTH_MAX_SIGNED_SIZE)
+    {
+        return AUTH_ERR_MALFORMED;
+    }
+
+    char scratch[AUTH_MAX_SIGNED_SIZE + 1];
+    memcpy(scratch, signed_message, len + 1);
+
+    char *last = strrchr(scratch, '|');
+
+    if (last == NULL)
+    {
+        return AUTH_ERR_MALFORMED;
+    }
+
+    *last = '\0';
+    const char *hex = last + 1;
+
+    if (strlen(hex) != AUTH_HEX_LEN)
+    {
+        return AUTH_ERR_MALFORMED;
+    }
+
+    for (size_t i = 0; i < AUTH_HEX_LEN; i++)
+    {
+        if (hex_char_to_val(hex[i]) < 0)
+        {
+            return AUTH_ERR_MALFORMED;
+        }
+    }
+
+    char *second = strrchr(scratch, '|');
+
+    if (second == NULL)
+    {
+        return AUTH_ERR_MALFORMED;
+    }
+
+    *second = '\0';
+    const char *ts_str = second + 1;
+    const char *message = scratch;
+
+    if (ts_str[0] == '\0')
+    {
+        return AUTH_ERR_MALFORMED;
+    }
+
+    size_t ts_len = strlen(ts_str);
+
+    if (ts_len > 20)
+    {
+        return AUTH_ERR_MALFORMED;
+    }
+
+    for (size_t i = 0; i < ts_len; i++)
+    {
+        if (ts_str[i] < '0' || ts_str[i] > '9')
+        {
+            return AUTH_ERR_MALFORMED;
+        }
+    }
+
+    errno = 0;
+    char *endp = NULL;
+    unsigned long long ts_u = strtoull(ts_str, &endp, 10);
+
+    if (errno != 0 || endp == ts_str || *endp != '\0')
+    {
+        return AUTH_ERR_MALFORMED;
+    }
+
+    if (ts_u > (unsigned long long)LLONG_MAX)
+    {
+        return AUTH_ERR_TIMESTAMP_RANGE;
+    }
+
+    long long ts = (long long)ts_u;
+    long long now_ll = (long long)now;
+
+    if (ts > now_ll + AUTH_MAX_FUTURE_SECONDS)
+    {
+        return AUTH_ERR_TIMESTAMP_RANGE;
+    }
+
+    if (now_ll - ts > AUTH_MAX_AGE_SECONDS)
+    {
+        return AUTH_ERR_TIMESTAMP_RANGE;
+    }
+
+    char mac_input[AUTH_MAX_SIGNED_SIZE + 128];
+    int m = snprintf(mac_input, sizeof(mac_input),
+                     "%s|%s|%s|%s|%s",
+                     AUTH_MAGIC,
+                     dir,
+                     role,
+                     ts_str,
+                     message);
+
+    if (m <= 0 || (size_t)m >= sizeof(mac_input))
+    {
+        return AUTH_ERR_INVALID_INPUT;
+    }
+
+    unsigned char expected_mac[SHA256_DIGEST_SIZE];
+
+    if (!hmac_sha256(secret, strlen(secret),
+                     mac_input, (size_t)m,
+                     expected_mac))
+    {
+        return AUTH_ERR_INVALID_INPUT;
+    }
+
+    char expected_hex[AUTH_HEX_LEN + 1];
+    hmac_sha256_hex(expected_mac, expected_hex);
+
+    unsigned char diff = 0;
+
+    for (size_t i = 0; i < AUTH_HEX_LEN; i++)
+    {
+        diff |= (unsigned char)(hex[i] ^ expected_hex[i]);
+    }
+
+    if (diff != 0)
+    {
+        return AUTH_ERR_MAC_MISMATCH;
+    }
+
+    /*
+     * Replay check with identity-based sharding.
+     * Only reached after the MAC has matched,
+     * so unauthenticated input cannot populate the cache.
+     */
+    int shard = auth_shard_for_identity(identity);
+    
+    if (replay_cache_lookup_shard(shard, expected_mac))
+    {
+        return AUTH_ERR_REPLAY_DETECTED;
+    }
+
+    int slot = replay_cache_find_slot_shard(shard, now);
+
+    if (slot < 0)
+    {
+        return AUTH_ERR_REPLAY_CACHE_FULL;
+    }
+
+    replay_cache_insert_shard(shard, slot, expected_mac, now);
+
+    size_t msg_len = strlen(message);
+
+    if (msg_len >= message_out_size)
+    {
+        return AUTH_ERR_OUTPUT_TOO_SMALL;
+    }
+
+    memcpy(message_out, message, msg_len + 1);
+
+    return AUTH_OK;
 }
 
 const char *auth_result_name(AuthResult result)

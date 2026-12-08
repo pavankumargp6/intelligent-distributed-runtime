@@ -39,6 +39,9 @@ void initialize_runtime(struct Runtime *runtime,
     initialize_runtime_stats(
         &runtime->stats
     );
+
+    runtime->draining = 0;
+    runtime->ready = 0;
 }
 
 int runtime_register_worker(

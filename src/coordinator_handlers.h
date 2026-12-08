@@ -50,5 +50,27 @@ int coordinator_handle_metrics(struct Runtime *runtime,
                                struct InFlightTable *table,
                                struct Connection *conn);
 
+/*
+ * Phase 5 administrative handlers.
+ */
+
+/* List registered workers with status, load, capacity, and epoch. */
+int coordinator_handle_workers(struct Runtime *runtime,
+                               struct Connection *conn);
+
+/* List queued and in-flight tasks. */
+int coordinator_handle_tasks(struct Runtime *runtime,
+                             struct InFlightTable *table,
+                             struct Connection *conn);
+
+/* Enable (enable=1) or clear (enable=0) draining mode. */
+int coordinator_handle_drain(struct Runtime *runtime,
+                             struct Connection *conn,
+                             int enable);
+
+/* Force a WAL snapshot and segment rotation now. */
+int coordinator_handle_snapshot(struct Runtime *runtime,
+                                struct InFlightTable *table,
+                                struct Connection *conn);
 
 #endif

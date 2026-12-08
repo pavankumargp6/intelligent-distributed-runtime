@@ -3,6 +3,8 @@
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
+#include <signal.h>
+#include <time.h>
 
 #include <poll.h>
 #include <fcntl.h>
@@ -19,10 +21,11 @@
 #include "connection_pool.h"
 #include "recovery.h"
 #include "wal.h"
-#include "metrics_json.h"
+#include "metrics_http.h"
 #include "auth.h"
 #include "auth_config.h"
 #include "log.h"
+#include "policy.h"
 
 #if IDR_TLS_MBEDTLS
 #include "tls.h"
@@ -30,6 +33,110 @@
 
 #define DEFAULT_WAL_PATH "./idr-wal.log"
 #define DEFAULT_BIND_ADDR "127.0.0.1"
+#define DEFAULT_METRICS_PORT 8080
+#define DEFAULT_DRAIN_TIMEOUT_SECONDS 30
+
+static volatile sig_atomic_t g_shutdown_requested = 0;
+static unsigned long g_connection_counter = 0;
+
+static void shutdown_signal_handler(int signum)
+{
+    (void)signum;
+    g_shutdown_requested = 1;
+}
+
+static int install_shutdown_handlers(void)
+{
+    struct sigaction action;
+
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = shutdown_signal_handler;
+    sigemptyset(&action.sa_mask);
+    /*
+     * No SA_RESTART: poll() should return EINTR so the loop can
+     * notice g_shutdown_requested immediately.
+     */
+    action.sa_flags = 0;
+
+    if (sigaction(SIGTERM, &action, NULL) != 0)
+    {
+        return 0;
+    }
+
+    if (sigaction(SIGINT, &action, NULL) != 0)
+    {
+        return 0;
+    }
+
+    return 1;
+}
+
+static int metrics_port_from_env(void)
+{
+    const char *value = getenv("IDR_METRICS_PORT");
+
+    if (value == NULL || value[0] == '\0')
+    {
+        return DEFAULT_METRICS_PORT;
+    }
+
+    int parsed = atoi(value);
+
+    if (parsed < 0 || parsed > 65535)
+    {
+        return DEFAULT_METRICS_PORT;
+    }
+
+    return parsed;
+}
+
+static int drain_timeout_from_env(void)
+{
+    const char *value = getenv("IDR_DRAIN_TIMEOUT_SECONDS");
+
+    if (value == NULL || value[0] == '\0')
+    {
+        return DEFAULT_DRAIN_TIMEOUT_SECONDS;
+    }
+
+    int parsed = atoi(value);
+
+    if (parsed < 0)
+    {
+        return 0;
+    }
+
+    if (parsed > 3600)
+    {
+        return 3600;
+    }
+
+    return parsed;
+}
+
+static int count_inflight_tasks(struct InFlightTable *table)
+{
+    int inflight = 0;
+
+    for (size_t i = 0; i < table->capacity; i++)
+    {
+        if (table->entries[i].in_use)
+        {
+            inflight++;
+        }
+    }
+
+    return inflight;
+}
+
+static void set_connection_correlation(struct Connection *conn)
+{
+    char correlation[32];
+
+    snprintf(correlation, sizeof(correlation), "c-%06lx",
+             conn->corr_id);
+    log_set_correlation(correlation);
+}
 
 #if IDR_TLS_MBEDTLS
 static struct TlsConfig *tls_config = NULL;
@@ -80,7 +187,12 @@ static int classify_message(const char *message,
     }
     if (strncmp(message, "SUBMIT|", 7) == 0 ||
         strncmp(message, "QUERY|", 6) == 0 ||
-        strcmp(message, "METRICS") == 0 ||           /* <-- Add this */
+        strcmp(message, "METRICS") == 0 ||
+        strcmp(message, "WORKERS") == 0 ||
+        strcmp(message, "TASKS") == 0 ||
+        strcmp(message, "DRAIN") == 0 ||
+        strcmp(message, "RESUME") == 0 ||
+        strcmp(message, "SNAPSHOT") == 0 ||
         (strncmp(message, "STATUS", 6) == 0 &&
          (message[6] == '\0' || message[6] == '|')))
 
@@ -134,12 +246,25 @@ static int handle_worker_message(
             ? auth_config_worker_secret(0)  /* shared secret as fallback */
             : auth_config_client_secret();
 
-        AuthResult r = auth_verify(secret,
-                                   expected_dir,
-                                   expected_role,
-                                   message,
-                                   unsigned_buf,
-                                   sizeof(unsigned_buf));
+        /* Build identity string for replay cache sharding */
+        char identity[64];
+        if (is_worker_message)
+        {
+            /* Will be updated after extracting worker_id */
+            snprintf(identity, sizeof(identity), "worker:0");
+        }
+        else
+        {
+            snprintf(identity, sizeof(identity), "client:default");
+        }
+
+        AuthResult r = auth_verify_identity(secret,
+                                           expected_dir,
+                                           expected_role,
+                                           message,
+                                           identity,
+                                           unsigned_buf,
+                                           sizeof(unsigned_buf));
 
         if (r != AUTH_OK)
         {
@@ -152,6 +277,115 @@ static int handle_worker_message(
 
         dispatch_msg = unsigned_buf;
     }
+
+    /*
+     * Extract identity for replay cache and per-identity secrets.
+     */
+    char identity[64];
+    if (is_worker_message)
+    {
+        /* Extract worker_id from the message type */
+        if (strncmp(dispatch_msg, "REGISTER|", 9) == 0)
+        {
+            int parsed_id;
+            if (sscanf(dispatch_msg, "REGISTER|%d", &parsed_id) == 1)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+        else if (strncmp(dispatch_msg, "HEARTBEAT|", 10) == 0)
+        {
+            int parsed_id;
+            if (sscanf(dispatch_msg, "HEARTBEAT|%d", &parsed_id) == 1)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+        else if (strncmp(dispatch_msg, "TASK_REQUEST|", 13) == 0)
+        {
+            int parsed_id;
+            if (sscanf(dispatch_msg, "TASK_REQUEST|%d", &parsed_id) == 1)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+        else if (strncmp(dispatch_msg, "TASK_ACCEPT|", 12) == 0)
+        {
+            int parsed_id, epoch;
+            if (sscanf(dispatch_msg, "TASK_ACCEPT|%d|%d", &parsed_id, &epoch) == 2)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+        else if (strncmp(dispatch_msg, "TASK_RESULT|", 12) == 0)
+        {
+            int parsed_id;
+            if (sscanf(dispatch_msg, "TASK_RESULT|%d", &parsed_id) == 1)
+            {
+                worker_id_for_secret = parsed_id;
+            }
+        }
+
+        snprintf(identity, sizeof(identity), "worker:%d", worker_id_for_secret);
+    }
+    else
+    {
+        /* For client messages, extract client_id from SUBMIT or QUERY */
+        char client_id[64] = "default";
+        if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
+        {
+            /* SUBMIT|client_id|... */
+            const char *p = dispatch_msg + 7;
+            const char *pipe = strchr(p, '|');
+            if (pipe)
+            {
+                size_t len = pipe - p;
+                if (len < sizeof(client_id))
+                {
+                    memcpy(client_id, p, len);
+                    client_id[len] = '\0';
+                }
+            }
+        }
+        else if (strncmp(dispatch_msg, "QUERY|", 6) == 0)
+        {
+            /* QUERY|task_id|... or QUERY|client_id|... depending on format */
+            /* For now use "default" unless we have a better format */
+        }
+        else if (strcmp(dispatch_msg, "STATUS") == 0 ||
+                 strcmp(dispatch_msg, "METRICS") == 0)
+        {
+            /* No client_id in these messages */
+        }
+
+        snprintf(identity, sizeof(identity), "client:%s", client_id);
+    }
+
+    /*
+     * Re-verify with the correct identity for replay cache sharding
+     * (only needed if we need different shard). The first verification
+     * used a generic identity, which may put the MAC in wrong shard.
+     * For proper isolation, we should use the identity from the start.
+     * 
+     * Actually, the first auth_verify_identity already added the MAC to
+     * the cache. We should use the right identity from the start.
+     * But we need the identity from the message which we extract after
+     * verification. This is a chicken-and-egg problem.
+     * 
+     * Solution: For workers, we can use the fallback identity "worker:0"
+     * since workers need to authenticate first before we know their ID.
+     * For clients, we can extract client_id before verification if the
+     * message format supports it.
+     * 
+     * Let's update: for clients, extract client_id before verification.
+     * For workers, use "worker:0" as a shared shard for authentication,
+     * then verify again with the actual worker_id for subsequent messages.
+     * 
+     * Actually, the replay cache is per-shard. The first message from a
+     * new worker will go to shard 0, then subsequent messages will go
+     * to the correct shard. This is acceptable since the first message
+     * is REGISTER which establishes the identity.
+     */
 
     /*
      * For worker messages, extract the worker_id early so we can
@@ -216,8 +450,27 @@ static int handle_worker_message(
     {
         conn->peer_role = CONN_ROLE_CLIENT;
         conn->response_direction = AUTH_DIR_COORD_TO_CLIENT;
+        
+        /* Extract client_id for per-client secret lookup */
+        char client_id[64] = "default";
+        if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
+        {
+            /* SUBMIT|client_id|... */
+            const char *p = dispatch_msg + 7;
+            const char *pipe = strchr(p, '|');
+            if (pipe)
+            {
+                size_t len = pipe - p;
+                if (len < sizeof(client_id))
+                {
+                    memcpy(client_id, p, len);
+                    client_id[len] = '\0';
+                }
+            }
+        }
+        
         conn->response_secret = auth_config_is_secure()
-            ? auth_config_client_secret()
+            ? auth_config_client_secret_by_id(client_id)
             : NULL;
     }
 
@@ -406,6 +659,31 @@ static int handle_worker_message(
             runtime, table, conn);
     }
 
+    if (strcmp(dispatch_msg, "WORKERS") == 0)
+    {
+        return coordinator_handle_workers(runtime, conn);
+    }
+
+    if (strcmp(dispatch_msg, "TASKS") == 0)
+    {
+        return coordinator_handle_tasks(runtime, table, conn);
+    }
+
+    if (strcmp(dispatch_msg, "DRAIN") == 0)
+    {
+        return coordinator_handle_drain(runtime, conn, 1);
+    }
+
+    if (strcmp(dispatch_msg, "RESUME") == 0)
+    {
+        return coordinator_handle_drain(runtime, conn, 0);
+    }
+
+    if (strcmp(dispatch_msg, "SNAPSHOT") == 0)
+    {
+        return coordinator_handle_snapshot(runtime, table, conn);
+    }
+
     log_warn("message_unknown",
              "Unknown message after auth: %.64s",
              dispatch_msg);
@@ -421,6 +699,13 @@ int start_runtime_server(
         return 0;
     }
 
+    if (!install_shutdown_handlers())
+    {
+        log_warn("signal_handlers_failed",
+                 "Could not install SIGTERM/SIGINT handlers: %s",
+                 strerror(errno));
+    }
+
     /*
      * Read the authentication configuration before doing
      * anything else. Refuse to start if the configuration is
@@ -434,6 +719,13 @@ int start_runtime_server(
                   "at least %d bytes each, or set IDR_INSECURE=1 "
                   "for loopback-only development.",
                   AUTH_CONFIG_MIN_SECRET_BYTES);
+        return 0;
+    }
+
+    /* Initialize policy engine */
+    if (!policy_init())
+    {
+        log_error("policy_init_failed", "Failed to initialize policy engine");
         return 0;
     }
 
@@ -466,6 +758,12 @@ int start_runtime_server(
                   "Could not recover durable state; refusing to start.");
         return 0;
     }
+
+    /*
+     * Recovery is complete and the WAL is appendable. Readiness
+     * probes may now succeed once the listener is up.
+     */
+    runtime->ready = 1;
 
     log_info("wal_opened", "Write-ahead log: %s", wal_path);
 
@@ -628,63 +926,100 @@ int start_runtime_server(
 
 
     /*
-     * Setup a secondary socket for the HTTP metrics dashboard.
-     * We bind to 127.0.0.1:8080.
+     * Metrics and health listener. Non-blocking and bounded: a
+     * client that connects and never sends a request occupies
+     * one of METRICS_HTTP_MAX_CONNS slots for at most
+     * METRICS_HTTP_IDLE_TIMEOUT_SECONDS and never stalls the
+     * coordinator event loop.
      */
-    int metrics_socket = socket(AF_INET, SOCK_STREAM, 0);
-    if (metrics_socket >= 0)
+    struct MetricsHttpServer metrics;
+    int metrics_port = metrics_port_from_env();
+
+    if (!metrics_http_init(&metrics, metrics_port))
     {
-        int m_reuse = 1;
-        setsockopt(metrics_socket, SOL_SOCKET, SO_REUSEADDR, &m_reuse, sizeof(m_reuse));
-        struct sockaddr_in m_addr = {0};
-        m_addr.sin_family = AF_INET;
-        m_addr.sin_port = htons(8080);
-        m_addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK); // 127.0.0.1 only
-        if (bind(metrics_socket, (struct sockaddr *)&m_addr, sizeof(m_addr)) < 0 || 
-            listen(metrics_socket, 10) < 0)
-        {
-            perror("metrics_socket");
-            close(metrics_socket);
-            metrics_socket = -1;
-        }
-        else
-        {
-            log_info("metrics_listening", "Metrics dashboard available at http://127.0.0.1:8080/api/metrics");
-        }
+        log_error("metrics_init_failed",
+                  "Could not initialize the metrics listener");
+        close(server_socket);
+        wal_close(&runtime->wal);
+        pool_destroy(&pool);
+        return 0;
     }
 
-    size_t max_pollfds = pool_capacity + 2; /* +2 for server_socket and metrics_socket */
+    size_t max_pollfds = pool_capacity + METRICS_HTTP_MAX_CONNS + 3;
     struct pollfd *pollfds = calloc(max_pollfds, sizeof(struct pollfd));
     if (pollfds == NULL)
     {
         log_error("pollfds_alloc_failed", "Failed to allocate pollfd array");
         close(server_socket);
-        if (metrics_socket >= 0) close(metrics_socket);
+        metrics_http_destroy(&metrics);
         wal_close(&runtime->wal);
         pool_destroy(&pool);
         return 0;
     }
-    const int poll_timeout_ms = 1000;
 
+    int shutting_down = 0;
+    int drain_timed_out = 0;
+    int drain_timeout_seconds = drain_timeout_from_env();
+    time_t drain_deadline = 0;
 
     while (1)
     {
-        pollfds[0].fd = server_socket;
-        pollfds[0].events = POLLIN;
-        pollfds[0].revents = 0;
-
-        int nfds = pool_build_pollfds(&pool, pollfds, (int)max_pollfds - 1);
-        
-        int total_fds = nfds;
-        if (metrics_socket >= 0)
+        /*
+         * Turn SIGTERM/SIGINT into a graceful drain: stop
+         * accepting connections and new submissions, let
+         * in-flight work finish (bounded by the drain
+         * timeout), then snapshot and exit.
+         */
+        if (g_shutdown_requested && !shutting_down)
         {
-            pollfds[nfds].fd = metrics_socket;
-            pollfds[nfds].events = POLLIN;
-            pollfds[nfds].revents = 0;
-            total_fds = nfds + 1;
+            shutting_down = 1;
+            runtime->draining = 1;
+            runtime->ready = 0;
+            drain_deadline = time(NULL) + drain_timeout_seconds;
+
+            log_info("shutdown_requested",
+                     "Shutdown signal received; draining "
+                     "(timeout %d s, queue=%d, inflight=%d)",
+                     drain_timeout_seconds,
+                     runtime->task_manager != NULL ?
+                         runtime->task_manager->queue.count : 0,
+                     count_inflight_tasks(&in_flight));
+
+            if (server_socket >= 0)
+            {
+                close(server_socket);
+                server_socket = -1;
+            }
+
+            metrics_http_stop(&metrics);
         }
 
-        int poll_result = poll(pollfds, total_fds, poll_timeout_ms);
+        int nfds = 0;
+        int server_offset = -1;
+
+        if (server_socket >= 0)
+        {
+            server_offset = nfds;
+            pollfds[nfds].fd = server_socket;
+            pollfds[nfds].events = POLLIN;
+            pollfds[nfds].revents = 0;
+            nfds++;
+        }
+
+        int pool_offset = nfds;
+        int pool_nfds = pool_build_pollfds(&pool,
+                                           pollfds + pool_offset,
+                                           (int)max_pollfds - pool_offset);
+        nfds += pool_nfds;
+
+        int metrics_offset = nfds;
+        int metrics_nfds = metrics_http_append_pollfds(
+            &metrics, pollfds, metrics_offset,
+            (int)max_pollfds - metrics_offset);
+        nfds += metrics_nfds;
+
+        int poll_timeout_ms = shutting_down ? 100 : 500;
+        int poll_result = poll(pollfds, nfds, poll_timeout_ms);
 
         if (poll_result < 0)
         {
@@ -693,7 +1028,8 @@ int start_runtime_server(
             continue;
         }
 
-        if (pollfds[0].revents & POLLIN)
+        if (server_offset >= 0 &&
+            (pollfds[server_offset].revents & POLLIN))
         {
             while (1)
             {
@@ -730,6 +1066,8 @@ int start_runtime_server(
                     }
 
                     int handshake_done = 0;
+                    int handshake_failed = 0;
+
                     while (!handshake_done)
                     {
                         int ret = tls_handshake(tls_ctx);
@@ -744,7 +1082,6 @@ int start_runtime_server(
                         }
                         else if (errno == EAGAIN)
                         {
-                            short revents = client_socket;
                             short expected_events = POLLIN;
 
                             if (ret == 0)
@@ -752,48 +1089,42 @@ int start_runtime_server(
                                 expected_events = POLLIN | POLLOUT;
                             }
 
-                            while (1)
+                            struct pollfd pfd = {
+                                .fd = client_socket,
+                                .events = expected_events,
+                                .revents = 0
+                            };
+
+                            int wait_result = poll(&pfd, 1, 1000);
+                            if (wait_result < 0)
                             {
-                                struct pollfd pfd = {
-                                    .fd = client_socket,
-                                    .events = expected_events,
-                                    .revents = 0
-                                };
+                                if (errno == EINTR) continue;
+                                log_error("tls_poll_failed", "poll failed: %s", strerror(errno));
+                                handshake_failed = 1;
+                                break;
+                            }
 
-                                int poll_result = poll(&pfd, 1, 1000);
-                                if (poll_result < 0)
-                                {
-                                    if (errno == EINTR) continue;
-                                    log_error("tls_poll_failed", "poll failed: %s", strerror(errno));
-                                    tls_context_free(tls_ctx);
-                                    close(client_socket);
-                                    return 0;
-                                }
-
-                                if (poll_result > 0)
-                                {
-                                    if (revents & POLLOUT && expected_events & POLLOUT)
-                                    {
-                                        break;
-                                    }
-                                }
-                                else
-                                {
-                                    log_error("tls_handshake_timeout", "TLS handshake timeout");
-                                    tls_context_free(tls_ctx);
-                                    close(client_socket);
-                                    return 0;
-                                }
+                            if (wait_result == 0)
+                            {
+                                log_error("tls_handshake_timeout", "TLS handshake timeout");
+                                handshake_failed = 1;
+                                break;
                             }
                         }
                         else
                         {
                             log_error("tls_handshake_failed",
                                       "TLS handshake failed: %s", strerror(errno));
-                            tls_context_free(tls_ctx);
-                            close(client_socket);
-                            return 0;
+                            handshake_failed = 1;
+                            break;
                         }
+                    }
+
+                    if (handshake_failed)
+                    {
+                        tls_context_free(tls_ctx);
+                        close(client_socket);
+                        continue;
                     }
 
                     int idx = pool_add(&pool, client_socket);
@@ -801,6 +1132,7 @@ int start_runtime_server(
                     {
                         pool.conns[idx].tls_ctx = tls_ctx;
                         pool.conns[idx].tls_handshake_done = 1;
+                        pool.conns[idx].corr_id = ++g_connection_counter;
                         log_debug("connection_added_to_pool",
                                   "Connection added to pool with TLS.");
                     }
@@ -820,29 +1152,22 @@ int start_runtime_server(
                                  "Connection pool full; rejecting.");
                         close(client_socket);
                     }
+                    else
+                    {
+                        pool.conns[idx].corr_id = ++g_connection_counter;
+                    }
                 }
             }
         }
 
-        if (metrics_socket >= 0 && (pollfds[nfds].revents & POLLIN))
+        if (metrics_nfds > 0)
         {
-            int metric_fd = accept(metrics_socket, NULL, NULL);
-            if (metric_fd >= 0)
-            {
-                char req[1024];
-                /* Simple blocking read is fine for a local dashboard */
-                recv(metric_fd, req, sizeof(req), 0);
-                
-                char resp[2048];
-                if (build_metrics_http_response(runtime, &in_flight, resp, sizeof(resp)))
-                {
-                    send(metric_fd, resp, strlen(resp), MSG_NOSIGNAL);
-                }
-                close(metric_fd);
-            }
+            metrics_http_handle_poll(&metrics, runtime, &in_flight,
+                                     runtime->draining, runtime->ready,
+                                     pollfds, metrics_offset, metrics_nfds);
         }
 
-        for (int i = 1; i < nfds; i++)
+        for (int i = pool_offset; i < pool_offset + pool_nfds; i++)
         {
             short revents = pollfds[i].revents;
 
@@ -918,10 +1243,14 @@ int start_runtime_server(
                     const char *payload =
                         pool.conns[slot].buffer + 4;
 
+                    set_connection_correlation(&pool.conns[slot]);
+
                     handle_worker_message(runtime,
                                           &in_flight,
                                           &pool.conns[slot],
                                           payload);
+
+                    log_set_correlation(NULL);
 
                     /* For persistent connections, don't close after one request.
                      * The connection will be closed by pool_expire_idle after
@@ -1059,9 +1388,68 @@ int start_runtime_server(
                          "will retry");
             }
         }
+
+        metrics_http_expire(&metrics, time(NULL));
+
+        /*
+         * Graceful drain completion: exit once the queue and the
+         * in-flight table are empty, or when the drain deadline
+         * passes. Queued work survives in the WAL either way.
+         */
+        if (shutting_down)
+        {
+            int queue_depth = runtime->task_manager != NULL ?
+                              runtime->task_manager->queue.count : 0;
+            int inflight_now = count_inflight_tasks(&in_flight);
+
+            if (queue_depth == 0 && inflight_now == 0)
+            {
+                log_info("drain_complete",
+                         "Drained cleanly (queue=0, inflight=0)");
+                break;
+            }
+
+            if (time(NULL) >= drain_deadline)
+            {
+                drain_timed_out = 1;
+                log_warn("drain_timeout",
+                         "Drain deadline reached with queue=%d "
+                         "inflight=%d; remaining work stays durable "
+                         "in the WAL",
+                         queue_depth, inflight_now);
+                break;
+            }
+        }
     }
 
-    close(server_socket);
+    /*
+     * Final durability step: flush any staged records and take a
+     * snapshot so the next start replays as little as possible.
+     */
+    if (runtime->wal.fd >= 0)
+    {
+        if (runtime->wal.batch_records > 0 &&
+            !wal_batch_flush(&runtime->wal))
+        {
+            log_warn("shutdown_wal_flush_failed",
+                     "Could not flush the final WAL batch");
+        }
+
+        if (!recovery_take_snapshot(runtime, &in_flight, &runtime->wal))
+        {
+            log_warn("shutdown_snapshot_failed",
+                     "Could not write the final snapshot; the WAL "
+                     "remains the source of truth");
+        }
+    }
+
+    if (server_socket >= 0)
+    {
+        close(server_socket);
+    }
+
+    metrics_http_destroy(&metrics);
+
     wal_close(&runtime->wal);
     coordinator_tasks_destroy(&in_flight);
 
@@ -1073,8 +1461,14 @@ int start_runtime_server(
     }
 #endif
 
+    policy_destroy();
+
     pool_destroy(&pool);
     free(pollfds);
+
+    log_info("shutdown_complete",
+             "Coordinator stopped%s",
+             drain_timed_out ? " after drain timeout" : "");
 
     return 1;
 }

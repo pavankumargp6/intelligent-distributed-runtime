@@ -39,6 +39,19 @@ struct Runtime
      * persistence (submissions are queued but not durable).
      */
     struct Wal wal;
+
+    /*
+     * Operability state (Phase 5).
+     *
+     * draining is set by DRAIN over the admin channel or by a
+     * shutdown signal. While set, new SUBMIT messages are
+     * rejected with SUBMIT_REJECT and readiness probes fail.
+     *
+     * ready is set once recovery has completed and the WAL is
+     * appendable. It never goes back to 0 except at shutdown.
+     */
+    int draining;
+    int ready;
 };
 
 int runtime_submit_task(struct Runtime *runtime,

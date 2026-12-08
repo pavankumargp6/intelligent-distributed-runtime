@@ -5,14 +5,36 @@
 #include "runtime_endpoint.h"
 #include "runtime_limits.h"
 #include "log.h"
+#include "config.h"
 
-int main(void)
+int main(int argc, char **argv)
 {
     /*
      * Force line-buffered stdout so redirected logs are
      * flushed promptly and survive SIGTERM.
      */
     setvbuf(stdout, NULL, _IOLBF, 0);
+
+    log_init();
+
+    /*
+     * Resolve the configuration before anything else reads the
+     * environment. config_init() merges the configuration file,
+     * environment variables, and command-line flags, and validates
+     * the result.
+     */
+    int config_result = config_init(argc, argv);
+
+    if (config_result == CONFIG_EXIT)
+    {
+        return 0;
+    }
+
+    if (config_result == CONFIG_ERROR)
+    {
+        return 1;
+    }
+
     log_init();
 
     /*
@@ -27,6 +49,13 @@ int main(void)
         log_error("coordinator_port_invalid",
                   "IDR_PORT must be an integer between 1 and 65535.");
         return 1;
+    }
+
+    if (config_file_path() != NULL)
+    {
+        log_info("config_loaded",
+                 "Configuration loaded from %s",
+                 config_file_path());
     }
 
     struct TaskManager task_manager;

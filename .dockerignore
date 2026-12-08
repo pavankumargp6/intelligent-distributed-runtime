@@ -1,0 +1,10 @@
+# Keep the Docker build context to sources and packaging.
+.git
+build
+dist
+*.o
+*.log
+*.wal
+*.wal.*
+tests/fuzz/out
+tests/fuzz/corpus/generated

@@ -55,30 +55,26 @@ a breaking change regardless of the version number chosen.
 
 ## 2. Current state
 
-As of this document (2026-11-19):
+As of this document (2026-12-08):
 
-- `v0.2.2` is the current release. `v0.2.0` was the first tag and
-  marked Phase 1 (WAL 2.0) complete; `v0.2.1` hardened recovery; and
-  `v0.2.2` closes out the Phase 1 scale evidence. The `0.x`
-  compatibility rules in section 3 apply from `v0.2.0`; the `1.x`
-  promises start at `v1.0.0`;
+- `v0.6.0` is the current release. `v0.2.0` was the first tag and
+  marked Phase 1 (WAL 2.0) complete. Phase 2 through Phase 5 are
+  implemented in `v0.3.0`-`v0.6.0`; the `0.x` compatibility rules in
+  section 3 apply, and the `1.x` promises start at `v1.0.0`;
 - the coordinator, worker, and clients are built from source with `make`;
-- there is no version string compiled into the binaries and no
-  `--version` flag yet (Phase 5);
+- `VERSION` holds the release version and is compiled into every
+  binary. `runtime_server --version`, `worker_agent --version`, and
+  `idrctl --version` print it;
+- configuration is resolved once at startup with precedence
+  `--flag > environment > config file > default` (`src/config.c`);
 - WAL 2.0 segments carry the `WLR2` record magic, a format version, and
   a per-record CRC32C; snapshots carry `IDRSNP2` and a checksum. A v0.1
   text WAL is imported once and renamed `<base>.legacy`;
 - CI builds and runs the test suite on `ubuntu-latest` only.
 
-Commits after `v0.2.2` on `main` are unreleased development builds until
-the next tag. Phase 2 work on `main` targets `v0.3.0`; the docs mark
-behavior that is only in that unreleased line (for example
-`QUERY_PENDING` for queued tasks) as v0.3.0.
-
-`v0.2.0` supersedes the untagged v0.1 state. The version is `0.2.0`
-rather than `0.1.0` because the WAL and delivery semantics changed
-incompatibly from that baseline. The next planned tag is `v0.3.0`,
-after Phase 2.
+Commits after the newest tag are unreleased development builds until the
+next tag. Phase 6 is not implemented; the coordinator remains a single
+leader.
 
 ### 2.1 v0.2.0 release notes (Phase 1)
 
@@ -230,9 +226,9 @@ A release consists of:
 - the exact compiler and platform used for any binary artifact;
 - a link to the benchmark report for that release, once Phase 3 exists.
 
-Current status: none of this is automated. Phase 5 adds the changelog,
-tagging automation, and checksums. Phase 7 adds signing and reproducible
-builds.
+Current status: `make release` builds a source archive, `SHA256SUMS`,
+and a detached GPG signature (`make release-sign`), and `make tag`
+anoints the reviewed commit. Phase 7 adds reproducible builds.
 
 Binary artifacts are a convenience, not the primary distribution. The
 supported way to build IDR is from source with `make` on Linux.
@@ -256,8 +252,7 @@ A release is published only when every item is true.
       code.
 - [ ] Benchmarks were re-run if the release touches the hot path, and
       the results are recorded with hardware and workload.
-- [ ] `CHANGELOG.md` has an entry for this version. Until Phase 5 adds
-      the changelog, the GitHub release notes serve as the changelog.
+- [ ] `CHANGELOG.md` has an entry for this version.
 - [ ] Documentation matches the code, including every
       "current behavior" statement.
 - [ ] Breaking changes and migrations are called out in the release
@@ -294,10 +289,10 @@ git push origin v0.2.0
 | v0.2.0 | Phase 0 docs, Phase 1 WAL 2.0, delivery semantics | Released |
 | v0.2.1 | Recovery hardening: segment-chain validation, corruption tests, RSS bound | Released |
 | v0.2.2 | Phase 1 scale evidence: periodic restarts, snapshot/WAL byte bounds, benchmark doc | Released |
-| v0.3.0 | Phase 2 scheduler, worker identity, fencing | Planned |
-| v0.4.0 | Phase 3 connections, scale, benchmark harness | Planned |
-| v0.5.0 | Phase 4 TLS, per-worker credentials, fuzzing | Planned |
-| v0.6.0 | Phase 5 metrics, config, CLI, packaging | Planned |
+| v0.3.0 | Phase 2 scheduler, worker identity, fencing | Implemented (untagged) |
+| v0.4.0 | Phase 3 connections, scale, benchmark harness | Implemented (untagged) |
+| v0.5.0 | Phase 4 TLS, per-worker credentials, fuzzing | Implemented (untagged) |
+| v0.6.0 | Phase 5 metrics, config, idrctl, packaging | Current |
 | v1.0.0 | Production baseline, HA optional per track | Target |
 
 The version numbers are provisional. The ordering is not: a release does
@@ -325,10 +320,8 @@ the same change.
 - A security release must include the affected versions, the impact, the
   fixed version, and any required operator action.
 - Do not publish exploit details before a fixed release is available.
-- Before Phase 4 there is no `SECURITY.md` and no formal disclosure
-  process. `docs/THREAT_MODEL.md` section 10 describes the interim
-  private-reporting expectation. Do not claim a disclosure policy exists
-  until it does.
+- Before Phase 4 there was no `SECURITY.md`; `docs/SECURITY.md` now
+  defines the disclosure process.
 
 ## 9. What this policy does not promise
 

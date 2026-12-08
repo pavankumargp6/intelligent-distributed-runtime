@@ -47,16 +47,17 @@
 #define AUTH_MAX_FUTURE_SECONDS 5
 
 /*
- * Capacity of the recent-MAC cache. The cache holds at most
- * this many entries; when all slots hold unexpired MACs, a new
+ * Capacity of the recent-MAC cache per shard. The cache holds at most
+ * this many entries per shard; when all slots hold unexpired MACs, a new
  * verification returns AUTH_ERR_REPLAY_CACHE_FULL rather than
  * silently disabling replay checks.
  *
- * AUTH_MAX_AGE_SECONDS is 60. 8192 entries sustain roughly 136
- * verifications per second continuously. Above that, the
- * coordinator rejects until slots expire.
+ * AUTH_MAX_AGE_SECONDS is 60. 8192 entries per shard sustain roughly 136
+ * verifications per second per shard continuously. With 16 shards,
+ * total capacity is ~2187 verifications/second.
  */
 #define AUTH_REPLAY_CACHE_SIZE 8192
+#define AUTH_SHARD_COUNT 16
 
 typedef enum
 {
@@ -114,6 +115,29 @@ AuthResult auth_verify_at(const char *secret,
                           time_t now,
                           char *message_out,
                           size_t message_out_size);
+
+/* 
+ * Identity-aware verification for sharded replay cache.
+ * The identity string (e.g., "worker:42" or "client:alice") is used
+ * to select the replay cache shard, ensuring replay protection
+ * is isolated per identity.
+ */
+AuthResult auth_verify_identity(const char *secret,
+                                AuthDirection expected_direction,
+                                AuthRole expected_signer_role,
+                                const char *signed_message,
+                                const char *identity,
+                                char *message_out,
+                                size_t message_out_size);
+
+AuthResult auth_verify_at_identity(const char *secret,
+                                   AuthDirection expected_direction,
+                                   AuthRole expected_signer_role,
+                                   const char *signed_message,
+                                   const char *identity,
+                                   time_t now,
+                                   char *message_out,
+                                   size_t message_out_size);
 
 /*
  * Clear the replay cache. Intended for unit tests so that

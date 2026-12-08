@@ -44,6 +44,13 @@ struct Connection
     time_t last_activity;
 
     /*
+     * Correlation ID assigned by the coordinator when the
+     * connection is accepted. Logged as "corr" on every event
+     * emitted while handling this connection.
+     */
+    unsigned long corr_id;
+
+    /*
      * Authentication state for the peer on this connection.
      *
      * peer_role is set only after successful MAC verification
@@ -126,6 +133,11 @@ int pool_flush(struct Connection *conn);
 
 int pool_expire_idle(struct ConnectionPool *pool);
 
+/*
+ * Fill pollfds starting at index 0 with every open connection.
+ * Returns the number of entries written; the caller adds its own
+ * listener descriptors separately.
+ */
 int pool_build_pollfds(struct ConnectionPool *pool,
                        struct pollfd *pollfds,
                        int capacity);

@@ -35,6 +35,13 @@ int main(int argc, char *argv[])
         log_info("escape_event",
                  "quote=\" backslash=\\ tab=\t newline_not_in_fmt");
     }
+    else if (strcmp(argv[1], "correlation") == 0)
+    {
+        log_set_correlation("c-000042");
+        log_info("correlated_event", "with correlation");
+        log_set_correlation(NULL);
+        log_info("uncorrelated_event", "without correlation");
+    }
     else
     {
         return 2;

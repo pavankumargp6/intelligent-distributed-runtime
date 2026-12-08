@@ -1,0 +1,24 @@
+[Unit]
+Description=IDR worker %i
+Documentation=file:///usr/local/share/idr/docs/DEPLOYMENT.md
+After=network-online.target idr-coordinator.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=idr
+Group=idr
+EnvironmentFile=-/etc/idr/idr.env
+ExecStart=/usr/local/bin/worker_agent %i
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=20
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
