@@ -18,19 +18,19 @@ A 10/10 project is not a project with no bugs. It is a project that:
 5. can be operated and upgraded by someone who did not write it; and
 6. proves the above with repeatable tests, benchmarks, and releases.
 
-Against that rubric, the current gaps are concentrated in durability,
-semantics, scale, and evidence.
+Against that rubric, the current gaps are concentrated in availability and
+ongoing evidence.
 
-| Dimension | Current (v0.3.0) | v1.0 target |
+| Dimension | Current (v0.6.0) | v1.0 target |
 |---|---|---|
-| Durability | WAL 2.0: framed segments, snapshots, bounded footprint; 1M lifetime tasks with 100 restarts, 42 MB peak RSS, 7 crash points, and corruption/missing-segment tests; backup/restore and disk-full drills upcoming | Backup/restore and disk-full drills; chaos runs |
+| Durability | WAL 2.0: framed segments, snapshots, bounded footprint; 1M lifetime tasks with 100 restarts, 42 MB peak RSS, 7 crash points, corruption/missing-segment tests, disk-full guard, and backup/restore drills | Chaos runs |
 | Semantics | Explicit per-task delivery policy with `idempotent` flag; uncertain non-idempotent tasks become `TASK_UNKNOWN`; queued tasks return `QUERY_PENDING`; worker epochs/fencing for stale result rejection | `QUERY_PENDING_QUEUED` with queue position; attempts exposed on the wire |
 | Scheduling | Priority-based fairness with queue high-water backpressure; O(q) scan-and-swap that skips tasks a worker cannot fit | Live slots/load; reservations; fairness; backpressure (in progress for 80% mark) |
 | Scale | 512 queue, 64 in-flight/completed, 100 workers, 4 max concurrent per worker | Dynamic limits; 100+ workers; 1k+ concurrent; 10k+ queued |
-| Security | Shared role secrets; plaintext; experimental sandbox; per-worker enrollment credentials | Per-worker identity; TLS/mTLS; quotas; sandbox; fuzzed parsers |
-| Operability | JSON metrics; environment-variable config | Prometheus; config/CLI; graceful drain; packaging; runbooks |
+| Security | Per-worker identity; TLS 1.3/mTLS; quotas; sandbox; fuzzed parsers | External audit |
+| Operability | Prometheus/JSON metrics, health/readiness, config file + CLI, graceful drain, `idrctl`, systemd/Docker, runbooks, release automation | - |
 | Availability | Single coordinator | Raft HA; failover under 5 seconds; chaos-tested |
-| Evidence | Crash matrix + 1M lifetime test; sanitizer builds only | Sanitizers/coverage/fuzz/chaos/bench in CI; reproducible releases |
+| Evidence | Crash matrix + 1M lifetime test; sanitizers, fuzzers, soak, bench | Sanitizers/coverage/fuzz/chaos/bench in CI; reproducible releases |
 
 ## Two finish lines
 
@@ -50,9 +50,9 @@ not fix a broken local write-ahead log.
 | 0 | Contract, architecture, threat model, release policy | 3-5 days | Docs answer the hard failure questions |
 | 1 | WAL 2.0: snapshots, segments, recovery policy (done, v0.2.0) | 3 weeks | 1M tasks, bounded WAL, crash-tested |
 | 2 | Live scheduling, worker lifecycle, identity (done, v0.3.0) | 3 weeks | 100 workers, slots enforced, stale results rejected |
-| 3 | Persistent connections, scale, reproducible benchmarks | 2-3 weeks | 3-10x throughput, reproducible p99 data |
-| 4 | TLS, per-worker credentials, sandbox, fuzzing | 3-4 weeks | Secure by default, fuzz-clean |
-| 5 | Metrics, config, CLI, packaging, runbooks | 2 weeks | Operator can run it without reading source |
+| 3 | Persistent connections, scale, reproducible benchmarks (done, v0.4.0) | 2-3 weeks | 3-10x throughput, reproducible p99 data |
+| 4 | TLS, per-worker credentials, sandbox, fuzzing (done, v0.5.0) | 3-4 weeks | Secure by default, fuzz-clean |
+| 5 | Metrics, config, CLI, packaging, runbooks (done, v0.6.0) | 2 weeks | Operator can run it without reading source |
 | 6 | Raft HA and chaos testing | 8-12 weeks | Failover under 5 seconds, no split-brain |
 | 7 | Evidence, releases, community | Continuous | External contributor + reproducible release |
 
@@ -285,21 +285,38 @@ What shipped in v0.4.0:
 
 ## Phase 5 - Operability and release
 
-Status: planned.
+Status: complete (v0.6.0).
 
-- [ ] Make the metrics endpoint non-blocking
-- [ ] Add Prometheus metrics, health, and readiness endpoints
-- [ ] Add correlation IDs to logs
-- [ ] Add a configuration file with validation and CLI overrides
-- [ ] Add graceful drain and shutdown
-- [ ] Add `idrctl` for status, workers, tasks, drain, snapshot, verify, and restore
-- [ ] Add systemd and Docker packaging
-- [ ] Add runbooks for disk full, corruption, stuck workers, and upgrades
-- [ ] Add backup and restore drills
-- [ ] Adopt SemVer, a changelog, and signed release artifacts
+- [x] Make the metrics endpoint non-blocking
+- [x] Add Prometheus metrics, health, and readiness endpoints
+- [x] Add correlation IDs to logs
+- [x] Add a configuration file with validation and CLI overrides
+- [x] Add graceful drain and shutdown
+- [x] Add `idrctl` for status, workers, tasks, drain, snapshot, verify, and restore
+- [x] Add systemd and Docker packaging
+- [x] Add runbooks for disk full, corruption, stuck workers, and upgrades
+- [x] Add backup and restore drills
+- [x] Adopt SemVer, a changelog, and signed release artifacts
 
 Exit criteria: a new operator can deploy, upgrade, snapshot, restore, and
 diagnose the system from documentation alone.
+
+Evidence:
+
+- `src/config.c` and `tests/config_test.sh` cover precedence and every
+  validation kind.
+- `src/metrics_http.c` serves `/api/metrics`, `/metrics`, `/health`, and
+  `/ready` on a bounded, non-blocking listener.
+- `src/idrctl.c` implements all operator commands;
+  `tests/admin_protocol_test.sh` exercises them, the drain/reject path,
+  readiness, graceful shutdown, offline verify, and a full
+  backup/restore/restart drill.
+- `packaging/systemd/` and `packaging/Dockerfile` provide deployment
+  paths; `docs/DEPLOYMENT.md` ties them together.
+- `docs/runbooks/` contains disk-full, corruption, stuck-worker, upgrade,
+  and backup/restore procedures.
+- `VERSION`, `CHANGELOG.md`, `scripts/release.sh`, and `scripts/tag.sh`
+  implement SemVer, changelogs, checksums, and optional GPG signing.
 
 ## Phase 6 - High availability
 

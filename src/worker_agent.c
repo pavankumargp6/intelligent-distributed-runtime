@@ -18,6 +18,10 @@
 #include "worker_registry.h"
 #include "runtime_endpoint.h"
 
+#ifndef IDR_VERSION
+#define IDR_VERSION "dev"
+#endif
+
 /*
  * Coordinator host this agent dials. Resolved from
  * IDR_COORDINATOR_HOST in main() and inherited by forked task
@@ -192,6 +196,15 @@ static void run_task_in_child(const struct Worker *worker,
 int main(int argc, char *argv[])
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
+
+    if (argc == 2 &&
+        (strcmp(argv[1], "--version") == 0 ||
+         strcmp(argv[1], "-V") == 0))
+    {
+        printf("worker_agent (IDR) %s\n", IDR_VERSION);
+        return 0;
+    }
+
     log_init();
 
     /*

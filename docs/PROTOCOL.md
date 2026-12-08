@@ -162,6 +162,12 @@ from the message type before verifying:
 | `SUBMIT` | `client-to-coordinator` | `client` | client |
 | `QUERY` | `client-to-coordinator` | `client` | client |
 | `STATUS` | `client-to-coordinator` | `client` | client |
+| `METRICS` | `client-to-coordinator` | `client` | client |
+| `WORKERS` | `client-to-coordinator` | `client` | client |
+| `TASKS` | `client-to-coordinator` | `client` | client |
+| `DRAIN` | `client-to-coordinator` | `client` | client |
+| `RESUME` | `client-to-coordinator` | `client` | client |
+| `SNAPSHOT` | `client-to-coordinator` | `client` | client |
 
 Coordinator responses are signed with the direction and role
 matching the request that triggered them: a response to a worker
@@ -313,6 +319,56 @@ No fields. Returns a snapshot of runtime counters.
 
 Response: `STATUS_REPLY|<counters>` — see section 5.5.
 
+**`METRICS`**
+
+No fields. Returns the protocol metrics counters (the same numbers as
+`/api/metrics`, in the older wire form).
+
+Response: `METRICS_REPLY|<counters>`.
+
+**`WORKERS`**
+
+No fields. Returns one record per registered worker.
+
+Response:
+
+```
+WORKERS_REPLY|count=N|id=<id>,status=<active|unavailable>,running=<n>,max=<n>,epoch=<n>|...
+```
+
+`running` is the coordinator's admitted-task count and `max` is the
+worker's admission cap; `epoch` is the fencing token.
+
+**`TASKS`**
+
+No fields. Lists queued and in-flight tasks.
+
+Response:
+
+```
+TASKS_REPLY|queued=N|inflight=M|task=<id>,state=queued|task=<id>,state=inflight,worker=<w>,accepted=<0|1>|...
+```
+
+`TASKS|<id>` is accepted as a synonym for `QUERY|<id>` and returns the
+usual `QUERY_*` response.
+
+**`DRAIN`** / **`RESUME`**
+
+No fields. `DRAIN` rejects new `SUBMIT` messages with `SUBMIT_REJECT`
+and flips `/ready` to 503 while leaving reads (`STATUS`, `QUERY`,
+`TASKS`, `WORKERS`, `METRICS`) available. `RESUME` clears draining.
+
+Response: `DRAIN_ACK|draining=1` or `RESUME_ACK|draining=0`.
+
+**`SNAPSHOT`**
+
+No fields. Forces a segment rotation, writes a snapshot covering every
+record up to the boundary, updates the manifest, and truncates segments
+fully covered by the previous snapshot.
+
+Response: `SNAPSHOT_ACK|lsn=<n>` or `SNAPSHOT_REJECT` when persistence
+is disabled or the snapshot fails.
+
 ### 4.3 Coordinator to worker
 
 **`REGISTER_ACK`** — registration accepted.
@@ -358,6 +414,19 @@ failed, parse error).
 **`QUERY_UNKNOWN|<task_id>`**
 
 **`STATUS_REPLY|<counters>`** — see section 5.5.
+
+**`METRICS_REPLY|<counters>`** — protocol counters.
+
+**`WORKERS_REPLY|count=N|...`** — one record per worker (section 4.2).
+
+**`TASKS_REPLY|queued=N|inflight=M|...`** — queued and in-flight tasks
+(section 4.2).
+
+**`DRAIN_ACK|draining=1`** / **`RESUME_ACK|draining=0`** — draining
+state changed.
+
+**`SNAPSHOT_ACK|lsn=<n>`** / **`SNAPSHOT_REJECT`** — forced snapshot
+result.
 
 ## 5. Message examples
 
@@ -558,37 +627,51 @@ MAC.
 
 ## 10. Configuration
 
-Environment variables read by clients, workers, and the
-coordinator:
+Configuration is resolved once at startup with precedence
+`command line > environment > config file > default`. The config file
+is selected with `--config PATH`, then `IDR_CONFIG_FILE`, then
+`/etc/idr/idr.conf` when it exists; it contains `IDR_*` `KEY=VALUE`
+lines. See `docs/CONFIGURATION.md` for every setting and validation
+rule.
+
+Environment variables read by clients, workers, and the coordinator:
 
 | Variable | Who reads it | Effect |
 |---|---|---|
-| `IDR_WORKER_SECRET` | coordinator, worker | shared secret for worker-channel messages; 32 bytes minimum in secure mode |
-| `IDR_CLIENT_SECRET` | coordinator, client | shared secret for client-channel messages; 32 bytes minimum in secure mode |
+| `IDR_WORKER_SECRET` | coordinator, worker | shared secret for worker-channel messages; at least 32 bytes in secure mode |
+| `IDR_CLIENT_SECRET` | coordinator, client | shared secret for client-channel messages; at least 32 bytes in secure mode |
+| `IDR_WORKER_CREDENTIALS_FILE` | coordinator, worker | optional per-worker `id:secret` credentials |
+| `IDR_CLIENT_CREDENTIALS_FILE` | coordinator, client | optional per-client `id:secret` credentials |
 | `IDR_INSECURE` | coordinator, worker, client | `1` disables authentication entirely; the coordinator additionally requires a loopback bind address in this mode |
 | `IDR_BIND_ADDR` | coordinator | bind address; default `127.0.0.1` |
 | `IDR_PORT` | coordinator | listening port; default `5001`. Values outside 1-65535 are refused at startup |
-| `IDR_COORDINATOR_HOST` | worker, client | coordinator address to dial; default `127.0.0.1` (v0.3.0) |
-| `IDR_COORDINATOR_PORT` | worker, client | coordinator port to dial; default `5001` (v0.3.0) |
+| `IDR_METRICS_BIND` / `IDR_METRICS_PORT` | coordinator | metrics/health listener; default `127.0.0.1:8080`; port `0` disables it |
+| `IDR_COORDINATOR_HOST` | worker, client | coordinator address to dial; default `127.0.0.1` |
+| `IDR_COORDINATOR_PORT` | worker, client | coordinator port to dial; default `5001` |
 | `IDR_WAL_PATH` | coordinator | write-ahead log base path; segments, snapshots, and the manifest are derived from it (default `./idr-wal.log`) |
+| `IDR_TLS_CERT_FILE`, `IDR_TLS_KEY_FILE`, `IDR_TLS_CA_FILE`, `IDR_TLS_REQUIRE_CLIENT_CERT` | coordinator, worker, client | TLS 1.3 / mutual TLS when built with `make IDR_TLS=1` |
 
 In secure mode (the default), the coordinator refuses to start
-without both secrets. In insecure mode it refuses to start unless
-the bind address is loopback.
+without both secrets or both credential files. In insecure mode it
+refuses to start unless the bind address is loopback.
 
 The coordinator logs its chosen mode at startup
 (`auth_mode_secure` or `auth_mode_insecure`).
 
 ## 11. What this protocol does not provide
 
-- **Encryption.** The wire is plaintext. TLS is out of scope.
-  Authentication detects tampering; it does not hide content.
+- **Encryption by default.** The default build sends plaintext;
+  authentication detects tampering but does not hide content. Build
+  with `make IDR_TLS=1` and configure the `IDR_TLS_*` settings to run
+  the protocol over TLS 1.3.
 - **Application-level exactly-once submission.** A client that
   resubmits after a network failure produces a new task with a
   new ID. HMAC plus the replay cache do not prevent this.
 - **Key rotation.** Secrets cannot change without restarting
   the affected processes.
-- **Per-client identity.** Every holder of `IDR_CLIENT_SECRET`
-  has the same authorization.
+- **Per-client authorization by default.** With the shared
+  `IDR_CLIENT_SECRET`, every holder has the same authorization.
+  Per-client credential files identify clients, and the policy engine
+  can apply command allowlists and quotas per identity.
 - **Forward secrecy.** A leaked secret forges any past or
   future message.

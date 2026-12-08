@@ -3,19 +3,19 @@
 [![CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
-> **Project status: v0.3.0 (pre-1.0).**
+> **Project status: v0.6.0 (pre-1.0).**
 >
 > This code is a working systems demonstration of durable task
-> submission, process-level execution, scheduling, and crash recovery.
-> WAL 2.0 makes durability bounded and crash-tested (1,000,000 lifetime
-> tasks, restart every 10,000 tasks, 1 ms recovery), and uncertain
-> non-idempotent outcomes return
-> `TASK_UNKNOWN` instead of being silently retried.
-> v0.3.0 adds fair-share priority scheduling, explicit queue backpressure,
-> worker epochs/fencing, per-worker enrollment credentials, and
-> configurable coordinator endpoints. It is **not**
-> production-ready: capacities are still demo-scale, transport is
-> plaintext, and there is a single coordinator. See
+> submission, process-level execution, scheduling, crash recovery, and
+> operations. WAL 2.0 makes durability bounded and crash-tested
+> (1,000,000 lifetime tasks, restart every 10,000 tasks, 1 ms recovery),
+> and uncertain non-idempotent outcomes return `TASK_UNKNOWN` instead of
+> being silently retried. v0.6.0 completes Phase 5: Prometheus and JSON
+> metrics, health/readiness probes, a validated configuration file with
+> CLI overrides, graceful drain, the `idrctl` operator CLI,
+> systemd/Docker packaging, runbooks, and release automation. TLS 1.3 is
+> available when built with `IDR_TLS=1`. It is **not** production-ready:
+> capacities are still demo-scale and there is a single coordinator. See
 > [Status and limitations](#status-and-limitations) and
 > [`docs/ROADMAP.md`](docs/ROADMAP.md) for the path to 1.0.
 
@@ -65,23 +65,32 @@ graph TD
     [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
 *   **Authenticated networking:** TCP sockets with HMAC-SHA256
     authentication, role-specific secrets, timestamp checks, and replay
-    protection. Messages are authenticated but not encrypted.
+    protection. TLS 1.3 (including mutual TLS) is available when built
+    with `make IDR_TLS=1`.
 *   **Capacity-aware scheduling:** O(q) scan-and-swap scheduling that
     skips tasks a worker cannot fit, avoiding Head-of-Line (HOL)
     blocking. Availability is currently a static value from
     registration, not a live load measurement.
 *   **Process isolation:** Tasks run in their own process group
     (`setpgid`). Timeouts and failures use `kill(-pid)` to terminate
-    descendant processes. An experimental namespace/`chroot` sandbox is
-    available but is not a security boundary.
-*   **Observability:** A JSON metrics endpoint, `client_metrics`, and
-    `STATUS` replies exposing queue depth, task counters, and active
-    worker counts.
+    descendant processes. Optional seccomp filters, rlimits, and cgroup
+    v2 placement harden execution. The namespace/`chroot` sandbox alone
+    is not a security boundary.
+*   **Operability:** Prometheus and JSON metrics, `/health` and
+    `/ready` probes, JSON logs with correlation IDs, a validated
+    configuration file with CLI overrides, graceful drain on
+    `SIGTERM`/`SIGINT`, and the `idrctl` operator CLI. systemd units,
+    Docker packaging, runbooks, and release automation are included.
 
 ## Documentation
 
 | Document | What it covers |
 |---|---|
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Build, secrets, systemd, Docker, ports, verification |
+| [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) | Every setting, default, validation rule, and CLI flag |
+| [`docs/IDRCTL.md`](docs/IDRCTL.md) | Operator CLI reference |
+| [`docs/runbooks/`](docs/runbooks/) | Disk full, corruption, stuck workers, upgrades, backup/restore |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Threat model summary, disclosure policy, hardening |
 | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | Wire framing, field encoding, authentication, message catalog, state machine |
 | [`docs/SEMANTICS.md`](docs/SEMANTICS.md) | Task lifecycle, acknowledgement contract, timeout and crash behavior, delivery guarantees |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Components, task flow, durability, scheduling, failure table, limits |
@@ -92,7 +101,7 @@ graph TD
 | [`docs/RELEASES.md`](docs/RELEASES.md) | Versioning, compatibility, deprecation, release checklist |
 | [`docs/adr/`](docs/adr/) | Architecture decision records for durability, semantics, and identity |
 
-The documents separate **current v0.2 behavior** from **v1.0 target
+The documents separate **current v0.6 behavior** from **v1.0 target
 behavior**. If code and documentation disagree, that is a bug.
 
 ## Performance & Benchmarks
@@ -337,57 +346,66 @@ than live load balancing.
 
 ### Security
 
-*   Transport is plaintext. HMAC authenticates messages but does not
-    encrypt them.
-*   All clients share `IDR_CLIENT_SECRET` and all workers share
-    `IDR_WORKER_SECRET`. There is no per-worker identity.
-*   `TASK_ACCEPT` carries no worker ID, and `TASK_RESULT` is not checked
-    against the assigned worker. Any holder of the worker secret can
-    accept or complete any in-flight task.
-*   The replay cache is global and fails closed when full, so one
-    identity can deny service to valid peers at high message rates.
-*   Setting `IDR_SANDBOX_DIR` enables user, UTS, and mount namespaces
-    plus `chroot()`. There is no seccomp, cgroup, network namespace, or
-    capability policy. This is **not** a security boundary for hostile
-    code. Environments that block the required system calls may skip the
-    isolation test; a skipped test is not evidence of isolation.
-*   There is no `SECURITY.md` or formal disclosure process yet. See
+*   The default build is plaintext. HMAC authenticates messages but does
+    not encrypt them. Build with `make IDR_TLS=1` and set the
+    `IDR_TLS_*` settings for TLS 1.3; mutual TLS is enabled with
+    `IDR_TLS_REQUIRE_CLIENT_CERT=1`.
+*   Shared `IDR_CLIENT_SECRET` / `IDR_WORKER_SECRET` remain supported.
+    Per-worker and per-client credentials can be configured with
+    `IDR_WORKER_CREDENTIALS_FILE` / `IDR_CLIENT_CREDENTIALS_FILE`, and
+    worker epochs fence stale results.
+*   The replay cache is sharded but still fails closed when a shard is
+    full, so one identity can deny service to valid peers at high
+    message rates.
+*   Seccomp, rlimits, and cgroup v2 placement are available
+    (`IDR_SECCOMP`, `IDR_RLIMITS`, `IDR_CGROUP_PATH`). The
+    namespace/`chroot` sandbox is **not** a security boundary for
+    hostile code. Environments that block the required system calls may
+    skip the isolation test; a skipped test is not evidence of
+    isolation.
+*   The metrics listener is unauthenticated. Keep it on loopback or a
+    private network, or front it with a reverse proxy.
+*   `docs/SECURITY.md` describes the disclosure process and hardening
+    guidance. See also
     [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 ### Availability and operations
 
 *   The coordinator is a single process and a single point of failure.
     Raft is a Phase 6 item, not an implemented feature.
-*   In v0.3.0 the listening endpoint is configurable: `IDR_BIND_ADDR`
-    sets the bind address and `IDR_PORT` sets the listening port.
-    Clients and workers dial `IDR_COORDINATOR_HOST` (default
-    `127.0.0.1`) and `IDR_COORDINATOR_PORT` (default `5001`). The
-    metrics listener remains fixed at `127.0.0.1:8080`.
-*   The metrics listener performs a blocking `recv()` after `accept()`,
-    so a local client that connects and sends nothing can stall the
-    coordinator event loop.
-*   In v0.3.0 the worker agent installs a SIGCHLD handler that reaps
-    exited task children and tracks the live child count in
-    `g_child_count`. The previous strategy of `SIG_IGN` + a monotonically
-    increasing counter is gone. Concurrency is still bounded by the
-    coordinator's per-worker slot reservation (`worker_reserve_slot` /
-    `worker_release_slot`), and the agent also refuses to poll for
-    additional tasks once it reaches `IDR_WORKER_MAX_TASKS` live
-    children. A task with `timeout_seconds=0` can still run indefinitely
-    -- the cap is a capacity bound, not a timeout.
+*   The coordinator listens on `IDR_BIND_ADDR`:`IDR_PORT`; clients and
+    workers dial `IDR_COORDINATOR_HOST` (default `127.0.0.1`) and
+    `IDR_COORDINATOR_PORT` (default `5001`). The metrics listener
+    defaults to `127.0.0.1:8080` and is controlled by
+    `IDR_METRICS_BIND` / `IDR_METRICS_PORT` (`0` disables it).
+*   The metrics listener is non-blocking, bounded to eight
+    connections, and expires idle connections after five seconds, so a
+    local client cannot stall the coordinator event loop.
+*   Configuration is validated once at startup with precedence
+    `command line > environment > config file > default`; invalid
+    values are fatal. See `docs/CONFIGURATION.md`.
+*   `SIGTERM`/`SIGINT` triggers a graceful drain: the coordinator stops
+    accepting, rejects new `SUBMIT`s with `SUBMIT_REJECT`, waits up to
+    `IDR_DRAIN_TIMEOUT_SECONDS` (default 30) for queued and in-flight
+    work, flushes the WAL, writes a final snapshot, and exits 0.
+*   The worker agent installs a SIGCHLD handler that reaps exited task
+    children and tracks the live child count in `g_child_count`.
+    Concurrency is bounded by the coordinator's per-worker slot
+    reservation and by `IDR_WORKER_MAX_TASKS`. A task with
+    `timeout_seconds=0` can still run indefinitely -- the cap is a
+    capacity bound, not a timeout.
 *   If a worker fails to start or wait for a task after sending
-    `TASK_ACCEPT`, v0.3.0 reports `TASK_FAILED` instead of exiting
-    silently. If that result report itself fails (for example, the
-    coordinator is unreachable), the task stays in flight until the
-    worker stops heartbeating or the coordinator restarts.
-*   **v0.3.0 scheduling:** Fair-share priority scheduler scans the queue
-    and picks the highest-priority task that fits any available worker,
-    avoiding Head-of-Line blocking. Priority defaults to 0; clients can
+    `TASK_ACCEPT`, it reports `TASK_FAILED` instead of exiting silently.
+    If that result report itself fails, the task stays in flight until
+    the worker stops heartbeating or the coordinator restarts.
+*   **Scheduling:** Fair-share priority scheduler scans the queue and
+    picks the highest-priority task that fits any available worker,
+    avoiding head-of-line blocking. Priority defaults to 0; clients can
     set it with `--priority`.
-*   **v0.3.0 backpressure:** Queue high-water mark at 80% capacity.
+*   **Backpressure:** Queue high-water mark at 80% capacity.
     `SUBMIT_ACK` returns a backpressure flag (`|0` = normal, `|1` =
     high-water) so clients can throttle.
-*   **v0.3.0 worker identity:** Per-worker enrollment credentials via
+*   **Worker identity:** Per-worker enrollment credentials via
     `IDR_WORKER_CREDENTIALS_FILE`. Worker epochs/fencing tokens in
     `TASK_ASSIGN` / `TASK_ACCEPT` / `TASK_RESULT` reject stale results
     from prior dispatch attempts.
@@ -396,20 +414,21 @@ than live load balancing.
 
 The table above comes from a WSL2 host with 4 client processes and 4
 local workers. It is a single short batch, not a sustained-load
-experiment, and the harness's one-second timer is too coarse for
-throughput claims on a run this size. Treat it as a baseline, not a
-guarantee. Phase 3 replaces the harness with nanosecond timers,
-multiple measured runs, and percentile reporting. See
-[`docs/BENCHMARK.md`](docs/BENCHMARK.md).
+experiment. Treat it as a baseline, not a guarantee. The Phase 3 harness
+adds nanosecond timers, multiple measured runs, and percentile
+reporting; see [`docs/BENCHMARK.md`](docs/BENCHMARK.md) for the current
+methodology and raw results.
 
 ## Roadmap
 
-Phases 0, 1, and 2 are complete. v0.2.0 shipped WAL 2.0, v0.2.1 hardened
-recovery, v0.2.2 completes the Phase 1 scale evidence, and v0.3.0
-completes Phase 2 (fair-share scheduling, backpressure, worker
-identity/epochs, configurable endpoints). Phase 3 is next. The phases
-and exit criteria are in
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
+Phases 0 through 5 are complete. v0.2.0 shipped WAL 2.0, v0.2.1 hardened
+recovery, v0.2.2 completed the Phase 1 scale evidence, v0.3.0 completed
+Phase 2 (fair-share scheduling, backpressure, worker identity/epochs),
+v0.4.0 completed Phase 3 (persistent connections, scale, benchmarks),
+v0.5.0 completed Phase 4 (TLS, credentials, sandbox, fuzzing), and
+v0.6.0 completes Phase 5 (metrics, config, `idrctl`, packaging,
+runbooks, release automation). Phase 6 (Raft) is next. The phases and
+exit criteria are in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 | Phase | Focus |
 |---|---|
@@ -420,11 +439,11 @@ and exit criteria are in
 
 | 2 | Live scheduling, worker lifecycle, per-worker identity and epochs (done, v0.3.0) |
 
-| 3 | Persistent connections, scale, reproducible benchmarks |
+| 3 | Persistent connections, scale, reproducible benchmarks (done, v0.4.0) |
 
-| 4 | TLS, quotas, sandbox, parser fuzzing |
+| 4 | TLS, quotas, sandbox, parser fuzzing (done, v0.5.0) |
 
-| 5 | Prometheus, config, CLI, packaging, runbooks |
+| 5 | Prometheus, config, CLI, packaging, runbooks (done, v0.6.0) |
 
 | 6 | Raft high availability and chaos testing |
 

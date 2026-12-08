@@ -8,6 +8,8 @@
 
 static LogLevel g_level = LOG_INFO;
 static int g_initialized = 0;
+static int g_correlation_enabled = 1;
+static char g_correlation[64];
 
 void log_set_level(LogLevel level)
 {
@@ -17,6 +19,23 @@ void log_set_level(LogLevel level)
 LogLevel log_get_level(void)
 {
     return g_level;
+}
+
+void log_set_correlation(const char *id)
+{
+    if (id == NULL)
+    {
+        g_correlation[0] = '\0';
+        return;
+    }
+
+    strncpy(g_correlation, id, sizeof(g_correlation) - 1);
+    g_correlation[sizeof(g_correlation) - 1] = '\0';
+}
+
+const char *log_get_correlation(void)
+{
+    return g_correlation[0] != '\0' ? g_correlation : NULL;
 }
 
 void log_init(void)
@@ -29,15 +48,20 @@ void log_init(void)
 
     const char *env = getenv("IDR_LOG_LEVEL");
 
-    if (env == NULL)
+    if (env != NULL)
     {
-        return;
+        if (strcmp(env, "debug") == 0)      g_level = LOG_DEBUG;
+        else if (strcmp(env, "info") == 0)  g_level = LOG_INFO;
+        else if (strcmp(env, "warn") == 0)  g_level = LOG_WARN;
+        else if (strcmp(env, "error") == 0) g_level = LOG_ERROR;
     }
 
-    if (strcmp(env, "debug") == 0)      g_level = LOG_DEBUG;
-    else if (strcmp(env, "info") == 0)  g_level = LOG_INFO;
-    else if (strcmp(env, "warn") == 0)  g_level = LOG_WARN;
-    else if (strcmp(env, "error") == 0) g_level = LOG_ERROR;
+    const char *correlation = getenv("IDR_LOG_CORRELATION");
+
+    if (correlation != NULL && strcmp(correlation, "0") == 0)
+    {
+        g_correlation_enabled = 0;
+    }
 }
 
 static const char *level_name(LogLevel level)
@@ -142,15 +166,45 @@ static void log_emit(LogLevel level,
     char timestamp[32];
     strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%S", &tm_buf);
 
+    char escaped_corr[128];
+    const char *correlation =
+        g_correlation_enabled ? log_get_correlation() : NULL;
+
+    if (correlation != NULL)
+    {
+        json_escape(correlation, escaped_corr, sizeof(escaped_corr));
+    }
+    else
+    {
+        escaped_corr[0] = '\0';
+    }
+
     flockfile(stdout);
-    fprintf(stdout,
-            "{\"ts\":\"%s.%03ldZ\",\"level\":\"%s\","
-            "\"event\":\"%s\",\"msg\":\"%s\"}\n",
-            timestamp,
-            ts.tv_nsec / 1000000L,
-            level_name(level),
-            escaped_event,
-            escaped_msg);
+
+    if (escaped_corr[0] != '\0')
+    {
+        fprintf(stdout,
+                "{\"ts\":\"%s.%03ldZ\",\"level\":\"%s\","
+                "\"event\":\"%s\",\"corr\":\"%s\",\"msg\":\"%s\"}\n",
+                timestamp,
+                ts.tv_nsec / 1000000L,
+                level_name(level),
+                escaped_event,
+                escaped_corr,
+                escaped_msg);
+    }
+    else
+    {
+        fprintf(stdout,
+                "{\"ts\":\"%s.%03ldZ\",\"level\":\"%s\","
+                "\"event\":\"%s\",\"msg\":\"%s\"}\n",
+                timestamp,
+                ts.tv_nsec / 1000000L,
+                level_name(level),
+                escaped_event,
+                escaped_msg);
+    }
+
     fflush(stdout);
     funlockfile(stdout);
 }

@@ -69,6 +69,25 @@ print("escape OK")
     FAIL=1
 fi
 
+# ---- Test 5: correlation IDs ----
+echo "===== Test 5: correlation IDs ====="
+OUT=$(IDR_LOG_CORRELATION=1 "$BIN" correlation)
+if ! printf '%s\n' "$OUT" | grep -q '"event":"correlated_event".*"corr":"c-000042"'; then
+    echo "FAIL: correlation ID missing from correlated event"
+    printf '%s\n' "$OUT"
+    FAIL=1
+fi
+if printf '%s\n' "$OUT" | grep -q '"event":"uncorrelated_event".*"corr"'; then
+    echo "FAIL: correlation ID leaked after clear"
+    FAIL=1
+fi
+
+OUT=$(IDR_LOG_CORRELATION=0 "$BIN" correlation)
+if printf '%s\n' "$OUT" | grep -q '"corr"'; then
+    echo "FAIL: correlation ID emitted with IDR_LOG_CORRELATION=0"
+    FAIL=1
+fi
+
 if [ "$FAIL" -eq 0 ]; then
     echo "===== log test: PASS ====="
     exit 0

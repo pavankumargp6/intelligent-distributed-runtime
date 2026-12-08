@@ -1,0 +1,71 @@
+# IDR Docker Compose demo: one coordinator, two workers.
+#
+# Generate secrets first (each at least 16 bytes):
+#   export IDR_WORKER_SECRET=$(openssl rand -hex 32)
+#   export IDR_CLIENT_SECRET=$(openssl rand -hex 32)
+#
+# Then:
+#   docker compose -f packaging/docker-compose.yml up --build
+#   docker compose -f packaging/docker-compose.yml exec coordinator idrctl status
+#
+# The coordinator binds to all interfaces inside the container network,
+# so secure mode (no IDR_INSECURE) is required. Ports 5001 and 8080 are
+# published on the host; restrict them with a firewall in production.
+
+services:
+  coordinator:
+    build:
+      context: ..
+      dockerfile: packaging/Dockerfile
+    command: ["coordinator"]
+    environment:
+      IDR_WORKER_SECRET: ${IDR_WORKER_SECRET:?set IDR_WORKER_SECRET}
+      IDR_CLIENT_SECRET: ${IDR_CLIENT_SECRET:?set IDR_CLIENT_SECRET}
+      IDR_BIND_ADDR: 0.0.0.0
+      IDR_METRICS_BIND: 0.0.0.0
+      IDR_WAL_PATH: /var/lib/idr/idr.wal
+      IDR_LOG_LEVEL: info
+      IDR_DRAIN_TIMEOUT_SECONDS: 20
+    volumes:
+      - idr-data:/var/lib/idr
+    ports:
+      - "5001:5001"
+      - "8080:8080"
+    restart: unless-stopped
+
+  worker-1:
+    build:
+      context: ..
+      dockerfile: packaging/Dockerfile
+    command: ["worker", "1"]
+    environment:
+      IDR_WORKER_SECRET: ${IDR_WORKER_SECRET:?set IDR_WORKER_SECRET}
+      IDR_CLIENT_SECRET: ${IDR_CLIENT_SECRET:?set IDR_CLIENT_SECRET}
+      IDR_COORDINATOR_HOST: coordinator
+      IDR_WORKER_MAX_TASKS: 4
+      IDR_LOG_LEVEL: info
+    depends_on:
+      - coordinator
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  worker-2:
+    build:
+      context: ..
+      dockerfile: packaging/Dockerfile
+    command: ["worker", "2"]
+    environment:
+      IDR_WORKER_SECRET: ${IDR_WORKER_SECRET:?set IDR_WORKER_SECRET}
+      IDR_CLIENT_SECRET: ${IDR_CLIENT_SECRET:?set IDR_CLIENT_SECRET}
+      IDR_COORDINATOR_HOST: coordinator
+      IDR_WORKER_MAX_TASKS: 4
+      IDR_LOG_LEVEL: info
+    depends_on:
+      - coordinator
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+volumes:
+  idr-data:

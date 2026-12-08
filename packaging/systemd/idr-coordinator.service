@@ -1,0 +1,40 @@
+[Unit]
+Description=IDR coordinator
+Documentation=file:///usr/local/share/idr/docs/DEPLOYMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=idr
+Group=idr
+WorkingDirectory=/var/lib/idr
+EnvironmentFile=-/etc/idr/idr.env
+ExecStart=/usr/local/bin/runtime_server --config /etc/idr/idr.conf
+Restart=on-failure
+RestartSec=2
+
+# The coordinator handles SIGTERM with a graceful drain. Give it
+# time to finish in-flight work before systemd escalates to SIGKILL.
+KillSignal=SIGTERM
+TimeoutStopSec=60
+
+# WAL writes and worker connections.
+LimitNOFILE=65536
+StateDirectory=idr
+
+# Hardening. The coordinator needs no privileges after binding.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/idr
+
+[Install]
+WantedBy=multi-user.target

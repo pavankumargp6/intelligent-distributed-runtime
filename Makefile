@@ -3,6 +3,12 @@
 CC       ?= gcc
 CFLAGS   ?= -Wall -Wextra -Isrc
 BUILD    ?= build
+PREFIX   ?= /usr/local
+DESTDIR  ?=
+
+VERSION  := $(shell cat VERSION 2>/dev/null || echo dev)
+VERSION_CFLAGS = -DIDR_VERSION=\"$(VERSION)\"
+CFLAGS += $(VERSION_CFLAGS)
 
 # TLS support (optional, requires mbedTLS)
 ifeq ($(IDR_TLS),1)
@@ -30,6 +36,8 @@ COORDINATOR_SRCS = \
     src/wal.c \
     src/recovery.c \
 	src/metrics_json.c \
+    src/metrics_http.c \
+    src/config.c \
     $(COMMON_SRCS) \
     src/runtime_server_main.c \
     src/runtime_server.c \
@@ -88,12 +96,20 @@ CLIENT_STATUS_SRCS = \
     src/log.c \
     tests/client_status.c
 
+IDRCTL_SRCS = \
+    $(COMMON_SRCS) \
+    src/log.c \
+    src/wal.c \
+    src/idrctl.c \
+    src/client_connection.c
+
 COORDINATOR_BIN   = $(BUILD)/runtime_server
 WORKER_BIN        = $(BUILD)/worker_agent
 CLIENT_SUB_BIN         = $(BUILD)/client_submit
 CLIENT_PERSISTENT_BIN  = $(BUILD)/client_persistent_submit
 CLIENT_QRY_BIN         = $(BUILD)/client_query
 CLIENT_STATUS_BIN      = $(BUILD)/client_status
+IDRCTL_BIN             = $(BUILD)/idrctl
 
 ASAN_BUILD  = $(BUILD)/asan
 ASAN_CFLAGS = $(CFLAGS) -g -O1 \
@@ -126,11 +142,11 @@ ANALYZER_CLIENT_SUB    = $(ANALYZER_BUILD)/client_submit
 ANALYZER_CLIENT_QRY    = $(ANALYZER_BUILD)/client_query
 ANALYZER_CLIENT_STATUS = $(ANALYZER_BUILD)/client_status
 
-.PHONY: all asan ubsan analyzer test clean help bench bench-single bench-runs soak soak-smoke
+.PHONY: all asan ubsan analyzer test clean help bench bench-single bench-runs soak soak-smoke release release-sign tag install
 
 all: $(COORDINATOR_BIN) $(WORKER_BIN) \
      $(CLIENT_SUB_BIN) $(CLIENT_PERSISTENT_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
-     $(BUILD)/raw_submit $(BUILD)/client_metrics
+     $(IDRCTL_BIN) $(BUILD)/raw_submit $(BUILD)/client_metrics
 	@echo ""
 	@echo "Build complete:"
 	@echo "  $(COORDINATOR_BIN)"
@@ -139,31 +155,36 @@ all: $(COORDINATOR_BIN) $(WORKER_BIN) \
 	@echo "  $(CLIENT_PERSISTENT_BIN)"
 	@echo "  $(CLIENT_QRY_BIN)"
 	@echo "  $(CLIENT_STATUS_BIN)"
+	@echo "  $(IDRCTL_BIN)"
 
 $(BUILD)/raw_submit: tests/raw_submit.c $(COMMON_SRCS) src/log.c
 	$(CC) $(CFLAGS) tests/raw_submit.c $(COMMON_SRCS) src/log.c -o $@
 
-$(COORDINATOR_BIN): $(COORDINATOR_SRCS)
+$(COORDINATOR_BIN): $(COORDINATOR_SRCS) | VERSION
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
-$(WORKER_BIN): $(WORKER_SRCS)
+$(WORKER_BIN): $(WORKER_SRCS) | VERSION
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
-$(CLIENT_SUB_BIN): $(CLIENT_SUBMIT_SRCS)
+$(CLIENT_SUB_BIN): $(CLIENT_SUBMIT_SRCS) | VERSION
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
-$(CLIENT_PERSISTENT_BIN): $(CLIENT_PERSISTENT_SUBMIT_SRCS)
+$(CLIENT_PERSISTENT_BIN): $(CLIENT_PERSISTENT_SUBMIT_SRCS) | VERSION
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
-$(CLIENT_QRY_BIN): $(CLIENT_QUERY_SRCS)
+$(CLIENT_QRY_BIN): $(CLIENT_QUERY_SRCS) | VERSION
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
-$(CLIENT_STATUS_BIN): $(CLIENT_STATUS_SRCS)
+$(CLIENT_STATUS_BIN): $(CLIENT_STATUS_SRCS) | VERSION
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+
+$(IDRCTL_BIN): $(IDRCTL_SRCS) | VERSION
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
 
@@ -311,6 +332,12 @@ test:
 	@echo "===== metrics_http_test.sh ====="
 	bash tests/metrics_http_test.sh
 	@echo ""
+	@echo "===== config_test.sh ====="
+	bash tests/config_test.sh
+	@echo ""
+	@echo "===== admin_protocol_test.sh ====="
+	bash tests/admin_protocol_test.sh
+	@echo ""
 	@echo "===== wal_meta_recovery_test.sh ====="
 	bash tests/wal_meta_recovery_test.sh
 	@echo ""
@@ -376,6 +403,31 @@ test:
 clean:
 	rm -rf $(BUILD)
 
+install: all
+	install -d $(DESTDIR)$(PREFIX)/bin
+	install -m 0755 $(COORDINATOR_BIN) $(DESTDIR)$(PREFIX)/bin/runtime_server
+	install -m 0755 $(WORKER_BIN) $(DESTDIR)$(PREFIX)/bin/worker_agent
+	install -m 0755 $(IDRCTL_BIN) $(DESTDIR)$(PREFIX)/bin/idrctl
+	install -d $(DESTDIR)$(PREFIX)/share/idr/docs
+	cp -r docs/. $(DESTDIR)$(PREFIX)/share/idr/docs/
+	install -d $(DESTDIR)$(PREFIX)/share/idr/systemd
+	install -m 0644 packaging/systemd/idr-coordinator.service \
+	    $(DESTDIR)$(PREFIX)/share/idr/systemd/
+	install -m 0644 packaging/systemd/idr-worker@.service \
+	    $(DESTDIR)$(PREFIX)/share/idr/systemd/
+	install -m 0644 packaging/systemd/idr.env.example \
+	    $(DESTDIR)$(PREFIX)/share/idr/systemd/
+	@echo "Installed runtime_server, worker_agent, and idrctl under $(DESTDIR)$(PREFIX)/bin"
+
+release:
+	@bash scripts/release.sh
+
+release-sign:
+	@bash scripts/release.sh --sign
+
+tag:
+	@bash scripts/tag.sh
+
 help:
 	@echo "Targets:"
 	@echo "  make         build coordinator, worker, and three clients into $(BUILD)/"
@@ -388,6 +440,10 @@ help:
 	@echo "  make bench-runs  repeat the benchmark and report run-to-run variance"
 	@echo "  make soak    run the 24-hour coordinator soak test"
 	@echo "  make soak-smoke  run a 60-second soak smoke test"
+	@echo "  make install    install binaries and docs under $(DESTDIR)$(PREFIX)"
+	@echo "  make release    build source/binary archives and SHA256SUMS"
+	@echo "  make release-sign  release plus a detached GPG signature"
+	@echo "  make tag        create the annotated v<version> tag"
 	@echo "  make clean   remove $(BUILD)/"
 	@echo "  make help    this message"
 

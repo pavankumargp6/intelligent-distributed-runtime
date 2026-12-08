@@ -13,6 +13,7 @@
 #include "log.h"
 #include "wal.h"
 #include "policy.h"
+#include "recovery.h"
 static int parse_submit(const char *message,
                         struct Task *task)
 {
@@ -529,6 +530,19 @@ int coordinator_handle_submit(struct Runtime *runtime,
     if (runtime == NULL || table == NULL || conn == NULL ||
         message == NULL)
     {
+        return 0;
+    }
+
+    /*
+     * While draining, refuse new work but keep answering STATUS,
+     * QUERY, WORKERS, and METRICS so operators can watch the
+     * queue and in-flight table empty out.
+     */
+    if (runtime->draining)
+    {
+        log_info("submit_rejected_draining",
+                 "Rejected SUBMIT while draining.");
+        pool_send_message(conn, "SUBMIT_REJECT");
         return 0;
     }
 
@@ -1553,6 +1567,261 @@ int coordinator_handle_metrics(struct Runtime *runtime,
              runtime->stats.tasks_unknown,
              avg_qw_ms,
              avg_exec_ms);
+
+    return 1;
+}
+
+/*
+ * WORKERS
+ *
+ * Reply with one record per registered worker:
+ *
+ *   WORKERS_REPLY|count=N|id=1,status=active,running=0,max=4,epoch=7|...
+ *
+ * The status is "active" or "unavailable"; running and max are the
+ * coordinator's admission-control view.
+ */
+int coordinator_handle_workers(struct Runtime *runtime,
+                               struct Connection *conn)
+{
+    if (runtime == NULL || conn == NULL)
+    {
+        return 0;
+    }
+
+    char response[4096];
+    int n = snprintf(response, sizeof(response),
+                     "WORKERS_REPLY|count=%d",
+                     runtime->registry.count);
+
+    if (n <= 0 || (size_t)n >= sizeof(response))
+    {
+        return 0;
+    }
+
+    for (int i = 0; i < runtime->registry.count; i++)
+    {
+        const struct WorkerRegistryEntry *entry =
+            &runtime->registry.workers[i];
+
+        int remaining = (int)sizeof(response) - n;
+
+        int written = snprintf(
+            response + n,
+            (size_t)remaining,
+            "|id=%d,status=%s,running=%d,max=%d,epoch=%d",
+            entry->worker.id,
+            entry->status == WORKER_ACTIVE ? "active" : "unavailable",
+            entry->running_tasks,
+            entry->max_running_tasks,
+            entry->epoch);
+
+        if (written <= 0 || written >= remaining)
+        {
+            log_warn("workers_reply_truncated",
+                     "WORKERS reply exceeded %zu bytes.",
+                     sizeof(response));
+            break;
+        }
+
+        n += written;
+    }
+
+    if (!pool_send_message(conn, response))
+    {
+        return 0;
+    }
+
+    log_info("workers_reported",
+             "WORKERS count=%d",
+             runtime->registry.count);
+
+    return 1;
+}
+
+/*
+ * TASKS
+ *
+ * List queued and in-flight tasks:
+ *
+ *   TASKS_REPLY|queued=N|inflight=M|task=7,state=queued|...
+ */
+int coordinator_handle_tasks(struct Runtime *runtime,
+                             struct InFlightTable *table,
+                             struct Connection *conn)
+{
+    if (runtime == NULL || table == NULL || conn == NULL)
+    {
+        return 0;
+    }
+
+    int queued = 0;
+
+    if (runtime->task_manager != NULL)
+    {
+        queued = runtime->task_manager->queue.count;
+    }
+
+    int inflight = 0;
+
+    for (size_t i = 0; i < table->capacity; i++)
+    {
+        if (table->entries[i].in_use)
+        {
+            inflight++;
+        }
+    }
+
+    char response[4096];
+    int n = snprintf(response, sizeof(response),
+                     "TASKS_REPLY|queued=%d|inflight=%d",
+                     queued, inflight);
+
+    if (n <= 0 || (size_t)n >= sizeof(response))
+    {
+        return 0;
+    }
+
+    for (int i = 0; i < queued; i++)
+    {
+        struct Task task;
+
+        if (!task_queue_peek(&runtime->task_manager->queue, i, &task))
+        {
+            continue;
+        }
+
+        int remaining = (int)sizeof(response) - n;
+        int written = snprintf(response + n, (size_t)remaining,
+                               "|task=%d,state=queued", task.id);
+
+        if (written <= 0 || written >= remaining)
+        {
+            break;
+        }
+
+        n += written;
+    }
+
+    for (size_t i = 0; i < table->capacity; i++)
+    {
+        if (!table->entries[i].in_use)
+        {
+            continue;
+        }
+
+        int remaining = (int)sizeof(response) - n;
+        int written = snprintf(
+            response + n, (size_t)remaining,
+            "|task=%d,state=inflight,worker=%d,accepted=%d",
+            table->entries[i].task_id,
+            table->entries[i].worker_id,
+            table->entries[i].accepted);
+
+        if (written <= 0 || written >= remaining)
+        {
+            break;
+        }
+
+        n += written;
+    }
+
+    if (!pool_send_message(conn, response))
+    {
+        return 0;
+    }
+
+    log_info("tasks_reported",
+             "TASKS queued=%d inflight=%d", queued, inflight);
+
+    return 1;
+}
+
+/*
+ * DRAIN / RESUME
+ *
+ * Toggle the runtime draining flag. Draining rejects new SUBMITs
+ * and flips /ready to 503 while leaving STATUS, QUERY, WORKERS and
+ * METRICS available.
+ */
+int coordinator_handle_drain(struct Runtime *runtime,
+                             struct Connection *conn,
+                             int enable)
+{
+    if (runtime == NULL || conn == NULL)
+    {
+        return 0;
+    }
+
+    runtime->draining = enable ? 1 : 0;
+
+    char response[64];
+    int n = snprintf(response, sizeof(response), "%s|draining=%d",
+                     enable ? "DRAIN_ACK" : "RESUME_ACK",
+                     enable ? 1 : 0);
+
+    if (n <= 0 || (size_t)n >= sizeof(response))
+    {
+        return 0;
+    }
+
+    if (!pool_send_message(conn, response))
+    {
+        return 0;
+    }
+
+    log_info(enable ? "drain_enabled" : "drain_disabled",
+             enable ? "Coordinator is draining; new submissions are "
+                      "rejected."
+                    : "Coordinator resumed; new submissions are "
+                      "accepted.");
+
+    return 1;
+}
+
+/*
+ * SNAPSHOT
+ *
+ * Force a WAL segment rotation and snapshot now. Used before
+ * upgrades and by backup drills.
+ */
+int coordinator_handle_snapshot(struct Runtime *runtime,
+                                struct InFlightTable *table,
+                                struct Connection *conn)
+{
+    if (runtime == NULL || table == NULL || conn == NULL)
+    {
+        return 0;
+    }
+
+    if (runtime->wal.fd < 0)
+    {
+        pool_send_message(conn, "SNAPSHOT_REJECT");
+        log_warn("snapshot_rejected",
+                 "SNAPSHOT requested but persistence is disabled.");
+        return 0;
+    }
+
+    if (!recovery_take_snapshot(runtime, table, &runtime->wal))
+    {
+        pool_send_message(conn, "SNAPSHOT_REJECT");
+        log_warn("snapshot_rejected", "SNAPSHOT failed.");
+        return 0;
+    }
+
+    char response[128];
+    int n = snprintf(response, sizeof(response),
+                     "SNAPSHOT_ACK|lsn=%llu",
+                     (unsigned long long)runtime->wal.next_lsn);
+
+    if (n <= 0 || (size_t)n >= sizeof(response))
+    {
+        return 0;
+    }
+
+    pool_send_message(conn, response);
+
+    log_info("snapshot_forced", "Snapshot forced by operator.");
 
     return 1;
 }
