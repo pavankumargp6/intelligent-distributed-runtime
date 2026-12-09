@@ -38,7 +38,6 @@ graph TD
     Coordinator -->|"TASK_ASSIGN"| Worker
     Worker -->|"TASK_ACCEPT / TASK_RESULT"| Coordinator
 ```
-
 ### Execution flow
 
 1. **Submit:** A client sends a task request to the coordinator.
