@@ -126,6 +126,34 @@ runtime_server --config /etc/idr/idr.conf \
 The coordinator refuses to start when the WAL filesystem has less than
 `IDR_MIN_FREE_BYTES` free. See `docs/runbooks/disk-full.md`.
 
+### High Availability (Phase 6)
+
+| Setting | Default | Validation |
+|---|---|---|
+| `IDR_HA_ENABLED` | `0` | boolean |
+| `IDR_HA_NODE_ID` | `0` | integer 0-255 |
+| `IDR_HA_PEERS` | `""` | non-empty comma-separated `host:port` list |
+| `IDR_HA_PEER_PORT` | `5002` | integer 1-65535 |
+| `IDR_HA_ELECTION_TIMEOUT_MS` | `2000` | integer 100-60000 |
+| `IDR_HA_HEARTBEAT_INTERVAL_MS` | `500` | integer 100-60000 |
+| `IDR_HA_REPLICATION_TIMEOUT_MS` | `1000` | integer 100-60000 |
+| `IDR_HA_MAX_LOG_ENTRIES_PER_MSG` | `50` | integer 1-500 |
+| `IDR_HA_QUORUM` | `2` | integer 1-5 |
+| `IDR_HA_BIND_ADDR` | `127.0.0.1` | valid IPv4 address |
+
+When `IDR_HA_ENABLED=0` (default), the coordinator runs in single-node
+mode with no HA overhead. All other `IDR_HA_*` settings are ignored.
+
+When `IDR_HA_ENABLED=1`, the coordinator starts a dedicated peer
+listener on `IDR_HA_PEER_PORT` (separate from the client/worker port),
+connects to the peers listed in `IDR_HA_PEERS`, and participates in
+leader election and WAL replication. `IDR_HA_NODE_ID` must be unique
+across the cluster. `IDR_HA_QUORUM` is the majority count (2 for a
+3-node cluster).
+
+See `docs/adr/0004-ha-leader-election-and-replication.md` for the full
+design.
+
 ### Authentication and TLS
 
 | Setting | Default | Notes |

@@ -29,6 +29,7 @@ COMMON_SRCS = \
     src/auth.c \
     src/auth_config.c \
     src/policy.c \
+    src/ha_protocol.c \
     $(TLS_SRCS)
 
 COORDINATOR_SRCS = \
@@ -38,6 +39,8 @@ COORDINATOR_SRCS = \
 	src/metrics_json.c \
     src/metrics_http.c \
     src/config.c \
+    src/ha.c \
+    src/ha_config.c \
     $(COMMON_SRCS) \
     src/runtime_server_main.c \
     src/runtime_server.c \
@@ -397,6 +400,12 @@ test:
 	@echo ""
 	@echo "===== wal_recovery_test.sh ====="
 	bash tests/wal_recovery_test.sh
+	@echo ""
+	@echo "===== ha_protocol_test.sh ====="
+	bash tests/ha_protocol_test.sh
+	@echo ""
+	@echo "===== ha_config_test.sh ====="
+	bash tests/ha_config_test.sh
 	@echo ""
 	@echo "All tests passed."
 

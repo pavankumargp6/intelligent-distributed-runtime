@@ -26,6 +26,8 @@
 #include "auth_config.h"
 #include "log.h"
 #include "policy.h"
+#include "ha.h"
+#include "ha_config.h"
 
 #if IDR_TLS_MBEDTLS
 #include "tls.h"
@@ -193,6 +195,7 @@ static int classify_message(const char *message,
         strcmp(message, "DRAIN") == 0 ||
         strcmp(message, "RESUME") == 0 ||
         strcmp(message, "SNAPSHOT") == 0 ||
+        strcmp(message, "HA_STATUS") == 0 ||
         (strncmp(message, "STATUS", 6) == 0 &&
          (message[6] == '\0' || message[6] == '|')))
 
@@ -684,6 +687,11 @@ static int handle_worker_message(
         return coordinator_handle_snapshot(runtime, table, conn);
     }
 
+    if (strcmp(dispatch_msg, "HA_STATUS") == 0)
+    {
+        return coordinator_handle_ha_status(runtime, conn);
+    }
+
     log_warn("message_unknown",
              "Unknown message after auth: %.64s",
              dispatch_msg);
@@ -945,6 +953,69 @@ int start_runtime_server(
         return 0;
     }
 
+    /*
+     * Phase 6: High Availability.
+     * If IDR_HA_ENABLED=1, initialize and start the HA subsystem.
+     * The HA peer port is separate from the client/worker port.
+     */
+    runtime->ha = NULL;
+    if (ha_is_enabled())
+    {
+        struct HaContext *ha = malloc(sizeof(struct HaContext));
+        if (!ha)
+        {
+            log_error("ha_alloc_failed", "Could not allocate HA context");
+            metrics_http_destroy(&metrics);
+            close(server_socket);
+            wal_close(&runtime->wal);
+            pool_destroy(&pool);
+            return 0;
+        }
+
+        int election_timeout = ha_get_election_timeout_ms();
+        int heartbeat_ms = ha_get_heartbeat_interval_ms();
+        int repl_timeout = ha_get_replication_timeout_ms();
+        int max_entries = ha_get_max_log_entries_per_msg();
+        int quorum = ha_get_quorum();
+        int node_id = ha_get_node_id();
+        const char *peers = ha_get_peers();
+        int peer_port = ha_get_peer_port();
+        const char *ha_bind = ha_get_bind_addr();
+
+        if (!ha_init(ha, &runtime->wal, wal_path,
+                     ha_bind, peer_port, node_id, peers,
+                     election_timeout, heartbeat_ms, repl_timeout,
+                     max_entries, quorum))
+        {
+            log_error("ha_init_failed", "HA initialization failed");
+            free(ha);
+            metrics_http_destroy(&metrics);
+            close(server_socket);
+            wal_close(&runtime->wal);
+            pool_destroy(&pool);
+            return 0;
+        }
+
+        runtime->ha = ha;
+        ha_seed_from_wal(ha, &runtime->wal);
+
+        if (!ha_start(ha))
+        {
+            log_error("ha_start_failed", "Could not start HA peer listener");
+            ha_stop(ha);
+            free(ha);
+            runtime->ha = NULL;
+            metrics_http_destroy(&metrics);
+            close(server_socket);
+            wal_close(&runtime->wal);
+            pool_destroy(&pool);
+            return 0;
+        }
+
+        log_info("ha_started", "node_id=%d peer_port=%d state=%s",
+                 node_id, peer_port, ha_state_str(ha->state));
+    }
+
     size_t max_pollfds = pool_capacity + METRICS_HTTP_MAX_CONNS + 3;
     struct pollfd *pollfds = calloc(max_pollfds, sizeof(struct pollfd));
     if (pollfds == NULL)
@@ -1026,6 +1097,16 @@ int start_runtime_server(
             if (errno == EINTR) continue;
             perror("poll");
             continue;
+        }
+
+        /* Phase 6: HA polling (leader election, replication, heartbeats). */
+        if (runtime->ha)
+        {
+            if (!ha_poll(runtime->ha, poll_timeout_ms))
+            {
+                log_error("ha_poll_failed", "HA subsystem stopped unexpectedly");
+                break;
+            }
         }
 
         if (server_offset >= 0 &&
@@ -1287,6 +1368,7 @@ int start_runtime_server(
          * before its record is durable.
          */
         int batch_failed = 0;
+        size_t pending_records = runtime->wal.batch_records;
 
         if (runtime->wal.batch_records > 0 &&
             !wal_batch_flush(&runtime->wal))
@@ -1297,6 +1379,16 @@ int start_runtime_server(
                       "unacknowledged responses.",
                       runtime->wal.batch_records);
             batch_failed = 1;
+        }
+
+        /*
+         * Phase 6: if this node is the HA leader, replicate the
+         * committed range to followers so the addressing state
+         * machine survives a leader failure.
+         */
+        if (!batch_failed && pending_records > 0 && runtime->ha != NULL)
+        {
+            ha_on_wal_appended(runtime->ha, runtime->wal.next_lsn - 1);
         }
 
         for (size_t j = 0; j < pool.capacity; j++)
@@ -1462,6 +1554,13 @@ int start_runtime_server(
 #endif
 
     policy_destroy();
+
+    if (runtime->ha)
+    {
+        ha_stop(runtime->ha);
+        free(runtime->ha);
+        runtime->ha = NULL;
+    }
 
     pool_destroy(&pool);
     free(pollfds);

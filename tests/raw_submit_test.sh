@@ -27,6 +27,12 @@ if ss -ltn 2>/dev/null | grep -q ':5001 '; then
     exit 1
 fi
 
+echo "===== Building raw_submit helper ====="
+gcc -Wall -Wextra -Isrc \
+    tests/raw_submit.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c \
+    src/log.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c \
+    -o build/raw_submit || exit 1
+
 export IDR_INSECURE=1
 ./build/runtime_server > "$COORD_LOG" 2>&1 &
 COORD_PID=$!

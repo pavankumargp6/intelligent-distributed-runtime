@@ -73,4 +73,11 @@ int coordinator_handle_snapshot(struct Runtime *runtime,
                                 struct InFlightTable *table,
                                 struct Connection *conn);
 
+/*
+ * Phase 6 High Availability: report election state, current
+ * leader, and replication progress.
+ */
+int coordinator_handle_ha_status(struct Runtime *runtime,
+                                 struct Connection *conn);
+
 #endif

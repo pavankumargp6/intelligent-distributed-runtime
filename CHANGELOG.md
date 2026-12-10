@@ -8,6 +8,48 @@ See `docs/RELEASES.md` for the compatibility policy.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
+Phase 6: High Availability (Raft-lite MVP).
+
+### Added
+
+- **Leader election**: term-based election with majority quorum
+  (`HA_VOTE_REQ`/`HA_VOTE_RESP`). Quorum defaults to 2 of 3 nodes.
+- **WAL replication**: leader replicates new records to followers
+  (`HA_REPL`/`HA_REPL_ACK`). Commit LSN advances when majority ACKs.
+- **Fencing tokens**: every `TASK_ASSIGN` carries optional trailing
+  `leader_id|leader_term`. Workers and clients reject assignments from
+  stale terms. Follower coordinators reply `SUBMIT_REJECT|NOT_LEADER`
+  and `NOT_LEADER` with current leader coordinates.
+- **HA peer protocol**: dedicated TCP port (`IDR_HA_PEER_PORT`, default
+  5002) with messages `HA_PING`, `HA_PONG`, `HA_VOTE_REQ`,
+  `HA_VOTE_RESP`, `HA_REPL`, `HA_REPL_ACK`, `HA_STEPDOWN`, `HA_STATUS`.
+  All messages carry CRC32C for corruption detection.
+- **Configuration**: `IDR_HA_ENABLED` (default 0), `IDR_HA_NODE_ID`,
+  `IDR_HA_PEERS`, `IDR_HA_PEER_PORT`, `IDR_HA_ELECTION_TIMEOUT_MS`,
+  `IDR_HA_HEARTBEAT_INTERVAL_MS`, `IDR_HA_REPLICATION_TIMEOUT_MS`,
+  `IDR_HA_MAX_LOG_ENTRIES_PER_MSG`, `IDR_HA_QUORUM`, `IDR_HA_BIND_ADDR`.
+  All validated at startup.
+- **Admin visibility**: new `HA_STATUS` command returns cluster state,
+  leader, term, commit LSN. `METRICS` reply includes HA fields when
+  enabled.
+- **Tests**: `ha_protocol_test.sh` (encode/decode, CRC32C, malformed
+  rejection) and `ha_config_test.sh` (all env vars, bounds, boolean
+  parsing, IPv4 validation). Full existing test suite passes.
+
+### Changed
+
+- Single-node behavior unchanged: HA is opt-in via `IDR_HA_ENABLED=1`.
+- `TASK_ASSIGN` wire format gains optional fencing fields for backward
+  compatibility.
+
+### Documentation
+
+- ADR-004: High Availability — Leader Election and WAL Replication
+  (`docs/adr/0004-ha-leader-election-and-replication.md`)
+- Updated `docs/ROADMAP.md`, `docs/PROTOCOL.md`, `docs/CONFIGURATION.md`
+
 ## [0.6.0] - 2026-12-08
 
 Phase 5: Operability and release.

@@ -10,6 +10,10 @@
 #include "worker_registry.h"
 #include "wal.h"
 
+/* HA context (Phase 6). Forward-declared here; ha.h includes this
+ * header indirectly only through completed definitions. */
+struct HaContext;
+
 /*
  * Top-level controller for the
  * Intelligent Distributed Runtime.
@@ -39,6 +43,15 @@ struct Runtime
      * persistence (submissions are queued but not durable).
      */
     struct Wal wal;
+
+    /*
+     * High-availability context (Phase 6). NULL in single-node
+     * mode (IDR_HA_ENABLED=0, the default). When HA is enabled and
+     * this node is not the leader, the coordinator rejects SUBMITs
+     * and dispatches with HA_REDIRECT (carrying the current leader,
+     * when known) and still serves read-only queries.
+     */
+    struct HaContext *ha;
 
     /*
      * Operability state (Phase 5).

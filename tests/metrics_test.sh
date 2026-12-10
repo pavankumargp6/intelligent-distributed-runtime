@@ -18,6 +18,12 @@ if ss -ltn 2>/dev/null | grep -q ':5001 '; then
     echo "FAIL: port 5001 in use."; exit 1
 fi
 
+echo "===== Building client_metrics helper ====="
+gcc -Wall -Wextra -Isrc \
+    tests/client_metrics.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c \
+    src/log.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c \
+    -o build/client_metrics || exit 1
+
 export IDR_INSECURE=1
 IDR_WAL_PATH="$WAL" ./build/runtime_server > "$COORD_LOG" 2>&1 &
 COORD_PID=$!
