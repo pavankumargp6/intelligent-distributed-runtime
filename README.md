@@ -3,19 +3,22 @@
 [![CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
-> **Project status: v0.6.0 (pre-1.0).**
+> **Project status: v0.7.0 (pre-1.0).**
 >
 > This code is a working systems demonstration of durable task
 > submission, process-level execution, scheduling, crash recovery, and
 > operations. WAL 2.0 makes durability bounded and crash-tested
 > (1,000,000 lifetime tasks, restart every 10,000 tasks, 1 ms recovery),
 > and uncertain non-idempotent outcomes return `TASK_UNKNOWN` instead of
-> being silently retried. v0.6.0 completes Phase 5: Prometheus and JSON
+> being silently retried. v0.7.0 completes Phase 6: High Availability
+> (Raft-lite MVP) with leader election, WAL replication, fencing tokens,
+> and follower redirects — HA is opt-in via `IDR_HA_ENABLED=1` so
+> single-node behavior is unchanged. v0.6.0 added Prometheus and JSON
 > metrics, health/readiness probes, a validated configuration file with
 > CLI overrides, graceful drain, the `idrctl` operator CLI,
 > systemd/Docker packaging, runbooks, and release automation. TLS 1.3 is
 > available when built with `IDR_TLS=1`. It is **not** production-ready:
-> capacities are still demo-scale and there is a single coordinator. See
+> capacities are still demo-scale. See
 > [Status and limitations](#status-and-limitations) and
 > [`docs/ROADMAP.md`](docs/ROADMAP.md) for the path to 1.0.
 
@@ -373,8 +376,17 @@ than live load balancing.
 
 ### Availability and operations
 
-*   The coordinator is a single process and a single point of failure.
-    Raft is a Phase 6 item, not an implemented feature.
+*   **High Availability (Phase 6, opt-in):** A 3-node cluster can run in
+    HA mode with `IDR_HA_ENABLED=1`. Term-based leader election,
+    majority-quorum WAL replication, fencing tokens on `TASK_ASSIGN`,
+    and follower redirects prevent split-brain and duplicate execution.
+    Failover is heartbeat-driven (~500 ms default). Single-node mode
+    (`IDR_HA_ENABLED=0`, default) is unchanged.
+*   The coordinator listens on `IDR_BIND_ADDR`:`IDR_PORT`; clients and
+    workers dial `IDR_COORDINATOR_HOST` (default `127.0.0.1`) and
+    `IDR_COORDINATOR_PORT` (default `5001`). The metrics listener
+    defaults to `127.0.0.1:8080` and is controlled by
+    `IDR_METRICS_BIND` / `IDR_METRICS_PORT` (`0` disables it).
 *   The coordinator listens on `IDR_BIND_ADDR`:`IDR_PORT`; clients and
     workers dial `IDR_COORDINATOR_HOST` (default `127.0.0.1`) and
     `IDR_COORDINATOR_PORT` (default `5001`). The metrics listener

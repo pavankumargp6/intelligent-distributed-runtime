@@ -388,6 +388,32 @@ static int parse_task_assign(const char *message, struct Task *task)
         task->priority = 0;
     }
 
+    /*
+     * Phase 6: optional leader fencing token (see
+     * worker_task_client.c). A stale leader's assignment is
+     * dropped rather than executed.
+     */
+    long leader_id = 0;
+    long leader_term = 0;
+
+    if (wire_read_delimiter(&cursor) &&
+        wire_read_int(&cursor, &leader_id) &&
+        wire_read_delimiter(&cursor) &&
+        wire_read_int(&cursor, &leader_term))
+    {
+        static long highest_leader_term = -1;
+
+        if (leader_term < highest_leader_term)
+        {
+            return 0;
+        }
+
+        if (leader_term > highest_leader_term)
+        {
+            highest_leader_term = leader_term;
+        }
+    }
+
     return 1;
 }
 

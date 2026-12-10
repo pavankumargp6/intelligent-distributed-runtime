@@ -14,6 +14,7 @@
 #include "wal.h"
 #include "policy.h"
 #include "recovery.h"
+#include "ha.h"
 static int parse_submit(const char *message,
                         struct Task *task)
 {
@@ -148,6 +149,8 @@ static int parse_submit(const char *message,
 }
 
 static int build_task_assign(const struct Task *task,
+                             uint64_t leader_id,
+                             uint64_t leader_term,
                              char *buffer,
                              size_t buffer_size)
 {
@@ -222,6 +225,25 @@ static int build_task_assign(const struct Task *task,
 
     offset = wire_append_int(buffer, buffer_size, offset,
                              task->priority);
+    if (offset == 0) return 0;
+
+    /*
+     * Phase 6 fencing token. Appended as optional trailing
+     * fields so older workers ignore them. Workers and clients
+     * use the pair to reject assignments from a stale leader.
+     */
+    offset = wire_append_delimiter(buffer, buffer_size, offset);
+    if (offset == 0) return 0;
+
+    offset = wire_append_int(buffer, buffer_size, offset,
+                              (long)leader_id);
+    if (offset == 0) return 0;
+
+    offset = wire_append_delimiter(buffer, buffer_size, offset);
+    if (offset == 0) return 0;
+
+    offset = wire_append_int(buffer, buffer_size, offset,
+                              (long)leader_term);
     if (offset == 0) return 0;
 
     return 1;
@@ -546,6 +568,38 @@ int coordinator_handle_submit(struct Runtime *runtime,
         return 0;
     }
 
+    /*
+     * Phase 6: only the elected leader accepts new work. A
+     * follower rejects with the id and term of the current
+     * leader so a client can retry against the right node.
+     */
+    if (runtime->ha != NULL && !ha_is_leader(runtime->ha))
+    {
+        uint64_t leader_id = 0;
+        uint64_t leader_term = 0;
+        char response[80];
+
+        if (ha_get_leader_info(runtime->ha, &leader_id, &leader_term))
+        {
+            snprintf(response, sizeof(response),
+                     "SUBMIT_REJECT|NOT_LEADER|%llu|%llu",
+                     (unsigned long long)leader_id,
+                     (unsigned long long)leader_term);
+        }
+        else
+        {
+            snprintf(response, sizeof(response),
+                     "SUBMIT_REJECT|NOT_LEADER");
+        }
+
+        log_info("submit_rejected_not_leader",
+                 "Rejected SUBMIT on follower (leader_id=%llu term=%llu).",
+                 (unsigned long long)leader_id,
+                 (unsigned long long)leader_term);
+        pool_send_message(conn, response);
+        return 0;
+    }
+
     struct Task task;
 
     if (!parse_submit(message, &task))
@@ -705,6 +759,32 @@ int coordinator_handle_task_request(struct Runtime *runtime,
         return 0;
     }
 
+    /*
+     * Phase 6: only the leader may dispatch tasks. A follower
+     * answers NOT_LEADER with the current leader coordinates so
+     * the worker can reconnect to the elected leader.
+     */
+    if (runtime->ha != NULL && !ha_is_leader(runtime->ha))
+    {
+        uint64_t leader_id = 0;
+        uint64_t leader_term = 0;
+        char response[64];
+
+        if (ha_get_leader_info(runtime->ha, &leader_id, &leader_term))
+        {
+            snprintf(response, sizeof(response), "NOT_LEADER|%llu|%llu",
+                     (unsigned long long)leader_id,
+                     (unsigned long long)leader_term);
+        }
+        else
+        {
+            snprintf(response, sizeof(response), "NOT_LEADER");
+        }
+
+        pool_send_message(conn, response);
+        return 1;
+    }
+
     struct Task task;
     struct Worker *selected = NULL;
 
@@ -720,7 +800,19 @@ int coordinator_handle_task_request(struct Runtime *runtime,
 
     char assign[NETWORK_MAX_MESSAGE_SIZE];
 
-    if (!build_task_assign(&task, assign, sizeof(assign)))
+    uint64_t fence_leader_id = 0;
+    uint64_t fence_leader_term = 0;
+
+    if (runtime->ha != NULL)
+    {
+        ha_get_leader_info(runtime->ha, &fence_leader_id, &fence_leader_term);
+    }
+
+    if (!build_task_assign(&task,
+                           fence_leader_id,
+                           fence_leader_term,
+                           assign,
+                           sizeof(assign)))
     {
         log_error("assign_build_failed",
                   "Could not build TASK_ASSIGN for task %d.",
@@ -1547,6 +1639,27 @@ int coordinator_handle_metrics(struct Runtime *runtime,
                      avg_qw_ms,
                      avg_exec_ms);
 
+    if (n > 0 && (size_t)n < sizeof(response) && runtime->ha != NULL)
+    {
+        uint64_t leader_id = 0;
+        uint64_t leader_term = 0;
+        ha_get_leader_info(runtime->ha, &leader_id, &leader_term);
+
+        int m = snprintf(response + n, sizeof(response) - (size_t)n,
+                         "|ha_state=%s|ha_node=%d|ha_term=%llu|"
+                         "ha_leader=%llu|ha_commit_lsn=%llu",
+                         ha_state_str(runtime->ha->state),
+                         runtime->ha->node_id,
+                         (unsigned long long)runtime->ha->current_term,
+                         (unsigned long long)leader_id,
+                         (unsigned long long)ha_commit_lsn(runtime->ha));
+
+        if (m > 0 && (size_t)m < sizeof(response) - (size_t)n)
+        {
+            n += m;
+        }
+    }
+
     if (n <= 0 || (size_t)n >= sizeof(response))
     {
         return 0;
@@ -1823,5 +1936,56 @@ int coordinator_handle_snapshot(struct Runtime *runtime,
 
     log_info("snapshot_forced", "Snapshot forced by operator.");
 
+    return 1;
+}
+
+/*
+ * HA_STATUS
+ *
+ * Report the local node's view of the cluster:
+ *
+ *   HA_STATUS_REPLY|state=leader|node=1|term=4|leader=1|leader_term=4|
+ *                   commit_lsn=120|last_lsn=120|peers=2
+ *
+ * When HA is disabled the reply is HA_STATUS_REPLY|state=disabled.
+ */
+int coordinator_handle_ha_status(struct Runtime *runtime,
+                                 struct Connection *conn)
+{
+    if (runtime == NULL || conn == NULL)
+    {
+        return 0;
+    }
+
+    if (runtime->ha == NULL)
+    {
+        pool_send_message(conn, "HA_STATUS_REPLY|state=disabled");
+        return 1;
+    }
+
+    uint64_t leader_id = 0;
+    uint64_t leader_term = 0;
+    ha_get_leader_info(runtime->ha, &leader_id, &leader_term);
+
+    char response[256];
+    int n = snprintf(response, sizeof(response),
+                     "HA_STATUS_REPLY|state=%s|node=%d|term=%llu|"
+                     "leader=%llu|leader_term=%llu|commit_lsn=%llu|"
+                     "last_lsn=%llu|peers=%d",
+                     ha_state_str(runtime->ha->state),
+                     runtime->ha->node_id,
+                     (unsigned long long)runtime->ha->current_term,
+                     (unsigned long long)leader_id,
+                     (unsigned long long)leader_term,
+                     (unsigned long long)ha_commit_lsn(runtime->ha),
+                     (unsigned long long)runtime->ha->last_lsn,
+                     runtime->ha->peer_count);
+
+    if (n <= 0 || (size_t)n >= sizeof(response))
+    {
+        return 0;
+    }
+
+    pool_send_message(conn, response);
     return 1;
 }

@@ -51,6 +51,7 @@ gcc -Wall -Wextra \
     src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c \
     src/coordinator_tasks.c src/coordinator_handlers.c src/wire_fields.c \
     src/log.c src/wal.c src/recovery.c src/metrics_json.c src/metrics_http.c src/config.c src/connection_pool.c \
+    src/ha.c src/ha_config.c src/ha_protocol.c \
     -o "$COORD_BIN" || exit 1
 
 echo "===== Building seed helper and clients ====="

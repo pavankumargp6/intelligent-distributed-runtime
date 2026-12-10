@@ -90,6 +90,16 @@ static const struct SettingSpec g_settings[] = {
     {"IDR_WORKER_MAX_TASKS",       SETTING_INT,      1, 100000},
     {"IDR_COORDINATOR_HOST",       SETTING_NON_EMPTY, 0, 0},
     {"IDR_COORDINATOR_PORT",       SETTING_INT,      1, 65535},
+    {"IDR_HA_ENABLED",             SETTING_BOOL,      0, 0},
+    {"IDR_HA_NODE_ID",             SETTING_INT,      0, 255},
+    {"IDR_HA_PEERS",               SETTING_ANY,      0, 0},
+    {"IDR_HA_PEER_PORT",           SETTING_INT,      1, 65535},
+    {"IDR_HA_BIND_ADDR",           SETTING_IPV4,      0, 0},
+    {"IDR_HA_ELECTION_TIMEOUT_MS", SETTING_INT,      100, 60000},
+    {"IDR_HA_HEARTBEAT_INTERVAL_MS", SETTING_INT,    100, 60000},
+    {"IDR_HA_REPLICATION_TIMEOUT_MS", SETTING_INT,   100, 60000},
+    {"IDR_HA_MAX_LOG_ENTRIES_PER_MSG", SETTING_INT,  1, 500},
+    {"IDR_HA_QUORUM",              SETTING_INT,      1, 5},
 };
 
 static char g_config_path[PATH_MAX];

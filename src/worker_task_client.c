@@ -240,6 +240,33 @@ static int parse_task_assign(const char *message,
         task->priority = 0;
     }
 
+    /*
+     * Phase 6: optional leader fencing token. Reject an
+     * assignment whose leader term is older than one this worker
+     * has already served, so a partitioned former leader cannot
+     * cause duplicate execution.
+     */
+    long leader_id = 0;
+    long leader_term = 0;
+
+    if (wire_read_delimiter(&cursor) &&
+        wire_read_int(&cursor, &leader_id) &&
+        wire_read_delimiter(&cursor) &&
+        wire_read_int(&cursor, &leader_term))
+    {
+        static long highest_leader_term = -1;
+
+        if (leader_term < highest_leader_term)
+        {
+            return 0;
+        }
+
+        if (leader_term > highest_leader_term)
+        {
+            highest_leader_term = leader_term;
+        }
+    }
+
     return 1;
 }
 

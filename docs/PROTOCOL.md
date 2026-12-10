@@ -428,6 +428,66 @@ state changed.
 **`SNAPSHOT_ACK|lsn=<n>`** / **`SNAPSHOT_REJECT`** — forced snapshot
 result.
 
+**`HA_STATUS`**
+
+Query the local node's view of the HA cluster. No fields.
+
+Response: `HA_STATUS_REPLY|state=<follower|candidate|leader|disabled>|
+node=<id>|term=<n>|leader=<id>|leader_term=<n>|commit_lsn=<n>|
+last_lsn=<n>|peers=<n>`.
+When HA is disabled the reply is `HA_STATUS_REPLY|state=disabled`.
+
+### 4.5 HA peer messages (internal)
+
+These messages are exchanged on the dedicated HA peer port
+(`IDR_HA_PEER_PORT`, default 5002). They use the same length-prefix
+framing as the main protocol but are not signed with the client/worker
+secrets. Each message carries a CRC32C of its payload for corruption
+detection.
+
+**`HA_PING|<term>|<last_lsn>|<leader_id>|<timestamp>`**
+
+Leader → Follower heartbeat. Sent every `IDR_HA_HEARTBEAT_INTERVAL_MS`
+(default 500 ms).
+
+**`HA_PONG|<term>|<last_lsn>|<applied_lsn>|<timestamp>`**
+
+Follower → Leader acknowledgment of a `HA_PING`. `applied_lsn` is the
+highest LSN the follower has applied.
+
+**`HA_VOTE_REQ|<term>|<candidate_id>|<last_lsn>|<last_term>`**
+
+Candidate → All peers during election. Sent when election timeout
+expires.
+
+**`HA_VOTE_RESP|<term>|<granted>|<voter_id>`**
+
+Voter → Candidate. `granted` is `1` or `0`.
+
+**`HA_REPL|<term>|<last_lsn>|<count>|<entry>...`**
+
+Leader → Follower: replicate WAL entries. Each `<entry>` is:
+`lsn|type|payload_len|crc32c|<payload>`. Up to
+`IDR_HA_MAX_LOG_ENTRIES_PER_MSG` (default 50) entries per message.
+
+**`HA_REPL_ACK|<term>|<last_lsn>|<acked_lsn>|<applied_lsn>`**
+
+Follower → Leader: replication acknowledged. `acked_lsn` is the
+highest LSN received; `applied_lsn` is the highest LSN applied to the
+local state machine.
+
+**`HA_STEPDOWN|<term>|<new_leader_id>|<new_term>`**
+
+Leader → Follower: leader voluntarily stepping down (e.g., after
+discovering a higher term). New leader coordinates are provided so
+followers can update immediately.
+
+**`HA_STATUS|<term>|<last_lsn>|<leader_id>|<leader_term>|<is_leader>`**
+
+Any → Client/Worker: current leader information for redirect. Sent by
+a follower in response to `HA_STATUS` query, or broadcast by leader on
+change.
+
 ## 5. Message examples
 
 Every example below shows the payload as it appears in the wire
@@ -462,15 +522,24 @@ Decoded:
 
 ### 5.3 Task assignment
 
-The coordinator assigns task 1 to whichever worker requested it:
+The coordinator assigns task 1 to whichever worker requested it.
+When HA is enabled, the message carries optional fencing fields
+`|<leader_id>|<leader_term>` at the end.
 
+Without HA (or HA disabled):
 ```
 [39] TASK_ASSIGN|1|4:echo|2|5:hello|5:world|0
 ```
 
-Length 37 counts `TASK_ASSIGN|` (12) + `1` (1) + `|` (1) +
-`4:echo` (6) + `|` (1) + `2` (1) + `|` (1) + `5:hello` (7) +
-`|` (1) + `5:world` (7).
+With HA (leader_id=1, leader_term=4):
+```
+[47] TASK_ASSIGN|1|4:echo|2|5:hello|5:world|0|1|4
+```
+
+Length 37 (no fence) or 45 (with fence) counts each byte of the
+payload. The fencing fields are appended as trailing positional
+fields after `timeout_seconds` for backward compatibility with
+clients/workers that do not parse them.
 
 ### 5.4 Signed submission
 

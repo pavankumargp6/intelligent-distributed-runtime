@@ -65,6 +65,9 @@ stop_coordinator() {
     fi
 }
 
+echo "===== Building idrctl via make ====="
+make build/idrctl || fail "make idrctl failed"
+
 start_coordinator
 
 VERSION=$(cat VERSION)

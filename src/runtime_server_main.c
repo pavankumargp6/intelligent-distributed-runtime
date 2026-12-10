@@ -6,6 +6,7 @@
 #include "runtime_limits.h"
 #include "log.h"
 #include "config.h"
+#include "ha_config.h"
 
 int main(int argc, char **argv)
 {
@@ -36,6 +37,15 @@ int main(int argc, char **argv)
     }
 
     log_init();
+
+    /*
+     * Phase 6: resolve High Availability settings from the merged
+     * environment. Disabled by default (single-node mode).
+     */
+    if (!ha_config_init(argc, argv))
+    {
+        return 1;
+    }
 
     /*
      * Resolve the listening port before touching any durable
