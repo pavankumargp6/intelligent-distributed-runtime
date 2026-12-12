@@ -45,7 +45,6 @@ graph TD
     Coordinator -->|"TASK_ASSIGN"| Worker
     Worker -->|"TASK_ACCEPT / TASK_RESULT"| Coordinator
 ```
-
 ### Execution flow
 
 1. **Submit:** A client sends a task request to the coordinator.
@@ -133,8 +132,10 @@ The table below is the earlier F-1 result, kept for history: 4 client
 processes, 4 local workers, 1,000 `/bin/true` tasks, default worker
 poll interval.
 
+
 **Hardware:** WSL2, Ubuntu (Windows 11 host)  
 **Workload:** 1,000 no-op tasks / 4 clients / 4 workers
+
 
 | Metric | p50 (Median) | p95 (Tail) |
 | :--- | :--- | :--- |
