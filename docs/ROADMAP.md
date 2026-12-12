@@ -341,20 +341,24 @@ Phase 6 follow-up.
 
 ## Phase 7 - Evidence and community
 
-Status: continuous.
+Status: complete in v0.8.0 except the external-contributor pull request,
+which depends on a contributor outside the project.
 
-- [ ] Run the test suite under ASAN and UBSAN, not just build them
-- [ ] Add coverage reporting and a diff-coverage gate
-- [ ] Add `clang-tidy`, `cppcheck`, and `scan-build` jobs
-- [ ] Add a multi-distribution, multi-compiler CI matrix
-- [ ] Add nightly fuzz, soak, and benchmark jobs
-- [ ] Publish architecture decision records and benchmark write-ups
-- [ ] Add contributor and issue templates
-- [ ] Ship a Docker Compose demo with coordinator, workers, and dashboard
+- [x] Run the test suite under ASAN and UBSAN, not just build them
+- [x] Add coverage reporting and a diff-coverage gate
+- [x] Add `clang-tidy`, `cppcheck`, and `scan-build` jobs (report-only)
+- [x] Add a multi-distribution, multi-compiler CI matrix
+- [x] Add nightly fuzz, soak, and benchmark jobs
+- [x] Publish architecture decision records and benchmark write-ups
+- [x] Add contributor and issue templates
+- [x] Ship a Docker Compose demo with coordinator, workers, and dashboard
 - [ ] Land a pull request from someone outside the project
 
 Exit criteria: an external contributor can build, test, and land a
-change; releases are reproducible; benchmarks are reproducible.
+change; releases are reproducible; benchmarks are reproducible. The
+build/test path, sanitizer and coverage commands, templates, and
+nightly artifacts are in place; the unchecked item is the social
+proof that an outside contributor has used them.
 
 ## Score progression
 

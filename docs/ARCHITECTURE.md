@@ -118,8 +118,12 @@ They are demonstration and test clients, not a general SDK.
 
 ### 4.4 Dashboard
 
-`dashboard/index.html` polls `http://127.0.0.1:8080/api/metrics` once per
-second and renders queue depth, worker counts, and task counters.
+`dashboard/index.html` polls the metrics JSON endpoint once per second
+and renders queue depth, worker counts, and task counters. It requests
+the relative path `/api/metrics` so a reverse proxy can expose the
+dashboard without CORS, and falls back to
+`http://127.0.0.1:8080/api/metrics` when served from `file://` or a
+plain static file server. The Compose demo runs nginx as that proxy.
 
 ### 4.5 Metrics listener
 

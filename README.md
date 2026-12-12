@@ -3,19 +3,23 @@
 [![CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
-> **Project status: v0.7.0 (pre-1.0).**
+> **Project status: v0.8.0 (pre-1.0).**
 >
 > This code is a working systems demonstration of durable task
 > submission, process-level execution, scheduling, crash recovery, and
 > operations. WAL 2.0 makes durability bounded and crash-tested
 > (1,000,000 lifetime tasks, restart every 10,000 tasks, 1 ms recovery),
 > and uncertain non-idempotent outcomes return `TASK_UNKNOWN` instead of
-> being silently retried. v0.7.0 completes Phase 6: High Availability
+> being silently retried. v0.7.0 completed Phase 6: High Availability
 > (Raft-lite MVP) with leader election, WAL replication, fencing tokens,
 > and follower redirects — HA is opt-in via `IDR_HA_ENABLED=1` so
-> single-node behavior is unchanged. v0.6.0 added Prometheus and JSON
-> metrics, health/readiness probes, a validated configuration file with
-> CLI overrides, graceful drain, the `idrctl` operator CLI,
+> single-node behavior is unchanged. v0.8.0 adds Phase 7 evidence:
+> sanitizer-executed tests, coverage and diff-coverage reporting,
+> report-only static analysis, a multi-distro/multi-compiler CI matrix,
+> nightly fuzz/soak/benchmark jobs, contributor templates, an ADR index,
+> and a Docker Compose demo with the dashboard. v0.6.0 added Prometheus
+> and JSON metrics, health/readiness probes, a validated configuration
+> file with CLI overrides, graceful drain, the `idrctl` operator CLI,
 > systemd/Docker packaging, runbooks, and release automation. TLS 1.3 is
 > available when built with `IDR_TLS=1`. It is **not** production-ready:
 > capacities are still demo-scale. See
@@ -99,23 +103,34 @@ graph TD
 | [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) | Assets, trust boundaries, adversaries, current gaps, mitigations |
 | [`docs/SLO.md`](docs/SLO.md) | Proposed v1.0 SLIs, SLOs, error budget, measurement plan |
 | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | Benchmark methodology, raw runs, and caveats |
+| [`docs/BENCHMARK_AUTOMATION.md`](docs/BENCHMARK_AUTOMATION.md) | Nightly benchmark, soak, and fuzz jobs, artifacts, and local reproduction |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Phases 0-7, exit criteria, and the two 10/10 finish lines |
 | [`docs/RELEASES.md`](docs/RELEASES.md) | Versioning, compatibility, deprecation, release checklist |
-| [`docs/adr/`](docs/adr/) | Architecture decision records for durability, semantics, and identity |
+| [`docs/adr/`](docs/adr/) | Architecture decision records, index, and template |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Build, test, sanitizer, coverage, static analysis, and pull request guide |
 
-The documents separate **current v0.6 behavior** from **v1.0 target
+The documents separate **current v0.8 behavior** from **v1.0 target
 behavior**. If code and documentation disagree, that is a bug.
 
 ## Performance & Benchmarks
 
-**Known limitation:** the benchmark harness counts roughly 50-90 TCP
-connections per task because every request and response uses a new
-connection. Worker polling dominates the churn. Persistent connections
-with proper outgoing queues are future work (Phase 3).
+The Phase 3 harness compares concurrent persistent connections with
+per-request connections. On the local 8-core WSL2 host (gcc 15.2.0),
+3 independent runs of 20,000 requests with 8 clients sustained:
 
+| Connection mode | Mean throughput | p50 | p95 |
+| :--- | ---: | ---: | ---: |
+| Persistent connections | 18,267 req/s | 0.268 ms | 0.494 ms |
+| Per-request connection | 2,290 req/s | 0.384 ms | 0.598 ms |
 
-The table below is the canonical current result: 4 client processes, 4
-local workers, 1,000 `/bin/true` tasks, default worker poll interval.
+The persistent path is about 8× faster with much lower run-to-run
+variance. Raw values and reproduction commands are in
+[`docs/BENCHMARK_AUTOMATION.md`](docs/BENCHMARK_AUTOMATION.md); the
+nightly workflow reruns this benchmark and uploads the raw log.
+
+The table below is the earlier F-1 result, kept for history: 4 client
+processes, 4 local workers, 1,000 `/bin/true` tasks, default worker
+poll interval.
 
 
 **Hardware:** WSL2, Ubuntu (Windows 11 host)  
@@ -127,10 +142,10 @@ local workers, 1,000 `/bin/true` tasks, default worker poll interval.
 | **End-to-end latency** | 17 ms | 19 ms |
 | **Queue wait time** | 15 ms | 17 ms |
 
-The run used about 53,500 connections. Submission and completion rates
-are **not** reported as throughput figures: the wall-clock timer has
-one-second resolution and the batch finishes in under two seconds, so
-the raw rates are quantized. See
+That historical run used about 53,500 connections. Submission and
+completion rates are **not** reported as throughput figures: the
+wall-clock timer has one-second resolution and the batch finishes in
+under two seconds, so the raw rates are quantized. See
 [`docs/BENCHMARK.md`](docs/BENCHMARK.md) for the full runs, the
 `sleep 1` workload, the poll-interval sweep, and the methodology
 caveats.
@@ -143,7 +158,7 @@ The runtime includes a built-in, real-time observability dashboard.
 2. Serve the dashboard: `cd dashboard && python3 -m http.server 8000`
 3. Open `http://localhost:8000` in your browser.
 
-The coordinator exposes a read-only JSON endpoint at `http://127.0.0.1:8080/api/metrics`. The dashboard polls this endpoint every second to display live queue depth, active workers, and task completion metrics.
+The coordinator exposes a read-only JSON endpoint at `http://127.0.0.1:8080/api/metrics`. The dashboard polls this endpoint every second to display live queue depth, active workers, and task completion metrics. It prefers a relative `/api/metrics` proxy path and falls back to loopback when you serve the page with a plain static file server.
 
 ## Protocol
 
@@ -266,25 +281,41 @@ cd dashboard
 python3 -m http.server 8000
 ```
 
-Open http://localhost:8000 in your browser. The dashboard
-uses the coordinator's metrics endpoint at
-`http://127.0.0.1:8080/api/metrics`.
+Open http://localhost:8000 in your browser. The dashboard first
+requests the relative path `/api/metrics` (for a reverse proxy such as
+the Compose demo at http://localhost:8081) and falls back to
+`http://127.0.0.1:8080/api/metrics` for this local static-server mode.
+
+To run the full demo (coordinator, two workers, and dashboard):
+
+```bash
+export IDR_WORKER_SECRET=$(openssl rand -hex 32)
+export IDR_CLIENT_SECRET=$(openssl rand -hex 32)
+docker compose -f packaging/docker-compose.yml up --build
+```
+
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the secure-mode
+configuration and production notes.
 
 
 ### Development checks
 
 ```bash
-make asan
-make ubsan
-make analyzer
-make clean
+make test                       # unit + end-to-end suite
+make sanitizers                 # run the suite under ASAN/UBSan
+make coverage                   # gcov report in build/coverage/
+make fuzz                       # 60s per libFuzzer target (requires clang)
+make analyzer                   # GCC -fanalyzer build
 ```
 
-
-These targets build instrumented or analysis binaries, except
-`make clean`, which removes the build directory. Building the
-sanitizer binaries alone does not mean the test suite was run
-under sanitizers.
+`make sanitizers` compiles the unit tests and the coordinator/worker
+binaries with the sanitizer, then runs a submit/execute/query smoke
+test and fails on any report. `make coverage` requires `gcovr`;
+`scripts/coverage.sh --diff main` also requires `diff-cover` and
+enforces changed-line coverage. The CI matrix runs the suite on Ubuntu
+22.04 and 24.04 with gcc and clang; nightly jobs run longer fuzz, soak,
+and benchmark passes. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and
+[`docs/BENCHMARK_AUTOMATION.md`](docs/BENCHMARK_AUTOMATION.md).
 
 
 ## Status and limitations
@@ -435,14 +466,17 @@ methodology and raw results.
 
 ## Roadmap
 
-Phases 0 through 5 are complete. v0.2.0 shipped WAL 2.0, v0.2.1 hardened
-recovery, v0.2.2 completed the Phase 1 scale evidence, v0.3.0 completed
-Phase 2 (fair-share scheduling, backpressure, worker identity/epochs),
-v0.4.0 completed Phase 3 (persistent connections, scale, benchmarks),
-v0.5.0 completed Phase 4 (TLS, credentials, sandbox, fuzzing), and
-v0.6.0 completes Phase 5 (metrics, config, `idrctl`, packaging,
-runbooks, release automation). Phase 6 (Raft) is next. The phases and
-exit criteria are in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Phases 0 through 7 are implemented. v0.2.0 shipped WAL 2.0, v0.2.1
+hardened recovery, v0.2.2 completed the Phase 1 scale evidence, v0.3.0
+completed Phase 2 (fair-share scheduling, backpressure, worker
+identity/epochs), v0.4.0 completed Phase 3 (persistent connections,
+scale, benchmarks), v0.5.0 completed Phase 4 (TLS, credentials,
+sandbox, fuzzing), v0.6.0 completed Phase 5 (metrics, config, `idrctl`,
+packaging, runbooks, release automation), and v0.7.0 completed Phase 6
+(HA Raft-lite MVP). v0.8.0 adds the Phase 7 evidence and community
+work. The external-contributor pull request and the long-running
+chaos suite remain follow-ups; see
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 | Phase | Focus |
 |---|---|
@@ -459,9 +493,9 @@ exit criteria are in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 | 5 | Prometheus, config, CLI, packaging, runbooks (done, v0.6.0) |
 
-| 6 | Raft high availability and chaos testing |
+| 6 | Raft high availability and chaos testing (done, v0.7.0; chaos follow-up) |
 
-| 7 | Evidence, releases, community |
+| 7 | Evidence, releases, community (done, v0.8.0; external PR follow-up) |
 
 
 ## License

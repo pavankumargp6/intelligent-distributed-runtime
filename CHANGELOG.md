@@ -8,6 +8,54 @@ See `docs/RELEASES.md` for the compatibility policy.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+Phase 7: Evidence and community.
+
+### Added
+
+- **Sanitizer execution**: `scripts/run_sanitizers.sh` builds the unit
+  tests and the coordinator/worker binaries under ASAN+UBSan or UBSan,
+  then runs a submit/execute/query smoke test and fails on any report.
+  `make sanitizers` wraps the ASAN run.
+- **Coverage**: `scripts/coverage.sh` instruments the suite through a
+  `gcc` wrapper, writes `build/coverage/coverage.xml`, and supports a
+  `diff-cover` changed-line gate (`--diff`, default 70%). `make
+  coverage` wraps the report.
+- **Static analysis jobs**: CI now runs `cppcheck`, `clang-tidy`, and
+  `scan-build` as report-only jobs with uploaded logs.
+- **CI matrix**: the suite runs on Ubuntu 22.04 and 24.04 with both gcc
+  and clang. A `gcc -> clang` shim covers test scripts that invoke gcc
+  directly.
+- **Nightly workflow**: scheduled libFuzzer, 30-minute soak, and
+  repeated benchmark jobs with uploaded artifacts. Replaces the
+  benchmark-only nightly workflow.
+- **Fuzz harnesses**: the WAL and network-framing harnesses were
+  rewritten against the current APIs and now have standalone drivers;
+  `auth_fuzzer` is build-verified. `IDR_LOG_LEVEL=none` suppresses
+  expected parser rejections during fuzzing.
+- **Community templates**: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, a
+  pull request template, issue forms, and an ADR index/template.
+- **Compose demo**: adds an nginx-served dashboard service that proxies
+  `/api/metrics` to the coordinator, and the dashboard now uses a
+  relative API URL when served over HTTP.
+
+### Fixed
+
+- **UBSan finding**: `buffer_put` in `src/recovery.c` no longer calls
+  `memcpy` with a NULL source for zero-length snapshot bodies.
+- **Nightly benchmark link failure**: `src/log.c` was missing from
+  `BENCH_SRCS` and `SOAK_SRCS`, leaving `log_warn` undefined in the
+  benchmark and soak binaries.
+
+### Changed
+
+- `make test` remains the canonical suite; sanitizer, coverage, and
+  fuzz commands are documented in `CONTRIBUTING.md` and
+  `docs/BENCHMARK_AUTOMATION.md`.
+- The docker-compose demo now publishes the dashboard on port 8081 in
+  addition to the coordinator on 5001 and metrics on 8080.
+
 ## [0.7.0] - 2026-12-10
 
 Phase 6: High Availability (Raft-lite MVP).

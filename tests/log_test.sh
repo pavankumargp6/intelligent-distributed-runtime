@@ -88,6 +88,17 @@ if printf '%s\n' "$OUT" | grep -q '"corr"'; then
     FAIL=1
 fi
 
+# ---- Test 6: none/off suppress every level ----
+echo "===== Test 6: none and off levels ====="
+for level in none off; do
+    OUT=$(IDR_LOG_LEVEL="$level" "$BIN" quiet)
+    if [ -n "$OUT" ]; then
+        echo "FAIL: IDR_LOG_LEVEL=$level emitted output"
+        printf '%s\n' "$OUT"
+        FAIL=1
+    fi
+done
+
 if [ "$FAIL" -eq 0 ]; then
     echo "===== log test: PASS ====="
     exit 0

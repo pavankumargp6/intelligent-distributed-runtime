@@ -226,7 +226,10 @@
     </main>
 
     <script>
-        const API_URL = 'http://127.0.0.1:8080/api/metrics';
+        const API_CANDIDATES = window.location.protocol === 'file:'
+            ? ['http://127.0.0.1:8080/api/metrics']
+            : ['/api/metrics', 'http://127.0.0.1:8080/api/metrics'];
+        let apiIndex = 0;
         let isConnected = true;
 
         // --- Chart.js Setup ---
@@ -303,7 +306,7 @@
         // --- Fetch Logic ---
         async function fetchMetrics() {
             try {
-                const response = await fetch(API_URL);
+                const response = await fetch(API_CANDIDATES[apiIndex]);
                 if (!response.ok) throw new Error('HTTP error');
                 const data = await response.json();
 
@@ -340,6 +343,10 @@
                     document.getElementById('status-text').innerText = 'Connected';
                 }
             } catch (error) {
+                // Rotate endpoints so a coordinator that is still
+                // starting up is picked up on a later poll.
+                apiIndex = (apiIndex + 1) % API_CANDIDATES.length;
+
                 // Handle Disconnection
                 if (isConnected) {
                     isConnected = false;

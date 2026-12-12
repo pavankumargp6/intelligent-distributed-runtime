@@ -42,6 +42,13 @@ int main(int argc, char *argv[])
         log_set_correlation(NULL);
         log_info("uncorrelated_event", "without correlation");
     }
+    else if (strcmp(argv[1], "quiet") == 0)
+    {
+        log_debug("quiet_debug", "suppressed");
+        log_info ("quiet_info",  "suppressed");
+        log_warn ("quiet_warn",  "suppressed");
+        log_error("quiet_error", "suppressed");
+    }
     else
     {
         return 2;

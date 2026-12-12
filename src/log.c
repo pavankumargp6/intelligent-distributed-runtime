@@ -54,6 +54,8 @@ void log_init(void)
         else if (strcmp(env, "info") == 0)  g_level = LOG_INFO;
         else if (strcmp(env, "warn") == 0)  g_level = LOG_WARN;
         else if (strcmp(env, "error") == 0) g_level = LOG_ERROR;
+        else if (strcmp(env, "none") == 0 ||
+                 strcmp(env, "off") == 0)   g_level = LOG_NONE;
     }
 
     const char *correlation = getenv("IDR_LOG_CORRELATION");
@@ -72,6 +74,7 @@ static const char *level_name(LogLevel level)
         case LOG_INFO:  return "info";
         case LOG_WARN:  return "warn";
         case LOG_ERROR: return "error";
+        case LOG_NONE:  return "none";
         default:        return "unknown";
     }
 }
