@@ -6,39 +6,213 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    name: build/test (${{ matrix.os }}, ${{ matrix.compiler }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-22.04, ubuntu-24.04 ]
+        compiler: [ gcc, clang ]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y build-essential
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang
 
-      - name: Show compiler version
-        run: gcc --version
+      - name: Show compiler versions
+        run: |
+          gcc --version | head -1
+          clang --version | head -1
 
-      - name: make
-        run: make
+      - name: Use clang for scripts that invoke gcc directly
+        if: matrix.compiler == 'clang'
+        run: |
+          mkdir -p "$RUNNER_TEMP/cc-shim"
+          ln -sf "$(command -v clang)" "$RUNNER_TEMP/cc-shim/gcc"
+          ln -sf "$(command -v clang)" "$RUNNER_TEMP/cc-shim/cc"
+          echo "$RUNNER_TEMP/cc-shim" >> "$GITHUB_PATH"
 
-      - name: make asan
-        run: make asan
+      - name: Build
+        run: make CC=${{ matrix.compiler }}
 
-      - name: make ubsan
-        run: make ubsan
+      - name: Test
+        run: make test CC=${{ matrix.compiler }}
 
-      - name: make analyzer
-        run: make analyzer
-
-      - name: make test
-        run: make test
-
-      - name: Upload coordinator log on failure
+      - name: Upload coordinator logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: coordinator-log
+          name: coordinator-log-${{ matrix.os }}-${{ matrix.compiler }}
           path: /tmp/idr_coord_*.log
+          if-no-files-found: ignore
+
+  sanitizers:
+    name: sanitizers (${{ matrix.sanitizer }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [ asan, ubsan ]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential
+
+      - name: Run the suite under ${{ matrix.sanitizer }}
+        run: bash scripts/run_sanitizers.sh ${{ matrix.sanitizer }}
+
+      - name: Upload sanitizer logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanitizer-${{ matrix.sanitizer }}-logs
+          path: /tmp/idr_sanitizers.*
+          if-no-files-found: ignore
+
+  coverage:
+    name: coverage and diff coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install coverage tools
+        run: python -m pip install gcovr diff-cover
+
+      - name: Run coverage and diff-coverage gate
+        run: |
+          base="origin/${GITHUB_BASE_REF:-main}"
+          bash scripts/coverage.sh --diff "$base"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: build/coverage/coverage.xml
+          if-no-files-found: ignore
+
+  cppcheck:
+    name: cppcheck (report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+
+      - name: Run cppcheck
+        run: |
+          cppcheck --enable=warning,performance,portability \
+            --std=c11 --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --error-exitcode=2 -Isrc src 2>&1 | tee cppcheck.log
+
+      - name: Upload cppcheck log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cppcheck-log
+          path: cppcheck.log
+          if-no-files-found: ignore
+
+  clang-tidy:
+    name: clang-tidy (report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install clang-tidy and bear
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang-tidy bear
+
+      - name: Generate compilation database
+        run: bear -- make -s
+
+      - name: Run clang-tidy
+        run: |
+          files=$(find src -name '*.c' ! -name '*_test.c' | sort)
+          clang-tidy -p . \
+            --checks='-*,bugprone-*,clang-analyzer-*' \
+            --header-filter='^.*/src/.*' \
+            $files > clang-tidy.log 2>&1 || true
+
+      - name: Upload clang-tidy log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clang-tidy-log
+          path: clang-tidy.log
+          if-no-files-found: ignore
+
+  scan-build:
+    name: scan-build (report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install scan-build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang-tools
+
+      - name: Run scan-build
+        run: |
+          scan-build --status-bugs -o scan-build-report \
+            make clean all > scan-build.log 2>&1 || true
+          tail -40 scan-build.log
+
+      - name: Upload scan-build report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scan-build-report
+          path: |
+            scan-build.log
+            scan-build-report/
           if-no-files-found: ignore

@@ -1,0 +1,78 @@
+name: Bug report
+description: Report a reproducible defect in the runtime, protocol, CLI, or packaging
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not include secrets, tokens, or full
+        task payloads. For security issues, follow
+        [docs/SECURITY.md](../docs/SECURITY.md) instead of opening a
+        public issue.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe the observed behavior and the expected behavior.
+      placeholder: The coordinator exited with ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, configuration, and a minimal input if possible.
+      placeholder: |
+        1. export IDR_INSECURE=1
+        2. ./build/runtime_server
+        3. ./build/client_submit /bin/false
+      render: bash
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and output
+      description: Paste the relevant JSON log lines or sanitizer report.
+      render: text
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: IDR version or commit
+      placeholder: v0.8.0 or 23fdbfd
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, compiler, sanitizer, Docker/WSL, and architecture.
+      placeholder: Ubuntu 24.04, gcc 13, x86_64, WSL2
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Anything else that might help, such as a core dump or a bisect result.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues for a duplicate.
+          required: true
+        - label: I removed secrets and private data from logs.
+          required: true

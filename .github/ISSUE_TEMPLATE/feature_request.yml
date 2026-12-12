@@ -1,0 +1,71 @@
+name: Feature request
+description: Propose a change in behavior, operations, or developer experience
+title: "feature: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem first. Phase 7 is focused on evidence and
+        community; larger runtime changes should align with
+        [docs/ROADMAP.md](../docs/ROADMAP.md) or explain why the roadmap
+        should change.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can you not do today, and who is affected?
+      placeholder: When a worker ... there is no way to ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, configuration, or interface you want.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds, simpler options, or reasons to do nothing.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - coordinator
+        - worker
+        - protocol
+        - durability / WAL
+        - security / auth / TLS
+        - metrics / dashboard
+        - CLI / operations
+        - packaging / CI
+        - documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility impact
+      description: Does this change a wire format, on-disk format, default, or CLI?
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and ADRs for prior discussion.
+          required: true

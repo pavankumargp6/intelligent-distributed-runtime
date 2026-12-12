@@ -145,7 +145,7 @@ ANALYZER_CLIENT_SUB    = $(ANALYZER_BUILD)/client_submit
 ANALYZER_CLIENT_QRY    = $(ANALYZER_BUILD)/client_query
 ANALYZER_CLIENT_STATUS = $(ANALYZER_BUILD)/client_status
 
-.PHONY: all asan ubsan analyzer test clean help bench bench-single bench-runs soak soak-smoke release release-sign tag install
+.PHONY: all asan ubsan analyzer test sanitizers coverage fuzz clean help bench bench-single bench-runs soak soak-smoke release release-sign tag install
 
 all: $(COORDINATOR_BIN) $(WORKER_BIN) \
      $(CLIENT_SUB_BIN) $(CLIENT_PERSISTENT_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
@@ -248,6 +248,18 @@ analyzer: $(ANALYZER_COORDINATOR) $(ANALYZER_WORKER) \
 	@echo "Static analysis complete: $(ANALYZER_BUILD)/"
 	@echo "If no diagnostics appeared above, the analysis found nothing."
 	@echo "The binaries here are not intended to be run; see make asan or make ubsan."
+
+# Run the unit and end-to-end tests under AddressSanitizer/UBSan.
+sanitizers:
+	@bash scripts/run_sanitizers.sh asan
+
+# Run the suite with gcov and write build/coverage/coverage.xml.
+coverage:
+	@bash scripts/coverage.sh
+
+# Build and run the libFuzzer targets for 60 seconds each (requires clang).
+fuzz:
+	@bash scripts/fuzz_smoke.sh 60
 
 $(ANALYZER_COORDINATOR): $(COORDINATOR_SRCS)
 	@mkdir -p $(ANALYZER_BUILD)
@@ -444,6 +456,9 @@ help:
 	@echo "  make ubsan   build with UndefinedBehaviorSanitizer into $(UBSAN_BUILD)/"
 	@echo "  make analyzer  build with GCC -fanalyzer into $(ANALYZER_BUILD)/"
 	@echo "  make test    run unit and integration tests"
+	@echo "  make sanitizers  run unit and end-to-end tests under ASAN/UBSan"
+	@echo "  make coverage  run tests under gcov and write build/coverage/"
+	@echo "  make fuzz    run libFuzzer targets for 60s each (requires clang)"
 	@echo "  make bench   run the 8-client benchmark against an isolated coordinator"
 	@echo "  make bench-single  run the single-client benchmark"
 	@echo "  make bench-runs  repeat the benchmark and report run-to-run variance"
@@ -480,6 +495,7 @@ $(BUILD)/client_metrics: tests/client_metrics.c $(COMMON_SRCS) src/log.c
 
 BENCH_SRCS = \
     $(COMMON_SRCS) \
+    src/log.c \
     tests/benchmark_phase3.c \
     src/client_connection.c
 
@@ -488,6 +504,7 @@ $(BUILD)/benchmark_phase3: $(BENCH_SRCS)
 
 SOAK_SRCS = \
     $(COMMON_SRCS) \
+    src/log.c \
     tests/soak_load.c \
     src/client_connection.c
 

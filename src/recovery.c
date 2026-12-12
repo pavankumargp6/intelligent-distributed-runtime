@@ -186,6 +186,11 @@ static void buffer_put(struct Buffer *buffer,
                        const void *data,
                        size_t length)
 {
+    if (length == 0)
+    {
+        return;
+    }
+
     if (!buffer_reserve(buffer, length))
     {
         return;
