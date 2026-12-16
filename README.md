@@ -4,6 +4,7 @@
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
 > **Project status: v0.8.0 (pre-1.0).**
+> 
 >
 > This code is a working systems demonstration of durable task
 > submission, process-level execution, scheduling, crash recovery, and
@@ -90,6 +91,7 @@ graph TD
 
 ## Documentation
 
+
 | Document | What it covers |
 |---|---|
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Build, secrets, systemd, Docker, ports, verification |
@@ -109,8 +111,10 @@ graph TD
 | [`docs/adr/`](docs/adr/) | Architecture decision records, index, and template |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Build, test, sanitizer, coverage, static analysis, and pull request guide |
 
+
 The documents separate **current v0.8 behavior** from **v1.0 target
 behavior**. If code and documentation disagree, that is a bug.
+
 
 ## Performance & Benchmarks
 
