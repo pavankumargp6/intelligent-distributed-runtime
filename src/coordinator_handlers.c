@@ -362,15 +362,17 @@ static int append_result_record(struct Runtime *runtime,
 static int append_dispatch_record(struct Runtime *runtime,
                                   int task_id,
                                   int worker_id,
+                                  int epoch,
                                   int attempt)
 {
     char line[128];
 
     int n = snprintf(line,
                      sizeof(line),
-                     "DISPATCH|%d|%d|0|%d|%lld",
+                     "DISPATCH|%d|%d|%d|%d|%lld",
                      task_id,
                      worker_id,
+                     epoch,
                      attempt,
                      (long long)time(NULL));
 
@@ -393,15 +395,17 @@ static int append_dispatch_record(struct Runtime *runtime,
 static int append_accept_record(struct Runtime *runtime,
                                 int task_id,
                                 int worker_id,
+                                int epoch,
                                 int attempt)
 {
     char line[128];
 
     int n = snprintf(line,
                      sizeof(line),
-                     "ACCEPT|%d|%d|0|%d|%lld",
+                     "ACCEPT|%d|%d|%d|%d|%lld",
                      task_id,
                      worker_id,
+                     epoch,
                      attempt,
                      (long long)time(NULL));
 
@@ -853,6 +857,7 @@ int coordinator_handle_task_request(struct Runtime *runtime,
     if (!append_dispatch_record(runtime,
                                 task.id,
                                 selected->id,
+                                task.epoch,
                                 task.attempt))
     {
         coordinator_take_inflight(table, task.id, NULL, NULL);
@@ -970,6 +975,7 @@ int coordinator_handle_task_accept(struct Runtime *runtime,
     if (!append_accept_record(runtime,
                               (int)task_id,
                               worker_id,
+                              task.epoch,
                               task.attempt))
     {
         char reject[64];

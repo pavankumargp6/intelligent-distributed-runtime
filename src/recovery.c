@@ -20,7 +20,7 @@
 #include "task_queue.h"
 
 #define SNAPSHOT_MAGIC "IDRSNP2"
-#define SNAPSHOT_VERSION 2
+#define SNAPSHOT_VERSION 3
 #define SNAPSHOT_HEADER_SIZE 140
 #define SNAPSHOT_MAX_BYTES (512u * 1024u * 1024u)
 
@@ -614,10 +614,17 @@ static void snapshot_write_task(struct Buffer *buffer,
     {
         buffer_string(buffer, task->arguments[i]);
     }
+
+    /* F3: Persist epoch and priority for correct recovery behavior.
+     * These were missing from snapshot v2, causing epoch=0 on restart
+     * and rejected valid worker results with nonzero epoch. */
+    buffer_u32(buffer, (uint32_t)task->epoch);
+    buffer_u32(buffer, (uint32_t)task->priority);
 }
 
 static int snapshot_read_task(struct Reader *reader,
-                              struct Task *task)
+                              struct Task *task,
+                              uint16_t snapshot_version)
 {
     memset(task, 0, sizeof(*task));
 
@@ -678,6 +685,18 @@ static int snapshot_read_task(struct Reader *reader,
         {
             return 0;
         }
+    }
+
+    /* F3: Read epoch and priority (snapshot v3+). Default to 0 for v2. */
+    if (snapshot_version >= 3)
+    {
+        task->epoch = (int)reader_u32(reader);
+        task->priority = (int)reader_u32(reader);
+    }
+    else
+    {
+        task->epoch = 0;
+        task->priority = 0;
     }
 
     return 1;
@@ -745,7 +764,9 @@ static int snapshot_parse(const unsigned char *data,
         return 0;
     }
 
-    if (get_u16_le(data + 8) != SNAPSHOT_VERSION ||
+    uint16_t stored_version = get_u16_le(data + 8);
+
+    if (stored_version > SNAPSHOT_VERSION ||
         get_u16_le(data + 10) != SNAPSHOT_HEADER_SIZE)
     {
         log_warn("snapshot_version_invalid",
@@ -865,7 +886,7 @@ static int snapshot_parse(const unsigned char *data,
 
     for (uint64_t i = 0; i < queued; i++)
     {
-        if (!snapshot_read_task(&reader, &snapshot->queued[i]))
+        if (!snapshot_read_task(&reader, &snapshot->queued[i], stored_version))
         {
             goto fail;
         }
@@ -873,7 +894,7 @@ static int snapshot_parse(const unsigned char *data,
 
     for (uint64_t i = 0; i < inflight; i++)
     {
-        if (!snapshot_read_task(&reader, &snapshot->inflight[i].task))
+        if (!snapshot_read_task(&reader, &snapshot->inflight[i].task, stored_version))
         {
             goto fail;
         }
@@ -1865,8 +1886,6 @@ static int recovery_record_cb(enum WalRecordType type,
             return 1;
         }
 
-        (void)epoch;
-
         struct RecoveryEntry *entry =
             recovery_map_insert(&state->map, task_id);
 
@@ -1878,6 +1897,7 @@ static int recovery_record_cb(enum WalRecordType type,
 
         entry->task.id = task_id;
         entry->task.assigned_worker_id = worker_id;
+        entry->task.epoch = epoch;
         entry->task.attempt = attempt > 0 ? attempt : 1;
         entry->dispatched = 1;
         entry->last_worker = worker_id;
