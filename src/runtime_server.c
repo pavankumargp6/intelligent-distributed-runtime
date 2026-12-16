@@ -314,26 +314,53 @@ static int handle_worker_message(
     }
 
     /*
-     * For client messages, extract client_id from SUBMIT or QUERY
-     * (needed for response signing with per-client secrets in future).
-     * Note: Current SUBMIT format doesn't include client_id, so we use "default".
+     * For client messages, extract client identity.
+     * When TLS/mTLS is enabled, use the TLS peer subject/fingerprint as the identity.
+     * This enforces per-identity credentials after the F5 fix.
      */
     if (!is_worker_message)
     {
         char client_id[64] = "default";
-        if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
+#if IDR_TLS_MBEDTLS
+        /* Use TLS peer fingerprint as client identity for mTLS connections */
+        if (conn->tls_ctx != NULL && conn->tls_handshake_done)
         {
-            /* SUBMIT|command|... (no client_id in current format) */
-            /* Future enhancement: SUBMIT|client_id|command|... */
+            const char *peer_fp = tls_get_peer_fingerprint(conn->tls_ctx);
+            if (peer_fp && peer_fp[0] != '\0')
+            {
+                /* Use short fingerprint as identity */
+                snprintf(client_id, sizeof(client_id), "mtls:%.*s", 16, peer_fp);
+            }
+            else
+            {
+                const char *peer_subj = tls_get_peer_subject(conn->tls_ctx);
+                if (peer_subj && peer_subj[0] != '\0')
+                {
+                    /* Fall back to subject (truncated) */
+                    size_t len = strlen(peer_subj);
+                    if (len > 50) len = 50;
+                    snprintf(client_id, sizeof(client_id), "mtls:%.*s", (int)len, peer_subj);
+                }
+            }
         }
-        else if (strncmp(dispatch_msg, "QUERY|", 6) == 0)
+        else
+#endif
         {
-            /* QUERY|task_id|... */
-        }
-        else if (strcmp(dispatch_msg, "STATUS") == 0 ||
-                 strcmp(dispatch_msg, "METRICS") == 0)
-        {
-            /* No client_id in these messages */
+            /* Non-TLS connections: use default or extract from message if format supports it */
+            if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
+            {
+                /* SUBMIT|command|... (no client_id in current format) */
+                /* Future enhancement: SUBMIT|client_id|command|... */
+            }
+            else if (strncmp(dispatch_msg, "QUERY|", 6) == 0)
+            {
+                /* QUERY|task_id|... */
+            }
+            else if (strcmp(dispatch_msg, "STATUS") == 0 ||
+                     strcmp(dispatch_msg, "METRICS") == 0)
+            {
+                /* No client_id in these messages */
+            }
         }
         snprintf(identity, sizeof(identity), "client:%s", client_id);
     }
@@ -356,21 +383,45 @@ static int handle_worker_message(
         conn->peer_role = CONN_ROLE_CLIENT;
         conn->response_direction = AUTH_DIR_COORD_TO_CLIENT;
         
-        /* Extract client_id for per-client secret lookup */
+        /* Use the same client identity extracted for auth (from TLS or message) */
         char client_id[64] = "default";
-        if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
+#if IDR_TLS_MBEDTLS
+        /* Use TLS peer fingerprint as client identity for mTLS connections */
+        if (conn->tls_ctx != NULL && conn->tls_handshake_done)
         {
-            /* SUBMIT|client_id|... */
-            const char *p = dispatch_msg + 7;
-            const char *pipe = strchr(p, '|');
-            if (pipe)
+            const char *peer_fp = tls_get_peer_fingerprint(conn->tls_ctx);
+            if (peer_fp && peer_fp[0] != '\0')
             {
-                size_t len = pipe - p;
-                if (len < sizeof(client_id))
+                snprintf(client_id, sizeof(client_id), "mtls:%.*s", 16, peer_fp);
+            }
+            else
+            {
+                const char *peer_subj = tls_get_peer_subject(conn->tls_ctx);
+                if (peer_subj && peer_subj[0] != '\0')
                 {
-                    memcpy(client_id, p, len);
-                    client_id[len] = '\0';
+                    size_t len = strlen(peer_subj);
+                    if (len > 50) len = 50;
+                    snprintf(client_id, sizeof(client_id), "mtls:%.*s", (int)len, peer_subj);
                 }
+            }
+        }
+        else
+#endif
+        {
+            /* Non-TLS connections: extract from message if format supports it */
+            if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
+            {
+                /* SUBMIT|command|... (no client_id in current format) */
+                /* Future enhancement: SUBMIT|client_id|command|... */
+            }
+            else if (strncmp(dispatch_msg, "QUERY|", 6) == 0)
+            {
+                /* QUERY|task_id|... */
+            }
+            else if (strcmp(dispatch_msg, "STATUS") == 0 ||
+                     strcmp(dispatch_msg, "METRICS") == 0)
+            {
+                /* No client_id in these messages */
             }
         }
         
@@ -807,14 +858,26 @@ int start_runtime_server(
     printf("========================================\n");
 
 #if IDR_TLS_MBEDTLS
-    if (getenv("IDR_TLS_CERT_FILE") != NULL ||
-        getenv("IDR_TLS_REQUIRE_CLIENT_CERT") != NULL)
+    const char *tls_env = getenv("IDR_TLS");
+    int tls_enabled = (tls_env != NULL && strcmp(tls_env, "1") == 0);
+
+    if (tls_enabled)
     {
+        /* F5: mTLS is mandatory when IDR_TLS=1. Require cert, key, and CA file. */
         const char *cert_file = getenv("IDR_TLS_CERT_FILE");
         const char *key_file = getenv("IDR_TLS_KEY_FILE");
         const char *ca_file = getenv("IDR_TLS_CA_FILE");
-        int require_client_cert = getenv("IDR_TLS_REQUIRE_CLIENT_CERT") != NULL ? 1 : 0;
 
+        if (cert_file == NULL || key_file == NULL || ca_file == NULL)
+        {
+            log_error("tls_init",
+                      "IDR_TLS=1 requires IDR_TLS_CERT_FILE, IDR_TLS_KEY_FILE, and IDR_TLS_CA_FILE for mTLS");
+            wal_close(&runtime->wal);
+            pool_destroy(&pool);
+            return 0;
+        }
+
+        /* Always require client cert for mTLS (fail closed) */
         tls_config = tls_config_new_server(cert_file, key_file, ca_file);
         if (tls_config == NULL)
         {
@@ -823,9 +886,13 @@ int start_runtime_server(
             pool_destroy(&pool);
             return 0;
         }
-        tls_config->require_client_cert = require_client_cert;
+        tls_config->require_client_cert = 1;  /* Mandatory mTLS */
 
-        log_info("tls_ready", "TLS 1.3 configuration initialized");
+        log_info("tls_ready", "TLS 1.3 mTLS configuration initialized (client cert required)");
+    }
+    else
+    {
+        log_info("tls_disabled", "TLS not enabled (set IDR_TLS=1 for mTLS)");
     }
 #endif
 
