@@ -8,6 +8,8 @@
 
 #include "wal.h"
 
+#define HA_KEY_LEN 32
+
 /* Forward declaration: Runtime is defined in runtime.h, which is
  * included by consumers; ha.h only needs the struct tag. */
 struct Runtime;
@@ -105,6 +107,16 @@ struct HaContext
     uint64_t pending_lsn_begin;
     uint64_t pending_lsn_end;
     time_t pending_since;
+
+    /*
+     * B2: HKDF-derived per-plane keys.
+     * peer_key: used for HA peer-to-peer authentication
+     * worker_key: for worker coordination (if needed by HA)
+     * client_key: for client-facing operations (if needed by HA)
+     */
+    unsigned char peer_key[HA_KEY_LEN];
+    unsigned char worker_key[HA_KEY_LEN];
+    unsigned char client_key[HA_KEY_LEN];
 };
 
 /*

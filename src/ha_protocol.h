@@ -94,6 +94,7 @@ struct HaRepl
     struct HaMsgHeader hdr;
     uint32_t entry_count;
     uint32_t reserved;
+    uint64_t commit_lsn;  /* B3: leader's commit_lsn for follower apply */
     struct HaReplEntry entries[];
 };
 
@@ -155,11 +156,13 @@ int ha_decode_vote_resp(const char *buf, size_t len,
 
 int ha_encode_repl(char *buf, size_t buf_size,
                    uint64_t term, uint64_t lsn,
-                   const struct HaReplEntry *entries, int count);
+                   const struct HaReplEntry *entries, int count,
+                   uint64_t commit_lsn);
 
 int ha_decode_repl(const char *buf, size_t len,
                    uint64_t *term, uint64_t *lsn,
                    struct HaReplEntry **entries, int *count,
+                   uint64_t *commit_lsn,
                    uint64_t *sender_id);
 
 int ha_encode_repl_ack(char *buf, size_t buf_size,

@@ -134,17 +134,18 @@ static void test_repl(void)
     }
 
     char buf[1024];
-    int len = ha_encode_repl(buf, sizeof(buf), 5, 3, entries, 3);
+    int len = ha_encode_repl(buf, sizeof(buf), 5, 3, entries, 3, 10);  /* commit_lsn=10 */
     CHECK(len > 0, "encode repl");
 
-    uint64_t term = 0, lsn = 0, sender = 0;
+    uint64_t term = 0, lsn = 0, sender = 0, commit_lsn = 0;
     struct HaReplEntry *decoded = NULL;
     int count = 0;
 
     CHECK(ha_decode_repl(buf, (size_t)len, &term, &lsn,
-                         &decoded, &count, &sender) == 1,
+                         &decoded, &count, &commit_lsn, &sender) == 1,
           "decode repl");
     CHECK(term == 5 && lsn == 3, "repl header round-trip");
+    CHECK(commit_lsn == 10, "repl commit_lsn round-trip");
     CHECK(count == 3, "repl entry count");
 
     int match = (decoded != NULL && count == 3);
@@ -168,7 +169,7 @@ static void test_repl(void)
 
     /* A buffer truncated mid-payload must be rejected. */
     CHECK(ha_decode_repl(buf, (size_t)len - 5, &term, &lsn,
-                         &decoded, &count, &sender) == 0,
+                         &decoded, &count, &commit_lsn, &sender) == 0,
           "repl rejects truncated payload");
 }
 

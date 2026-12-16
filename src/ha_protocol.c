@@ -231,9 +231,10 @@ int ha_decode_vote_resp(const char *buf, size_t len,
 
 int ha_encode_repl(char *buf, size_t buf_size,
                    uint64_t term, uint64_t lsn,
-                   const struct HaReplEntry *entries, int count)
+                   const struct HaReplEntry *entries, int count,
+                   uint64_t commit_lsn)
 {
-    size_t needed = HA_MSG_HEADER_SIZE + 8;
+    size_t needed = HA_MSG_HEADER_SIZE + 16;
     for (int i = 0; i < count; i++)
     {
         needed += 24 + entries[i].payload_len;
@@ -244,6 +245,8 @@ int ha_encode_repl(char *buf, size_t buf_size,
     int off = write_header(buf, buf_size, HA_MSG_REPL, term, lsn, 0);
     write_u32(buf + off, count);
     write_u32(buf + off + 4, 0);
+    off += 8;
+    write_u64(buf + off, commit_lsn);
     off += 8;
 
     for (int i = 0; i < count; i++)
@@ -265,6 +268,7 @@ int ha_encode_repl(char *buf, size_t buf_size,
 int ha_decode_repl(const char *buf, size_t len,
                    uint64_t *term, uint64_t *lsn,
                    struct HaReplEntry **entries, int *count,
+                   uint64_t *commit_lsn,
                    uint64_t *sender_id)
 {
     uint8_t type;
@@ -272,12 +276,14 @@ int ha_decode_repl(const char *buf, size_t len,
         return 0;
     if (type != HA_MSG_REPL)
         return 0;
-    if (len < HA_MSG_HEADER_SIZE + 8)
+    if (len < HA_MSG_HEADER_SIZE + 16)
         return 0;
 
     int entry_count = read_u32(buf + HA_MSG_HEADER_SIZE);
     if (entry_count < 0 || entry_count > 500)
         return 0;
+
+    *commit_lsn = read_u64(buf + HA_MSG_HEADER_SIZE + 8);
 
     // Allocate entries plus payload storage. Payloads sit after the array.
     size_t array_bytes = entry_count * sizeof(struct HaReplEntry);
@@ -287,7 +293,7 @@ int ha_decode_repl(const char *buf, size_t len,
 
     char *payload_buf = (char *)e + array_bytes;
     size_t payload_off = 0;
-    size_t off = HA_MSG_HEADER_SIZE + 8;
+    size_t off = HA_MSG_HEADER_SIZE + 16;
 
     for (int i = 0; i < entry_count; i++)
     {
