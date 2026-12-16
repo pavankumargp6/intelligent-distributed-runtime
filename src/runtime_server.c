@@ -234,30 +234,48 @@ static int handle_worker_message(
      * Verify the MAC in secure mode. In insecure mode we trust
      * the message as-is and use it directly for dispatch.
      *
-     * For worker messages, we first try verification with the
-     * shared worker secret for backward compatibility. Then we
-     * update the response secret based on the worker identity
-     * that will be extracted from the message.
+     * For worker messages, we MUST extract the worker_id from the
+     * message BEFORE verification so we can use the correct
+     * per-worker secret (with shared secret as fallback).
+     * This fixes the chicken-and-egg problem where REGISTER is
+     * signed with the per-worker secret but we need the worker_id
+     * to look up that secret.
      */
     char unsigned_buf[AUTH_MAX_SIGNED_SIZE];
     const char *dispatch_msg = message;
-    int worker_id_for_secret = 0; /* 0 = use shared/fallback */
+    int worker_id_for_secret = 0;
+    char identity[64];
 
     if (auth_config_is_secure())
     {
-        const char *secret = is_worker_message
-            ? auth_config_worker_secret(0)  /* shared secret as fallback */
-            : auth_config_client_secret();
+        const char *secret;
 
-        /* Build identity string for replay cache sharding */
-        char identity[64];
         if (is_worker_message)
         {
-            /* Will be updated after extracting worker_id */
-            snprintf(identity, sizeof(identity), "worker:0");
+            /* Extract worker_id from the signed message for per-worker secret lookup.
+             * We parse the plaintext format directly from the wire message.
+             * The message format is: TYPE|worker_id|...
+             * We need to find the first field after the type.
+             */
+            const char *pipe = strchr(message, '|');
+            if (pipe)
+            {
+                /* Parse worker_id from the message */
+                int parsed_id = 0;
+                if (sscanf(pipe + 1, "%d", &parsed_id) == 1 && parsed_id > 0)
+                {
+                    worker_id_for_secret = parsed_id;
+                }
+            }
+
+            /* Use per-worker secret if configured, otherwise fall back to shared */
+            secret = auth_config_worker_secret(worker_id_for_secret);
+            snprintf(identity, sizeof(identity), "worker:%d", worker_id_for_secret);
         }
         else
         {
+            /* Client messages: use shared client secret */
+            secret = auth_config_client_secret();
             snprintf(identity, sizeof(identity), "client:default");
         }
 
@@ -280,169 +298,53 @@ static int handle_worker_message(
 
         dispatch_msg = unsigned_buf;
     }
+    /* worker_id_for_secret is already extracted and identity is already set for secure mode.
+     * For insecure mode, we need to build the identity for replay cache if needed. */
+    if (!auth_config_is_secure())
+    {
+        if (is_worker_message)
+        {
+            snprintf(identity, sizeof(identity), "worker:%d", worker_id_for_secret);
+        }
+        else
+        {
+            /* For client messages in insecure mode, use default */
+            snprintf(identity, sizeof(identity), "client:default");
+        }
+    }
 
     /*
-     * Extract identity for replay cache and per-identity secrets.
+     * For client messages, extract client_id from SUBMIT or QUERY
+     * (needed for response signing with per-client secrets in future).
+     * Note: Current SUBMIT format doesn't include client_id, so we use "default".
      */
-    char identity[64];
-    if (is_worker_message)
+    if (!is_worker_message)
     {
-        /* Extract worker_id from the message type */
-        if (strncmp(dispatch_msg, "REGISTER|", 9) == 0)
-        {
-            int parsed_id;
-            if (sscanf(dispatch_msg, "REGISTER|%d", &parsed_id) == 1)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-        else if (strncmp(dispatch_msg, "HEARTBEAT|", 10) == 0)
-        {
-            int parsed_id;
-            if (sscanf(dispatch_msg, "HEARTBEAT|%d", &parsed_id) == 1)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-        else if (strncmp(dispatch_msg, "TASK_REQUEST|", 13) == 0)
-        {
-            int parsed_id;
-            if (sscanf(dispatch_msg, "TASK_REQUEST|%d", &parsed_id) == 1)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-        else if (strncmp(dispatch_msg, "TASK_ACCEPT|", 12) == 0)
-        {
-            int parsed_id, epoch;
-            if (sscanf(dispatch_msg, "TASK_ACCEPT|%d|%d", &parsed_id, &epoch) == 2)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-        else if (strncmp(dispatch_msg, "TASK_RESULT|", 12) == 0)
-        {
-            int parsed_id;
-            if (sscanf(dispatch_msg, "TASK_RESULT|%d", &parsed_id) == 1)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-
-        snprintf(identity, sizeof(identity), "worker:%d", worker_id_for_secret);
-    }
-    else
-    {
-        /* For client messages, extract client_id from SUBMIT or QUERY */
         char client_id[64] = "default";
         if (strncmp(dispatch_msg, "SUBMIT|", 7) == 0)
         {
-            /* SUBMIT|client_id|... */
-            const char *p = dispatch_msg + 7;
-            const char *pipe = strchr(p, '|');
-            if (pipe)
-            {
-                size_t len = pipe - p;
-                if (len < sizeof(client_id))
-                {
-                    memcpy(client_id, p, len);
-                    client_id[len] = '\0';
-                }
-            }
+            /* SUBMIT|command|... (no client_id in current format) */
+            /* Future enhancement: SUBMIT|client_id|command|... */
         }
         else if (strncmp(dispatch_msg, "QUERY|", 6) == 0)
         {
-            /* QUERY|task_id|... or QUERY|client_id|... depending on format */
-            /* For now use "default" unless we have a better format */
+            /* QUERY|task_id|... */
         }
         else if (strcmp(dispatch_msg, "STATUS") == 0 ||
                  strcmp(dispatch_msg, "METRICS") == 0)
         {
             /* No client_id in these messages */
         }
-
         snprintf(identity, sizeof(identity), "client:%s", client_id);
     }
 
     /*
-     * Re-verify with the correct identity for replay cache sharding
-     * (only needed if we need different shard). The first verification
-     * used a generic identity, which may put the MAC in wrong shard.
-     * For proper isolation, we should use the identity from the start.
-     * 
-     * Actually, the first auth_verify_identity already added the MAC to
-     * the cache. We should use the right identity from the start.
-     * But we need the identity from the message which we extract after
-     * verification. This is a chicken-and-egg problem.
-     * 
-     * Solution: For workers, we can use the fallback identity "worker:0"
-     * since workers need to authenticate first before we know their ID.
-     * For clients, we can extract client_id before verification if the
-     * message format supports it.
-     * 
-     * Let's update: for clients, extract client_id before verification.
-     * For workers, use "worker:0" as a shared shard for authentication,
-     * then verify again with the actual worker_id for subsequent messages.
-     * 
-     * Actually, the replay cache is per-shard. The first message from a
-     * new worker will go to shard 0, then subsequent messages will go
-     * to the correct shard. This is acceptable since the first message
-     * is REGISTER which establishes the identity.
-     */
-
-    /*
-     * For worker messages, extract the worker_id early so we can
-     * use the correct per-worker secret for signing responses.
+     * Record the authenticated role on the connection, and the
+     * secret to use for signing the response. We use the
+     * per-worker secret if configured, falling back to shared.
      */
     if (is_worker_message)
     {
-        /* Extract worker_id from the message type */
-        if (strncmp(dispatch_msg, "REGISTER|", 9) == 0)
-        {
-            int parsed_id;
-            if (sscanf(dispatch_msg, "REGISTER|%d", &parsed_id) == 1)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-        else if (strncmp(dispatch_msg, "HEARTBEAT|", 10) == 0)
-        {
-            int parsed_id;
-            if (sscanf(dispatch_msg, "HEARTBEAT|%d", &parsed_id) == 1)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-        else if (strncmp(dispatch_msg, "TASK_REQUEST|", 13) == 0)
-        {
-            int parsed_id;
-            if (sscanf(dispatch_msg, "TASK_REQUEST|%d", &parsed_id) == 1)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-        else if (strncmp(dispatch_msg, "TASK_ACCEPT|", 12) == 0)
-        {
-            int parsed_id, epoch;
-            if (sscanf(dispatch_msg, "TASK_ACCEPT|%d|%d", &parsed_id, &epoch) == 2)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-        else if (strncmp(dispatch_msg, "TASK_RESULT|", 12) == 0)
-        {
-            int parsed_id;
-            if (sscanf(dispatch_msg, "TASK_RESULT|%d", &parsed_id) == 1)
-            {
-                worker_id_for_secret = parsed_id;
-            }
-        }
-
-        /*
-         * Record the authenticated role on the connection, and the
-         * secret to use for signing the response. We use the
-         * per-worker secret if configured, falling back to shared.
-         */
         conn->peer_role = CONN_ROLE_WORKER;
         conn->response_direction = AUTH_DIR_COORD_TO_WORKER;
         conn->response_secret = auth_config_is_secure()
