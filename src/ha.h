@@ -117,6 +117,13 @@ struct HaContext
     unsigned char peer_key[HA_KEY_LEN];
     unsigned char worker_key[HA_KEY_LEN];
     unsigned char client_key[HA_KEY_LEN];
+
+    /*
+     * B5: Commit callback for unblocking pending SUBMIT ACKs.
+     * Called when commit_lsn advances.
+     */
+    void (*commit_callback)(void *arg, uint64_t new_commit_lsn);
+    void *commit_callback_arg;
 };
 
 /*
@@ -216,5 +223,26 @@ void ha_seed_from_wal(struct HaContext *ha, struct Wal *wal);
  * Returns the highest commit-advancing LSN (majority-acked).
  */
 uint64_t ha_commit_lsn(const struct HaContext *ha);
+
+/*
+ * Check if leader has quorum (majority of peers reachable and replicating).
+ * Returns 1 if quorum is maintained, 0 if lost.
+ */
+int ha_has_quorum(const struct HaContext *ha);
+
+/*
+ * Check if a specific LSN has been committed (majority acked).
+ * Returns 1 if LSN <= commit_lsn, 0 otherwise.
+ */
+int ha_is_lsn_committed(const struct HaContext *ha, uint64_t lsn);
+
+/*
+ * Register a callback for when commit_lsn advances.
+ * Used by coordinator to unblock pending SUBMIT ACKs.
+ * Callback signature: void (*callback)(void *arg, uint64_t new_commit_lsn)
+ */
+void ha_set_commit_callback(struct HaContext *ha,
+                            void (*callback)(void *arg, uint64_t new_commit_lsn),
+                            void *arg);
 
 #endif

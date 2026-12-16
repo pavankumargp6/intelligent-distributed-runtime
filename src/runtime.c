@@ -42,6 +42,7 @@ void initialize_runtime(struct Runtime *runtime,
 
     runtime->draining = 0;
     runtime->ready = 0;
+    runtime->pending_submit_count = 0;
 }
 
 int runtime_register_worker(

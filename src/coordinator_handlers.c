@@ -687,6 +687,9 @@ int coordinator_handle_submit(struct Runtime *runtime,
         return 0;
     }
 
+    /* B5: Get the LSN of the SUBMIT record we just appended */
+    uint64_t submit_lsn = runtime->wal.next_lsn - 1;
+
     if (!runtime_submit_task(runtime, &task))
     {
         log_warn("task_rejected",
@@ -704,29 +707,54 @@ int coordinator_handle_submit(struct Runtime *runtime,
 
     int high_water = is_task_queue_high_water(&runtime->task_manager->queue);
 
-    char response[64];
-    int n = snprintf(response,
-                     sizeof(response),
-                     "SUBMIT_ACK|%d|%d",
-                     id,
-                     high_water ? 1 : 0);
-
-    if (n <= 0 || (size_t)n >= sizeof(response))
-    {
-        pool_send_message(conn, "SUBMIT_REJECT");
-        return 0;
-    }
-
-    /*
-     * The task record is still staged in the WAL batch. Queue
-     * the acknowledgement so the event loop sends it only after
-     * the batch is fsynced.
+    /* B5: Mode-aware ACK
+     * - Single-node mode (no HA): ACK after local WAL commit (current behavior)
+     * - HA mode, leader: queue pending submit, ACK after quorum commits
+     * - HA mode, follower: already rejected above with NOT_LEADER
      */
-    if (!pool_queue_message(conn, response))
+    if (runtime->ha == NULL || !ha_is_leader(runtime->ha))
     {
-        log_warn("submit_ack_queue_failed",
-                 "Could not queue SUBMIT_ACK for task %d.", id);
-        return 0;
+        /* Single-node mode or follower (should not reach here for follower) */
+        char response[64];
+        int n = snprintf(response,
+                         sizeof(response),
+                         "SUBMIT_ACK|%d|%d",
+                         id,
+                         high_water ? 1 : 0);
+
+        if (n <= 0 || (size_t)n >= sizeof(response))
+        {
+            pool_send_message(conn, "SUBMIT_REJECT");
+            return 0;
+        }
+
+        if (!pool_queue_message(conn, response))
+        {
+            log_warn("submit_ack_queue_failed",
+                     "Could not queue SUBMIT_ACK for task %d.", id);
+            return 0;
+        }
+    }
+    else
+    {
+        /* HA mode, leader: track pending submit for quorum ACK */
+        if (runtime->pending_submit_count >= 32)
+        {
+            log_error("pending_submit_full", "Too many pending submits");
+            pool_send_message(conn, "SUBMIT_REJECT");
+            return 0;
+        }
+
+        struct PendingSubmit *ps = &runtime->pending_submits[runtime->pending_submit_count];
+        ps->task_id = id;
+        ps->lsn = submit_lsn;
+        ps->conn = conn;
+        ps->high_water = high_water ? 1 : 0;
+        ps->submitted_at = time(NULL);
+        runtime->pending_submit_count++;
+
+        log_info("submit_pending_quorum", "task=%d lsn=%lu pending=%d",
+                 id, submit_lsn, runtime->pending_submit_count);
     }
 
     return 1;

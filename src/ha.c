@@ -389,6 +389,8 @@ static int ha_connect_peer(struct HaPeer *peer, int timeout_ms)
     return fd;
 }
 
+static void ha_notify_commit(struct HaContext *ha, uint64_t new_commit_lsn);
+
 static int ha_send_message(int fd, const char *buf, size_t len)
 {
     uint32_t netlen = htonl(len);
@@ -766,10 +768,17 @@ static int ha_handle_repl_ack(struct HaContext *ha, struct HaPeer *peer,
 
     if (acked_count >= ha->quorum && ha->repl.commit_lsn < peer->match_lsn)
     {
+        uint64_t old_commit_lsn = ha->repl.commit_lsn;
         ha->repl.commit_lsn = peer->match_lsn;
         ha->repl.last_repl_activity = time(NULL);
         log_info("ha_repl_committed", "commit_lsn=%lu acked_count=%d quorum=%d",
                  ha->repl.commit_lsn, acked_count, ha->quorum);
+        
+        /* B5: Notify commit callback for pending SUBMIT ACKs */
+        if (ha->repl.commit_lsn > old_commit_lsn)
+        {
+            ha_notify_commit(ha, ha->repl.commit_lsn);
+        }
     }
 
     return 1;
@@ -970,7 +979,15 @@ static void ha_start_election(struct HaContext *ha)
 static void ha_check_election_timeout(struct HaContext *ha)
 {
     if (ha->state == HA_STATE_LEADER)
+    {
+        /* B4: Leader checks for quorum loss - step down if quorum lost */
+        if (!ha_has_quorum(ha))
+        {
+            log_warn("ha_quorum_lost", "Leader lost quorum, stepping down");
+            ha_become_follower(ha, ha->current_term);
+        }
         return;
+    }
 
     time_t now = time(NULL);
     if (now >= ha->election_deadline)
@@ -1302,4 +1319,51 @@ uint64_t ha_commit_lsn(const struct HaContext *ha)
     if (!ha || !ha->enabled)
         return 0;
     return ha->repl.commit_lsn;
+}
+
+/* B4: Check if leader has quorum */
+int ha_has_quorum(const struct HaContext *ha)
+{
+    if (!ha || !ha->enabled || ha->state != HA_STATE_LEADER)
+        return 0;
+
+    int acked_count = 1;  // self
+    time_t now = time(NULL);
+    for (int i = 0; i < ha->peer_count; i++)
+    {
+        struct HaPeer *peer = &ha->peers[i];
+        if (peer->connected &&
+            peer->match_lsn >= ha->repl.commit_lsn &&
+            (now - peer->last_contact) < (ha->replication_timeout_ms / 1000 + 5))
+        {
+            acked_count++;
+        }
+    }
+    return acked_count >= ha->quorum;
+}
+
+/* B5: Check if LSN is committed */
+int ha_is_lsn_committed(const struct HaContext *ha, uint64_t lsn)
+{
+    if (!ha || !ha->enabled)
+        return 0;
+    return lsn <= ha->repl.commit_lsn;
+}
+
+/* Internal: notify commit callback */
+void ha_notify_commit(struct HaContext *ha, uint64_t new_commit_lsn)
+{
+    if (ha->commit_callback)
+    {
+        ha->commit_callback(ha->commit_callback_arg, new_commit_lsn);
+    }
+}
+
+/* B5: Set commit callback for pending SUBMIT ACKs */
+void ha_set_commit_callback(struct HaContext *ha,
+                            void (*callback)(void *arg, uint64_t new_commit_lsn),
+                            void *arg)
+{
+    ha->commit_callback = callback;
+    ha->commit_callback_arg = arg;
 }

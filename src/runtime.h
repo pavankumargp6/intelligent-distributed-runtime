@@ -65,6 +65,19 @@ struct Runtime
      */
     int draining;
     int ready;
+
+    /*
+     * B5: Pending SUBMIT tracking for HA quorum ACK.
+     * When HA is enabled, SUBMIT ACK is sent only after quorum commits.
+     */
+    struct PendingSubmit {
+        int task_id;
+        uint64_t lsn;
+        struct Connection *conn;
+        int high_water;
+        time_t submitted_at;
+    } pending_submits[32];
+    int pending_submit_count;
 };
 
 int runtime_submit_task(struct Runtime *runtime,

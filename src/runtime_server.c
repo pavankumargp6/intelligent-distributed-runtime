@@ -140,6 +140,69 @@ static void set_connection_correlation(struct Connection *conn)
     log_set_correlation(correlation);
 }
 
+/* B5: Commit callback for HA quorum ACK.
+ * Called when ha_commit_lsn advances. Sends SUBMIT_ACK for pending
+ * submits whose LSN is now committed, or SUBMIT_ERR_NO_QUORUM on timeout. */
+static void ha_commit_callback(void *arg, uint64_t new_commit_lsn)
+{
+    struct Runtime *runtime = arg;
+    if (!runtime || !runtime->ha)
+        return;
+
+    time_t now = time(NULL);
+    int quorum_timeout_sec = runtime->ha->replication_timeout_ms / 1000 + 10;
+
+    for (int i = 0; i < runtime->pending_submit_count; )
+    {
+        struct PendingSubmit *ps = &runtime->pending_submits[i];
+
+        /* Check if LSN is committed */
+        if (ps->lsn <= new_commit_lsn)
+        {
+            /* Send SUBMIT_ACK */
+            char response[64];
+            int n = snprintf(response, sizeof(response),
+                             "SUBMIT_ACK|%d|%d",
+                             ps->task_id, ps->high_water);
+            if (n > 0 && (size_t)n < sizeof(response) && ps->conn)
+            {
+                pool_queue_message(ps->conn, response);
+                log_info("submit_ack_quorum", "task=%d lsn=%lu committed",
+                         ps->task_id, ps->lsn);
+            }
+
+            /* Remove from pending by swapping with last */
+            runtime->pending_submits[i] = runtime->pending_submits[runtime->pending_submit_count - 1];
+            runtime->pending_submit_count--;
+            continue;
+        }
+
+        /* Check timeout */
+        if (now - ps->submitted_at > quorum_timeout_sec)
+        {
+            /* Send SUBMIT_ERR_NO_QUORUM */
+            char response[64];
+            int n = snprintf(response, sizeof(response),
+                             "SUBMIT_ERR_NO_QUORUM|%d|%lu",
+                             ps->task_id, ps->lsn);
+            if (n > 0 && (size_t)n < sizeof(response) && ps->conn)
+            {
+                pool_queue_message(ps->conn, response);
+                log_warn("submit_err_no_quorum", "task=%d lsn=%lu timeout",
+                         ps->task_id, ps->lsn);
+            }
+
+            /* TODO: Remove task from queue and mark as failed */
+            /* For now, just remove from pending */
+            runtime->pending_submits[i] = runtime->pending_submits[runtime->pending_submit_count - 1];
+            runtime->pending_submit_count--;
+            continue;
+        }
+
+        i++;
+    }
+}
+
 #if IDR_TLS_MBEDTLS
 static struct TlsConfig *tls_config = NULL;
 #endif
@@ -968,6 +1031,9 @@ int start_runtime_server(
         runtime->ha = ha;
         ha_seed_from_wal(ha, &runtime->wal);
 
+        /* B5: Set commit callback for mode-aware ACK */
+        ha_set_commit_callback(ha, ha_commit_callback, runtime);
+
         if (!ha_start(ha))
         {
             log_error("ha_start_failed", "Could not start HA peer listener");
@@ -1419,6 +1485,12 @@ int start_runtime_server(
             log_info("in_flight_reaped",
                      "Reaped in-flight tasks from unavailable workers: %d",
                      reaped);
+        }
+
+        /* B5: Check pending submit timeouts for HA quorum ACK */
+        if (runtime->ha != NULL && ha_is_leader(runtime->ha) && runtime->pending_submit_count > 0)
+        {
+            ha_commit_callback(runtime, ha_commit_lsn(runtime->ha));
         }
 
         int unaccepted = coordinator_reap_unaccepted_tasks(
