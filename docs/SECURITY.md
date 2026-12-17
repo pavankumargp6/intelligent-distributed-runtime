@@ -62,6 +62,18 @@ Please include:
 - **cgroups v2**: Resource isolation and limits
 - **chroot**: Filesystem isolation
 
+> **Important**: The sandbox is **not a security boundary**. It provides defense-in-depth resource isolation but does not guarantee containment against kernel exploits, hardware side-channels, or malicious hypervisor behavior. Production deployments requiring strong isolation should use dedicated hosts or VMs.
+
+### Authentication (v0.9.0+)
+
+- **Per-identity credentials are enforced only after v0.9.0**. Prior versions used shared secrets for all workers/clients; the F5/F6 remediation adds HKDF-derived per-plane keys and per-identity credential lookup.
+- **mTLS is mandatory when IDR_TLS=1**. TLS alone (without client certificate verification) is not sufficient; the coordinator fails closed if IDR_TLS=1 is set but CA file or client cert is missing.
+- **Role-based secrets**: Separate secrets for workers, clients, and coordinator
+- **Per-identity credentials**: Optional per-worker and per-client credential files
+- **Credential rotation**: Support for reloading credentials without restart
+- **Replay protection**: Timestamped messages with bounded replay cache (sharded per identity)
+- **Constant-time MAC comparison**: Timing attack resistance
+
 ### Authorization
 
 - **Command allowlists**: Configurable list of permitted commands

@@ -8,6 +8,56 @@ See `docs/RELEASES.md` for the compatibility policy.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
+**P0 Remediation (opt-in via startup gate `ha_enable()`).** HA mode now
+requires `IDR_HA_ENABLED=1` + `IDR_SECRET_KEY` (64 hex chars). Single-node
+mode (`IDR_HA_ENABLED=0`, default) is unchanged. v0.8.0 users should
+upgrade; GitHub Security Advisory to be published.
+
+### Added
+
+- **F3: Epoch persistence in snapshots and WAL replay**. Snapshot v3
+  includes epoch/priority. DISPATCH/ACCEPT WAL records carry epoch.
+  Recovery restores epoch. Regression test `test_epoch_persistence`.
+- **A2/F6: Per-worker credential verification with shared-secret
+  fallback**. REGISTER signed with per-worker secret now works; shared
+  secret used as fallback. Worker ID extracted before MAC verification.
+- **F5/C1: mTLS mandatory when IDR_TLS=1 (fail-closed)**. Requires
+  IDR_TLS_CERT_FILE, IDR_TLS_KEY_FILE, IDR_TLS_CA_FILE. Client cert
+  always required. TLS alone is not sufficient.
+- **B1: Term/vote persistence**. `ha_term_vote.dat` stores current_term
+  and voted_for; loaded on startup, persisted on state changes.
+- **B2: HKDF-derived per-plane keys**. Peer/worker/client keys derived
+  from IDR_SECRET_KEY via HKDF-SHA256. No literal HMAC key reuse.
+- **B2: Peer message HMAC authentication**. All HA peer messages
+  authenticated with peer_key (32-byte HMAC-SHA256 appended).
+- **B3: Follower state apply through commit_lsn**. REPL messages include
+  leader's commit_lsn; followers advance apply_lsn to commit_lsn.
+- **B4: Quorum stepdown**. Leader checks quorum on election timeout;
+  steps down to follower if quorum lost.
+- **B5: Mode-aware SUBMIT ACK + SUBMIT_ERR_NO_QUORUM**. Single-node:
+  ACK after local WAL commit. HA leader: ACK after quorum commit.
+  Timeout (replication_timeout + 10s) returns SUBMIT_ERR_NO_QUORUM.
+  HA does not degrade to single-node semantics.
+- **Timeout constraint validation**. `heartbeat + 2*max_rtt <= quorum`,
+  `quorum + 2*max_rtt <= election`, `election >= 2*quorum` enforced.
+
+### Changed
+
+- **README**: Updated to v0.9.0 status with P0 remediation summary.
+- **SECURITY.md**: Added notice that per-identity credentials enforced
+  only after v0.9.0; sandbox is not a security boundary; mTLS mandatory
+  for IDR_TLS=1.
+- **DEPLOYMENT.md**: Updated HA configuration requirements.
+- **Wire protocol**: REPL message adds 8-byte commit_lsn. All peer
+  messages add 32-byte HMAC. New response: SUBMIT_ERR_NO_QUORUM.
+- **On-disk format**: ha_term_vote.dat added (backward compatible).
+
+### Fixed
+
+- **F19 double-close**: worker_task_client.c (regression test added).
+
 ## [0.8.0] - 2026-12-12
 
 Phase 7: Evidence and community.

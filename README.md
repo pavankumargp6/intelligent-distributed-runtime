@@ -3,28 +3,41 @@
 [![CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
-> **Project status: v0.8.0 (pre-1.0).**
+> **Project status: v0.9.0 (pre-1.0, P0 remediation).**
 >
 > This code is a working systems demonstration of durable task
 > submission, process-level execution, scheduling, crash recovery, and
 > operations. WAL 2.0 makes durability bounded and crash-tested
 > (1,000,000 lifetime tasks, restart every 10,000 tasks, 1 ms recovery),
 > and uncertain non-idempotent outcomes return `TASK_UNKNOWN` instead of
-> being silently retried. v0.7.0 completed Phase 6: High Availability
-> (Raft-lite MVP) with leader election, WAL replication, fencing tokens,
-> and follower redirects — HA is opt-in via `IDR_HA_ENABLED=1` so
-> single-node behavior is unchanged. v0.8.0 adds Phase 7 evidence:
-> sanitizer-executed tests, coverage and diff-coverage reporting,
-> report-only static analysis, a multi-distro/multi-compiler CI matrix,
-> nightly fuzz/soak/benchmark jobs, contributor templates, an ADR index,
-> and a Docker Compose demo with the dashboard. v0.6.0 added Prometheus
-> and JSON metrics, health/readiness probes, a validated configuration
-> file with CLI overrides, graceful drain, the `idrctl` operator CLI,
-> systemd/Docker packaging, runbooks, and release automation. TLS 1.3 is
-> available when built with `IDR_TLS=1`. It is **not** production-ready:
-> capacities are still demo-scale. See
-> [Status and limitations](#status-and-limitations) and
-> [`docs/ROADMAP.md`](docs/ROADMAP.md) for the path to 1.0.
+> being silently retried.
+>
+> **v0.9.0 (P0 remediation, opt-in via `ha_enable()` startup gate):**
+> HA mode is gated behind a permanent startup assertion and requires
+> `IDR_HA_ENABLED=1` plus `IDR_SECRET_KEY` (64 hex chars) for HKDF key
+> derivation. Single-node mode (`IDR_HA_ENABLED=0`, default) is unchanged.
+> P0 fixes include: epoch persistence in snapshots/WAL (F3), per-worker
+> credential verification with shared-secret fallback (A2/F6), mTLS
+> mandatory when `IDR_TLS=1` with fail-closed (F5/C1), HKDF-derived
+> per-plane keys (B2), term/vote persistence (B1), follower state apply
+> through commit_lsn (B3), quorum stepdown (B4), mode-aware ACK with
+> `SUBMIT_ERR_NO_QUORUM` on timeout (B5).
+>
+> **v0.8.0** adds Phase 7 evidence: sanitizer-executed tests, coverage
+> and diff-coverage reporting, report-only static analysis, a
+> multi-distro/multi-compiler CI matrix, nightly fuzz/soak/benchmark
+> jobs, contributor templates, an ADR index, and a Docker Compose demo
+> with the dashboard. v0.6.0 added Prometheus and JSON metrics,
+> health/readiness probes, a validated configuration file with CLI
+> overrides, graceful drain, the `idrctl` operator CLI, systemd/Docker
+> packaging, runbooks, and release automation. TLS 1.3 is available when
+> built with `IDR_TLS=1`. It is **not** production-ready: capacities are
+> still demo-scale. See [Status and limitations](#status-and-limitations)
+> and [`docs/ROADMAP.md`](docs/ROADMAP.md) for the path to 1.0.
+>
+> **v0.8.0 Security Advisory**: v0.8.0 users should upgrade to v0.9.0
+> for P0 fixes (shared-secret fallback, mTLS enforcement, epoch
+> persistence). A GitHub Security Advisory will be published.
 
 IDR is a distributed task execution engine written in C for Linux. It
 uses sockets, `fork / execvp`, `poll`, signals, and a length-prefixed TCP
@@ -407,11 +420,20 @@ than live load balancing.
 
 ### Availability and operations
 
-*   **High Availability (Phase 6, opt-in):** A 3-node cluster can run in
-    HA mode with `IDR_HA_ENABLED=1`. Term-based leader election,
-    majority-quorum WAL replication, fencing tokens on `TASK_ASSIGN`,
-    and follower redirects prevent split-brain and duplicate execution.
-    Failover is heartbeat-driven (~500 ms default). Single-node mode
+*   **High Availability (Phase 6, opt-in, v0.9.0 P0-gated):** A 3-node
+    cluster can run in HA mode with `IDR_HA_ENABLED=1` plus
+    `IDR_SECRET_KEY` (64 hex chars). Term-based leader election,
+    majority-quorum WAL replication with HMAC-authenticated peer
+    messages (HKDF-SHA256), fencing tokens on `TASK_ASSIGN`, and
+    follower redirects prevent split-brain and duplicate execution.
+    Epoch/priority persisted in snapshots and WAL replay (F3).
+    Per-worker credential verification with shared-secret fallback
+    (A2/F6). mTLS mandatory when `IDR_TLS=1` with fail-closed (F5/C1).
+    Followers apply full state machine through `commit_lsn` (B3).
+    Leader steps down on quorum loss (B4). Mode-aware SUBMIT ACK:
+    single-node ACKs after local WAL commit; HA ACKs after quorum
+    commit; `SUBMIT_ERR_NO_QUORUM` on timeout (B5). Failover is
+    heartbeat-driven (~500 ms default). Single-node mode
     (`IDR_HA_ENABLED=0`, default) is unchanged.
 *   The coordinator listens on `IDR_BIND_ADDR`:`IDR_PORT`; clients and
     workers dial `IDR_COORDINATOR_HOST` (default `127.0.0.1`) and

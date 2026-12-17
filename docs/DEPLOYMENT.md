@@ -228,3 +228,78 @@ Read `docs/runbooks/upgrades.md`. The short version:
   for work".
 
 More procedures: `docs/runbooks/`.
+
+## 10. High Availability (v0.9.0+, opt-in)
+
+HA mode is **not enabled by default**. To run a 3-node HA cluster:
+
+### Prerequisites
+
+- Three machines (or VMs/containers) with stable IPs
+- `IDR_SECRET_KEY`: 64 hex chars (32 bytes) shared across all nodes
+  ```bash
+  export IDR_SECRET_KEY=$(openssl rand -hex 32)
+  ```
+- `IDR_HA_ENABLED=1` on all nodes
+- Unique `IDR_HA_NODE_ID` (0-255) per node
+- `IDR_HA_PEERS` listing the other two nodes: `host1:port,host2:port`
+- `IDR_HA_PEER_PORT` (default 5002) open between nodes
+- `IDR_TLS=1` with mTLS certificates (required for production HA)
+
+### Per-node environment
+
+```bash
+# Node 1 (ID=1)
+IDR_HA_ENABLED=1
+IDR_HA_NODE_ID=1
+IDR_HA_PEERS="10.0.0.2:5002,10.0.0.3:5002"
+IDR_HA_PEER_PORT=5002
+IDR_HA_QUORUM=2
+IDR_HA_ELECTION_TIMEOUT_MS=2000
+IDR_HA_HEARTBEAT_INTERVAL_MS=500
+IDR_HA_REPLICATION_TIMEOUT_MS=1000
+
+# TLS/mTLS (mandatory for production HA)
+IDR_TLS=1
+IDR_TLS_CERT_FILE=/etc/idr/tls/node1.pem
+IDR_TLS_KEY_FILE=/etc/idr/tls/node1.key
+IDR_TLS_CA_FILE=/etc/idr/tls/ca.pem
+IDR_TLS_REQUIRE_CLIENT_CERT=1
+```
+
+### Timeout constraints (enforced at startup)
+
+- `heartbeat + 2*max_rtt <= quorum`
+- `quorum + 2*max_rtt <= election`
+- `election >= 2*quorum`
+
+Example with RTT=50ms: heartbeat=500, quorum=1000, election=2000.
+
+### Behavior differences from single-node
+
+| Aspect | Single-node | HA mode (leader) |
+|--------|-------------|------------------|
+| SUBMIT ACK | After local WAL fsync | After quorum replication |
+| SUBMIT timeout | N/A | `SUBMIT_ERR_NO_QUORUM` after replication_timeout+10s |
+| Leader failure | N/A | Auto-failover (~500ms) |
+| Fencing | N/A | leader_id\|leader_term on TASK_ASSIGN |
+| Epoch | In-memory only | Persisted in snapshot + WAL |
+
+### Verification
+
+```bash
+# Check HA status on any node
+idrctl ha_status
+
+# Coordinator logs should show:
+# "ha_state_change" state=leader term=X
+# "ha_repl_committed" commit_lsn=Y acked_count=2 quorum=2
+```
+
+### Migration from v0.8.0
+
+v0.8.0 HA clusters cannot be upgraded in-place (wire protocol change:
+peer messages now carry HMAC, REPL includes commit_lsn). Deploy new
+v0.9.0 cluster alongside, then migrate traffic.
+
+For v0.8.0 single-node users: no changes required unless enabling HA.
