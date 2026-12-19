@@ -157,6 +157,7 @@ static void test_partial_then_full(void)
 
     pool_remove(&pool, idx);
     close(b);
+    pool_destroy(&pool);
 }
 
 static void test_oversize_length(void)
@@ -184,6 +185,7 @@ static void test_oversize_length(void)
 
     pool_remove(&pool, idx);
     close(b);
+    pool_destroy(&pool);
 }
 
 static void test_peer_close(void)
@@ -208,6 +210,7 @@ static void test_peer_close(void)
     CHECK(step == -1, "peer close returns -1");
 
     pool_remove(&pool, idx);
+    pool_destroy(&pool);
 }
 
 static void test_idle_expiry(void)
@@ -235,6 +238,7 @@ static void test_idle_expiry(void)
     CHECK(pool.count == 0, "count is 0 after expiry");
 
     close(b);
+    pool_destroy(&pool);
 }
 
 /*
@@ -323,6 +327,7 @@ static void test_flush_drains_pending(void)
 
     pool_remove(&pool, idx);
     close(client);
+    pool_destroy(&pool);
 }
 
 int main(void)

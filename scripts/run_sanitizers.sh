@@ -30,9 +30,9 @@ CC="${CC:-gcc}"
 OUT="build/sanitizers-$MODE"
 mkdir -p "$OUT"
 
-# Leak checking is opt-in: set DETECT_LEAKS=1 to enable LSan.
-DETECT_LEAKS="${DETECT_LEAKS:-0}"
-export ASAN_OPTIONS="detect_leaks=${DETECT_LEAKS}:abort_on_error=1:strict_string_checks=1"
+# Leak checking is enabled by default: LSan reports any leaked allocation.
+DETECT_LEAKS="${DETECT_LEAKS:-1}"
+export ASAN_OPTIONS="detect_leaks=${DETECT_LEAKS}:halt_on_error=1:strict_string_checks=1"
 export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
 export LSAN_OPTIONS="suppressions=/dev/null"
 

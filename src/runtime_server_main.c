@@ -7,6 +7,9 @@
 #include "log.h"
 #include "config.h"
 #include "ha_config.h"
+#include "task_queue.h"
+#include "worker_pool.h"
+#include "worker_registry.h"
 
 int main(int argc, char **argv)
 {
@@ -111,5 +114,19 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    /*
+     * Clean up the runtime allocations after start_runtime_server
+     * returns (including on failure paths above).
+     */
+    destroy_worker_pool(&worker_pool);
+    destroy_task_queue(&task_manager.queue);
+    destroy_worker_registry(&runtime.registry);
+
     return 0;
+}
+
+void runtime_server_cleanup(void)
+{
+    /* No-op: cleanup is performed before main() returns. */
+    (void)0;
 }
