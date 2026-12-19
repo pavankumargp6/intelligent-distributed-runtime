@@ -73,10 +73,13 @@ static int pick_task_by_priority(struct TaskManager *manager,
                 {
                     /* Tie-break: favor the task that's been waiting longer
                      * (smaller queue index = closer to front). */
-                    if (i < (best_index - queue->front + queue->capacity) % (int)queue->capacity)
                     {
-                        best_index = actual_index;
-                        best_worker = worker;
+                        size_t range = (best_index - queue->front + queue->capacity) % queue->capacity;
+                        if (i < (int)range)
+                        {
+                            best_index = actual_index;
+                            best_worker = worker;
+                        }
                     }
                 }
 
@@ -246,9 +249,12 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
             else if (candidate->priority == best_priority && best_index != -1)
             {
                 /* Tie-break: favor the task that's been waiting longer */
-                if (i < (best_index - queue->front + queue->capacity) % (int)queue->capacity)
                 {
-                    best_index = actual_index;
+                    size_t range = (best_index - queue->front + queue->capacity) % queue->capacity;
+                    if (i < (int)range)
+                    {
+                        best_index = actual_index;
+                    }
                 }
             }
         }

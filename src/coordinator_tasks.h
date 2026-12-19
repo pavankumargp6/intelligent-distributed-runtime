@@ -5,6 +5,9 @@
 #include <time.h>
 
 #include "task.h"
+#include "runtime.h"
+#include "task_manager.h"
+#include "worker_pool.h"
 
 /*
  * Idempotent tasks are retried at most this many times before
@@ -176,7 +179,7 @@ void coordinator_record_completed_at(struct InFlightTable *table,
                                      int state,
                                      time_t completed_at);
 
-int coordinator_lookup_completed(struct InFlightTable *table,
+int coordinator_lookup_completed(const struct InFlightTable *table,
                                  int task_id,
                                  int *worker_id,
                                  int *exit_status,

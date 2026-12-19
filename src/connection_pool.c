@@ -165,7 +165,7 @@ int pool_step(struct Connection *conn)
         return -1;
     }
 
-    size_t n = 0;
+    ssize_t n = 0;
 
 #if IDR_TLS_MBEDTLS
     if (conn->tls_ctx != NULL && conn->tls_handshake_done)

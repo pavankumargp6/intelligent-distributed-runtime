@@ -425,7 +425,7 @@ static int handle_worker_message(
                 /* No client_id in these messages */
             }
         }
-        snprintf(identity, sizeof(identity), "client:%s", client_id);
+        snprintf(identity, sizeof(identity), "client:%.*s", (int)(sizeof(identity) - 8), client_id);
     }
 
     /*

@@ -391,39 +391,6 @@ static int ha_connect_peer(struct HaPeer *peer, int timeout_ms)
 
 static void ha_notify_commit(struct HaContext *ha, uint64_t new_commit_lsn);
 
-static int ha_send_message(int fd, const char *buf, size_t len)
-{
-    uint32_t netlen = htonl(len);
-    struct iovec iov[2] = {
-        {.iov_base = &netlen, .iov_len = 4},
-        {.iov_base = (void *)buf, .iov_len = len}
-    };
-    struct msghdr msg = {.msg_iov = iov, .msg_iovlen = 2};
-
-    ssize_t sent = sendmsg(fd, &msg, MSG_NOSIGNAL);
-    return sent == (ssize_t)(len + 4) ? 1 : 0;
-}
-
-static int ha_recv_message(int fd, char *buf, size_t buf_size, int timeout_ms)
-{
-    uint32_t netlen;
-    struct pollfd pfd = {.fd = fd, .events = POLLIN};
-
-    if (poll(&pfd, 1, timeout_ms) <= 0)
-        return -1;
-
-    ssize_t n = recv(fd, &netlen, 4, MSG_WAITALL);
-    if (n != 4)
-        return -1;
-
-    uint32_t len = ntohl(netlen);
-    if (len > buf_size || len == 0)
-        return -1;
-
-    n = recv(fd, buf, len, MSG_WAITALL);
-    return n == (ssize_t)len ? (int)len : -1;
-}
-
 static void ha_reset_election_timer(struct HaContext *ha)
 {
     ha->election_deadline = time(NULL) + (ha->election_timeout_ms / 1000) + 1;
@@ -1331,7 +1298,7 @@ int ha_has_quorum(const struct HaContext *ha)
     time_t now = time(NULL);
     for (int i = 0; i < ha->peer_count; i++)
     {
-        struct HaPeer *peer = &ha->peers[i];
+        const struct HaPeer *peer = &ha->peers[i];
         if (peer->connected &&
             peer->match_lsn >= ha->repl.commit_lsn &&
             (now - peer->last_contact) < (ha->replication_timeout_ms / 1000 + 5))

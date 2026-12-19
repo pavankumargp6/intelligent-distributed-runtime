@@ -1,7 +1,7 @@
 # Intelligent Distributed Runtime — build and test targets
 
 CC       ?= gcc
-CFLAGS   ?= -Wall -Wextra -Isrc
+CFLAGS   ?= -Wall -Wextra -Isrc -Werror
 BUILD    ?= build
 PREFIX   ?= /usr/local
 DESTDIR  ?=

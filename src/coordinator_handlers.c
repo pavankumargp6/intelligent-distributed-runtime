@@ -1477,7 +1477,6 @@ int coordinator_reap_dead_worker_tasks(struct Runtime *runtime,
 
     int reaped = 0;
 
-    int i;
     for (size_t i = 0; i < table->capacity; i++)
     {
         if (!table->entries[i].in_use)
