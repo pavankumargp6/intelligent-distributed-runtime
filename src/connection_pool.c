@@ -183,6 +183,11 @@ int pool_step(struct Connection *conn)
 
     if (n == 0)
     {
+        /*
+         * recv returned 0: the peer closed the socket.
+         * If a message was partially received, the frame is
+         * incomplete and must be discarded.
+         */
         return -1;
     }
 
