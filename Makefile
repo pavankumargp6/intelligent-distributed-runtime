@@ -285,6 +285,8 @@ $(ANALYZER_CLIENT_STATUS): $(CLIENT_STATUS_SRCS)
 
 test:
 	@mkdir -p $(BUILD)
+	@echo "===== Building runtime_server and worker_agent ====="
+	$(MAKE) $(COORDINATOR_BIN) $(WORKER_BIN) $(CLIENT_SUB_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN)
 	@echo "===== connection pool unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) tests/connection_pool_test.c \
 	    src/connection_pool.c src/network_protocol.c src/runtime_endpoint.c src/log.c \
@@ -292,6 +294,9 @@ test:
 	    src/sha256.c src/hmac.c src/auth.c src/auth_config.c \
 	    -o $(BUILD)/connection_pool_test
 	$(BUILD)/connection_pool_test
+	@echo ""
+	@echo "===== doc constants test ====="
+	bash tests/doc_constants_test.sh
 	@echo ""
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
