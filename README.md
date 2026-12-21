@@ -9,7 +9,8 @@
 > This code is a working systems demonstration of durable task
 > submission, process-level execution, scheduling, crash recovery, and
 > operations. WAL 2.0 makes durability bounded and crash-tested
-> (1,000,000 lifetime tasks, restart every 10,000 tasks, 1 ms recovery),
+> (1,000,000 seeded lifetime tasks, restart every 10,000 tasks, about 1 ms
+> final recovery in a historical no-fsync harness, not a production SLA),
 > and uncertain non-idempotent outcomes return `TASK_UNKNOWN` instead of
 > being silently retried. v0.7.0 completed Phase 6: High Availability
 > (Raft-lite MVP) with leader election, WAL replication, fencing tokens,
@@ -64,7 +65,8 @@ graph TD
 *   **Bounded, crash-tested durability:** WAL 2.0 uses framed,
     CRC-protected segments, atomic snapshots, and a manifest. Recovery
     replays the snapshot plus the segment tail in about 1 ms after
-    1,000,000 lifetime tasks, with a restart every 10,000 tasks and
+    1,000,000 lifetime tasks, with a restart every 10,000 tasks in the historical no-fsync
+    scale harness (not a durability or end-to-end performance measurement), and
     bounded peak RSS (42 MB across 100 in-process restarts; 3.7 MB for
     a single restart). Seven injected crash points, torn tails, mid-file
     corruption, corrupt manifests, unknown format versions, and missing
@@ -76,8 +78,8 @@ graph TD
     with `make IDR_TLS=1`.
 *   **Capacity-aware scheduling:** O(q) scan-and-swap scheduling that
     skips tasks a worker cannot fit, avoiding Head-of-Line (HOL)
-    blocking. Availability is currently a static value from
-    registration, not a live load measurement.
+    blocking. The scheduler checks advertised resource capacity and
+    reserves worker slots at dispatch; this is not continuous host-load telemetry.
 *   **Process isolation:** Tasks run in their own process group
     (`setpgid`). Timeouts and failures use `kill(-pid)` to terminate
     descendant processes. Optional seccomp filters, rlimits, and cgroup
@@ -127,8 +129,7 @@ per-request connections. On the local 8-core WSL2 host (gcc 15.2.0),
 | Persistent connections | 18,267 req/s | 0.268 ms | 0.494 ms |
 | Per-request connection | 2,290 req/s | 0.384 ms | 0.598 ms |
 
-The persistent path is about 8× faster with much lower run-to-run
-variance. Raw values and reproduction commands are in
+On this host the persistent path sustained about 8× the throughput. Raw values and reproduction commands are in
 [`docs/BENCHMARK_AUTOMATION.md`](docs/BENCHMARK_AUTOMATION.md); the
 nightly workflow reruns this benchmark and uploads the raw log.
 
@@ -194,7 +195,7 @@ Every message on the wire is signed with HMAC-SHA256 by default. The signed form
 *   **Secure mode (default):** Requires `IDR_WORKER_SECRET` and `IDR_CLIENT_SECRET` (min 32 bytes). Every incoming message is verified, and outgoing responses are signed. Timestamps are checked with a 60-second replay window.
 *   **Insecure development mode:** Enabled by `IDR_INSECURE=1`. Authentication is disabled, and the coordinator requires a loopback bind address.
 
-*Note: HMAC authenticates but does not encrypt. The wire is still plaintext. TLS is out of scope for this version.*
+*Note: HMAC authenticates but does not encrypt. The default build uses plaintext; build with `make IDR_TLS=1` and configure TLS settings for encrypted transport. See [Security](#security).*
 
 
 ## Building and Running
@@ -377,12 +378,13 @@ The policy is documented in
 
 ### Scale
 
-Queue depth, in-flight tasks, retained results, the worker pool, the
-worker registry, and the connection pool are fixed-size arrays. The
-current values are 512, 64, 100,000, 16, 32, and 64 respectively.
-Worker availability is reported as its total capacity and is never
-decremented while tasks run, so scheduling is capacity filtering rather
-than live load balancing.
+Queue depth, in-flight tasks, retained results, and worker/connection
+pools have bounded, configurable capacities resolved at startup. Defaults
+include 512 queued tasks, 64 in-flight tasks, 100,000 retained results,
+16 worker-pool entries, 32 registered workers, and 64 connections; see
+[`src/runtime_limits.h`](src/runtime_limits.h) and the configuration docs.
+The scheduler filters by advertised capacity and reserves available slots;
+it is not continuous host-load balancing.
 
 ### Security
 
@@ -414,14 +416,11 @@ than live load balancing.
 *   **High Availability (Phase 6, opt-in):** A 3-node cluster can run in
     HA mode with `IDR_HA_ENABLED=1`. Term-based leader election,
     majority-quorum WAL replication, fencing tokens on `TASK_ASSIGN`,
-    and follower redirects prevent split-brain and duplicate execution.
+    and follower redirects are designed to reduce stale-leader and duplicate
+    dispatch risks. This is an experimental HA MVP, not a guarantee of
+    exactly-once execution or production-grade consensus under all failures.
     Failover is heartbeat-driven (~500 ms default). Single-node mode
     (`IDR_HA_ENABLED=0`, default) is unchanged.
-*   The coordinator listens on `IDR_BIND_ADDR`:`IDR_PORT`; clients and
-    workers dial `IDR_COORDINATOR_HOST` (default `127.0.0.1`) and
-    `IDR_COORDINATOR_PORT` (default `5001`). The metrics listener
-    defaults to `127.0.0.1:8080` and is controlled by
-    `IDR_METRICS_BIND` / `IDR_METRICS_PORT` (`0` disables it).
 *   The coordinator listens on `IDR_BIND_ADDR`:`IDR_PORT`; clients and
     workers dial `IDR_COORDINATOR_HOST` (default `127.0.0.1`) and
     `IDR_COORDINATOR_PORT` (default `5001`). The metrics listener
@@ -461,12 +460,16 @@ than live load balancing.
 
 ### Benchmark caveats
 
-The table above comes from a WSL2 host with 4 client processes and 4
-local workers. It is a single short batch, not a sustained-load
-experiment. Treat it as a baseline, not a guarantee. The Phase 3 harness
-adds nanosecond timers, multiple measured runs, and percentile
-reporting; see [`docs/BENCHMARK.md`](docs/BENCHMARK.md) for the current
-methodology and raw results.
+The historical F-1 table is a short loopback batch, not a sustained-load
+experiment. The Phase 3 comparison reports request throughput on one
+reference host, not completed task throughput across a production cluster.
+The earlier WAL lifetime test seeds records with `IDR_TEST_WAL_NO_SYNC`;
+its approximately 1 ms final recovery is not a measurement of fsync
+durability, network throughput, or a latency guarantee. See the [original
+measurement report](https://github.com/pavankumargp6/intelligent-distributed-runtime/pull/13),
+[`docs/BENCHMARK.md`](docs/BENCHMARK.md), and
+[`docs/BENCHMARK_AUTOMATION.md`](docs/BENCHMARK_AUTOMATION.md) for scope,
+raw results, and reproduction.
 
 ## Roadmap
 
