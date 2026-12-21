@@ -28,6 +28,27 @@ reports run-to-run variance. Raw output is appended to the shell log;
 copy the run into [`docs/BENCHMARK.md`](BENCHMARK.md) when publishing a
 result, together with the host and compiler description.
 
+For a new reproducibility record, capture the exact checked-out commit,
+working-tree state, environment, and raw command output. From a clean
+checkout, run (Bash):
+
+```bash
+set -o pipefail
+mkdir -p /tmp/idr-benchmark-evidence
+{ git rev-parse HEAD; git status --short; uname -a; lscpu; free -m; gcc --version; } \
+  | tee /tmp/idr-benchmark-evidence/environment.txt
+make clean && make && make bench-runs 2>&1 \
+  | tee /tmp/idr-benchmark-evidence/bench-runs.log
+```
+
+Retain both files with the measured results. The historical Phase 1
+[WAL lifetime report](https://github.com/pavankumargp6/intelligent-distributed-runtime/pull/13)
+contains original test output and host details; the merged documentation
+snapshot is [here](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/ff1e35d372e3a3beb05b39a278594cb70187e387/docs/BENCHMARK.md#9-wal-lifetime-test-phase-1-evidence).
+The exact executed checkout SHA was not recorded in that historical report;
+do not infer it from the later merge commit. The harness uses
+`IDR_TEST_WAL_NO_SYNC` and is separate from the request-throughput test.
+
 The soak test samples coordinator RSS and file descriptors. It fails
 on descriptor growth, RSS growth beyond the configured bounds, a dead
 process, or a canary task that does not complete. Shortening the run
