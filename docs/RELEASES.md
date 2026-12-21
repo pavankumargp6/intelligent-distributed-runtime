@@ -1,7 +1,7 @@
 # IDR Release and Compatibility Policy
 
 Status: Policy for v0.2.0 onward
-Last updated: 2026-11-15
+Last updated: 2026-12-21 (current-state and tag mapping refresh)
 
 This document defines how IDR is versioned, what compatibility promises
 come with a release, how features are deprecated, and what must be true
@@ -55,12 +55,13 @@ a breaking change regardless of the version number chosen.
 
 ## 2. Current state
 
-As of this document (2026-12-08):
+As of this document (2026-12-21):
 
-- `v0.6.0` is the current release. `v0.2.0` was the first tag and
-  marked Phase 1 (WAL 2.0) complete. Phase 2 through Phase 5 are
-  implemented in `v0.3.0`-`v0.6.0`; the `0.x` compatibility rules in
-  section 3 apply, and the `1.x` promises start at `v1.0.0`;
+- `v0.8.0` is the newest tagged version and `VERSION` on main is 0.8.0.
+  `v0.2.0` marked Phase 1 (WAL 2.0) complete; phases 2–5 were implemented
+  through v0.6.0. v0.7.0 added the opt-in HA MVP, and v0.8.0 added Phase 7
+  evidence tooling. The `0.x` compatibility rules in section 3 apply;
+  the tag is not a claim of production readiness or a GitHub Release asset.
 - the coordinator, worker, and clients are built from source with `make`;
 - `VERSION` holds the release version and is compiled into every
   binary. `runtime_server --version`, `worker_agent --version`, and
@@ -70,11 +71,12 @@ As of this document (2026-12-08):
 - WAL 2.0 segments carry the `WLR2` record magic, a format version, and
   a per-record CRC32C; snapshots carry `IDRSNP2` and a checksum. A v0.1
   text WAL is imported once and renamed `<base>.legacy`;
-- CI builds and runs the test suite on `ubuntu-latest` only.
+- CI runs builds and tests; consult [the workflow](../.github/workflows/ci.yml) for the current matrix.
 
 Commits after the newest tag are unreleased development builds until the
-next tag. Phase 6 is not implemented; the coordinator remains a single
-leader.
+next tag. Phase 6 HA is implemented as an opt-in MVP; the default mode
+remains single-coordinator. Remaining phase exit criteria are listed in
+[`ROADMAP.md`](ROADMAP.md).
 
 ### 2.1 v0.2.0 release notes (Phase 1)
 
@@ -292,7 +294,9 @@ git push origin v0.2.0
 | v0.3.0 | Phase 2 scheduler, worker identity, fencing | Implemented (untagged) |
 | v0.4.0 | Phase 3 connections, scale, benchmark harness | Implemented (untagged) |
 | v0.5.0 | Phase 4 TLS, per-worker credentials, fuzzing | Implemented (untagged) |
-| v0.6.0 | Phase 5 metrics, config, idrctl, packaging | Current |
+| v0.6.0 | Phase 5 metrics, config, idrctl, packaging | Implemented (untagged) |
+| v0.7.0 | Phase 6 opt-in HA MVP | Tagged |
+| v0.8.0 | Phase 7 evidence and community tooling | Latest tag |
 | v1.0.0 | Production baseline, HA optional per track | Target |
 
 The version numbers are provisional. The ordering is not: a release does
