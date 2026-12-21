@@ -1,0 +1,30 @@
+# Planned experiment protocol (not yet executed)
+
+Version 0 — design to freeze before collecting confirmatory results.
+
+## Research questions
+
+- RQ1: Does queue+compute+transfer placement reduce task completion time on heterogeneous workers versus FIFO first-fit, round-robin, GPU-preferred and compute-only policies?
+- RQ2: How sensitive is performance to input size, transfer overhead, burstiness, available devices and prediction error?
+- RQ3: What are the scheduling overhead, tail latency and reliability trade-offs when integrating device-aware placement with IDR's durable dispatch?
+
+## Setup and comparisons
+
+- Start with independent tasks at equal priority. Use priority as a separately controlled secondary experiment; do not confound priority policy with device choice.
+- Define identical compatible implementations; tasks that can only execute on one backend use the same feasibility constraint for all policies.
+- CPU-only (reference) and GPU-only (where compatible), round-robin over eligible devices, first-fit over eligible devices, static GPU-preferred, compute-only, queue+compute, queue+compute+transfer. Online earliest-finish with static supplied estimates is a baseline, not a complete HEFT implementation. A future adaptive policy updates estimates from past completions only.
+- Use memory/vector (addition, reduction), compute-heavy (matrix multiplication) and mixed workloads. Validate results (integer exactness or predeclared floating-point tolerance). Predeclare sizes, input distribution and kernel/library versions after pilot runs; hold out other sizes/arrival seeds for test.
+- Pilot using simulated devices. Label simulation results as simulated. Use CPU-only physical runs for correctness and timing. Separately collect physical Intel and NVIDIA results only if hardware, driver and backend are verified. Never combine real and simulated timing as one empirical result.
+- Run low/medium/high offered load, bursty and steady arrivals, balanced and asymmetric capacities, mixed input sizes, with and without reusable data. Include multiple matched seeds and at least 10 independent paired runs per selected scenario if feasible; report actual sample counts and any stopping rule. Choose load levels from pilot capacity, before confirmatory runs.
+- Use monotonic clocks on each process; if measuring end-to-end across hosts use client-observed time or synchronized clocks with quantified uncertainty. Distinguish measured from predicted queue/compute/transfer costs. Keep overlapping transfers separate to avoid double counting in the additive model.
+- Keep code commit, compiler flags, CPU/GPU model, driver/runtime version, OS, memory, affinity/cgroups, process/device concurrency, WAL durability mode, dataset seeds and network topology consistent across policies. Warm-up and calibration are separate from measured runs; interleave policy order. Avoid comparing historical no-fsync data against fsync-enabled results.
+- Primary metrics: mean and p50/p95/p99 client-observed completion latency (include queueing), makespan, completion throughput, failure/unknown/retry rates. Secondary: decision latency, prediction error, utilization, transfer bytes/duration, per-task actual and estimated times. Track admission rejections and timeouts; disclose how incomplete jobs enter metrics. Utilization is not energy efficiency.
+- Summarize matched per-run differences, with 95% confidence intervals from resampling independent runs (or disclose small samples). No treating individual correlated tasks as independent experimental replications. Report both absolute and relative results, including regressions.
+
+## Raw evidence convention (proposed)
+
+Each experiment directory contains `manifest.json` with commit, hardware and environment, configuration, backend mode (native or simulated), seeds, warmup, and run ID; `tasks.jsonl` contains task ID, workload, size, request/submission timestamp, status, assigned device, queue/compute/transfer estimates and measured values with explicit units and clock domains; `summary.json` and analysis scripts are derived from raw data. Store raw experiment artifacts separately if large. No measured datasets exist yet.
+
+## Reliability / acceptance criteria
+
+Validate results; reject unsupported backend/capacity combinations; prevent reservation leaks under dispatch rejection, worker loss, and retries. Preserve WAL acknowledgement and fencing behavior; CPU-only workloads must not require accelerators. Check whether model errors cause starvation, device overcommit, or unnecessary transfers. Report faults distinctly from ordinary latency. HA remains experimental and must not be treated as proven consensus.

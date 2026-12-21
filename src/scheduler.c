@@ -4,13 +4,11 @@
 #include "scheduler.h"
 
 /*
- * Fair-share scheduling helper.
+ * Priority scheduling helper.
  *
  * Scans the queue for the highest-priority task that fits any
- * available worker. Implements a simple priority + fair-share
- * strategy: tasks with higher priority are preferred; among tasks
- * of equal priority, we favor those from clients with fewer
- * pending tasks (future enhancement).
+ * available worker; FIFO breaks ties. Per-client fair-share is
+ * not implemented by this policy.
  *
  * Returns 1 if a task was found and dequeued, 0 otherwise.
  */
@@ -62,30 +60,18 @@ static int pick_task_by_priority(struct TaskManager *manager,
                  * Found a viable worker. Check if this task
                  * has higher priority than our current best.
                  */
-                if (candidate->priority > best_priority)
+                if (best_index == -1 || candidate->priority > best_priority)
                 {
                     best_priority = candidate->priority;
-                    best_index = actual_index;
+                    best_index = i;
                     best_worker = worker;
                 }
-                else if (candidate->priority == best_priority &&
-                         best_index != -1)
-                {
-                    /* Tie-break: favor the task that's been waiting longer
-                     * (smaller queue index = closer to front). */
-                    if (i < (best_index - queue->front + queue->capacity) % (int)queue->capacity)
-                    {
-                        best_index = actual_index;
-                        best_worker = worker;
-                    }
-                }
-
                 /* Release the slot reservation; we'll re-reserve for the chosen task */
                 worker_release_slot(registry, worker->id);
 
                 /* Since we iterate queue in FIFO order and only upgrade
                  * on strictly higher priority, the first task of a given
-                 * priority wins. This provides fair-share within priority. */
+                 * priority wins. */
                 break;
             }
         }
@@ -96,18 +82,8 @@ static int pick_task_by_priority(struct TaskManager *manager,
         return 0;
     }
 
-    /*
-     * Move the selected task to the front of the queue and dequeue it.
-     * This is O(1) by swapping with the front element.
-     */
-    if (best_index != queue->front)
-    {
-        struct Task temp = queue->tasks[queue->front];
-        queue->tasks[queue->front] = queue->tasks[best_index];
-        queue->tasks[best_index] = temp;
-    }
-
-    if (!dequeue_task(queue, task))
+    /* Stable removal keeps the remaining equal-priority tasks in FIFO order. */
+    if (!task_queue_remove_at(queue, best_index, task))
     {
         return 0;
     }
@@ -162,8 +138,7 @@ int schedule_next_task(struct Scheduler *scheduler,
 
     /*
      * Pick the highest-priority task that fits any available worker.
-     * This implements fair-share: among same-priority tasks, FIFO order
-     * is preserved. If no task can be scheduled, returns 0.
+     * Among same-priority tasks, FIFO order is preserved. If no task can be scheduled, returns 0.
      */
     if (!pick_task_by_priority(scheduler->manager,
                                scheduler->worker_pool,
@@ -238,18 +213,10 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
 
         if (task_fits_worker(candidate, &asking->resources))
         {
-            if (candidate->priority > best_priority)
+            if (best_index == -1 || candidate->priority > best_priority)
             {
                 best_priority = candidate->priority;
-                best_index = actual_index;
-            }
-            else if (candidate->priority == best_priority && best_index != -1)
-            {
-                /* Tie-break: favor the task that's been waiting longer */
-                if (i < (best_index - queue->front + queue->capacity) % (int)queue->capacity)
-                {
-                    best_index = actual_index;
-                }
+                best_index = i;
             }
         }
     }
@@ -260,18 +227,8 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         return 0;
     }
 
-    /*
-     * Move the selected task to the front of the queue and dequeue it.
-     * This is O(1) by swapping with the front element.
-     */
-    if (best_index != queue->front)
-    {
-        struct Task temp = queue->tasks[queue->front];
-        queue->tasks[queue->front] = queue->tasks[best_index];
-        queue->tasks[best_index] = temp;
-    }
-
-    if (!dequeue_task(queue, task))
+    /* Stable removal keeps the remaining equal-priority tasks in FIFO order. */
+    if (!task_queue_remove_at(queue, best_index, task))
     {
         worker_release_slot(scheduler->registry, asking->id);
         return 0;

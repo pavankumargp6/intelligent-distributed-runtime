@@ -149,7 +149,7 @@ ANALYZER_CLIENT_STATUS = $(ANALYZER_BUILD)/client_status
 
 all: $(COORDINATOR_BIN) $(WORKER_BIN) \
      $(CLIENT_SUB_BIN) $(CLIENT_PERSISTENT_BIN) $(CLIENT_QRY_BIN) $(CLIENT_STATUS_BIN) \
-     $(IDRCTL_BIN) $(BUILD)/raw_submit $(BUILD)/client_metrics
+     $(IDRCTL_BIN) $(BUILD)/raw_submit $(BUILD)/client_metrics $(BUILD)/idr-devices
 	@echo ""
 	@echo "Build complete:"
 	@echo "  $(COORDINATOR_BIN)"
@@ -159,6 +159,19 @@ all: $(COORDINATOR_BIN) $(WORKER_BIN) \
 	@echo "  $(CLIENT_QRY_BIN)"
 	@echo "  $(CLIENT_STATUS_BIN)"
 	@echo "  $(IDRCTL_BIN)"
+	@echo "  $(BUILD)/idr-devices (experimental)"
+
+$(BUILD)/idr-devices: src/idr_devices.c src/device_inventory.c src/device_inventory.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) src/idr_devices.c src/device_inventory.c -o $@
+
+.PHONY: test-device
+
+test-device: $(BUILD)/idr-devices
+	$(CC) $(CFLAGS) tests/device_research_test.c src/device_inventory.c src/device_cost.c -o $(BUILD)/device_research_test
+	$(BUILD)/device_research_test
+	$(BUILD)/idr-devices
+	$(BUILD)/idr-devices --mock
 
 $(BUILD)/raw_submit: tests/raw_submit.c $(COMMON_SRCS) src/log.c
 	$(CC) $(CFLAGS) tests/raw_submit.c $(COMMON_SRCS) src/log.c -o $@
@@ -283,7 +296,7 @@ $(ANALYZER_CLIENT_STATUS): $(CLIENT_STATUS_SRCS)
 
 
 
-test:
+test-connection-pool:
 	@mkdir -p $(BUILD)
 	@echo "===== connection pool unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) tests/connection_pool_test.c \
@@ -293,6 +306,16 @@ test:
 	    -o $(BUILD)/connection_pool_test
 	$(BUILD)/connection_pool_test
 	@echo ""
+test-scheduler-order:
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) tests/scheduler_order_test.c src/scheduler.c src/task_queue.c \
+	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c src/log.c \
+	    -o $(BUILD)/scheduler_order_test
+	$(BUILD)/scheduler_order_test
+
+.PHONY: test-connection-pool test-scheduler-order
+
+test: test-connection-pool test-scheduler-order test-device
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \

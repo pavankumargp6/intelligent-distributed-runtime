@@ -35,6 +35,14 @@ write-ahead log (WAL) and dispatches them to worker agents that pull
 work. HMAC-SHA256 authenticates clients and workers, and a small JSON
 endpoint feeds an optional dashboard.
 
+## Heterogeneous-runtime research (experimental)
+
+The [research track](research/README.md) investigates cost-aware online CPU/GPU
+placement. It includes a standalone CPU inventory, an explicitly simulated
+CPU/GPU fixture, an isolated cost selector, and a working paper proposal.
+GPU execution and production scheduler integration are not implemented yet.
+No new release is tagged; the CPU-only execution model remains unchanged.
+
 ## Architecture
 
 The system follows a Coordinator-Worker architecture. The Coordinator manages state, handles scheduling, and writes to a Write-Ahead Log (WAL) for crash recovery. Workers pull tasks, report heartbeats, and manage process lifecycles.

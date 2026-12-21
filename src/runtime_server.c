@@ -1272,7 +1272,9 @@ int start_runtime_server(
 
             int remove_conn = 0;
 
-            if (revents & (POLLIN | POLLHUP | POLLERR))
+            if ((revents & (POLLIN | POLLHUP | POLLERR)) ||
+                ((revents & POLLOUT) && pool.conns[slot].expected != 0 &&
+                 pool.conns[slot].received >= pool.conns[slot].expected))
             {
                 /*
                  * Drain every complete frame already buffered on
@@ -1321,8 +1323,13 @@ int start_runtime_server(
                         }
                     }
 
-                    const char *payload =
-                        pool.conns[slot].buffer + 4;
+                    char payload[NETWORK_MAX_MESSAGE_SIZE + 1];
+                    if (!pool_copy_payload(&pool.conns[slot], payload, sizeof(payload)))
+                    {
+                        pool_remove(&pool, slot);
+                        remove_conn = 1;
+                        break;
+                    }
 
                     set_connection_correlation(&pool.conns[slot]);
 

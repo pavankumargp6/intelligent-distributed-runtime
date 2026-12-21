@@ -22,10 +22,11 @@ struct Connection
     int fd;
 
     /*
-     * Read buffer for one message. Layout:
+     * Read buffer for framed messages (may contain pipelined bytes). Layout:
      *   bytes [0..3]        4-byte network-order length
      *   bytes [4..4+len-1]  payload
-     *   byte  [4+len]       NUL, written when the message is complete
+     *   subsequent bytes may contain the next frame; use pool_copy_payload
+     *   for a NUL-terminated copy of the first payload.
      */
     char buffer[4 + NETWORK_MAX_MESSAGE_SIZE + 1];
     size_t received;
@@ -60,8 +61,7 @@ struct Connection
      * response_secret is NULL, pool_send_message sends the
      * response unmodified.
      *
-     * A connection carries at most one request/response pair,
-     * so these are set once and never change.
+     * A persistent connection carries requests from the same peer role.
      */
     ConnRole peer_role;
     const char *response_secret;
@@ -88,14 +88,18 @@ int pool_add(struct ConnectionPool *pool, int fd);
 
 void pool_remove(struct ConnectionPool *pool, int index);
 
+/* Return 1 for a complete frame, 0 for incomplete/would-block, -1 for error. */
 int pool_step(struct Connection *conn);
+
+/* Copy a complete payload and append NUL, preserving pipelined bytes. */
+int pool_copy_payload(const struct Connection *conn, char *out, size_t capacity);
 
 /*
  * Drop the complete message returned by the last successful
  * pool_step, shift any pipelined bytes to the front of the
  * buffer, and parse the next frame header when possible.
  *
- * Returns 1 on success (including "no message was pending"),
+ * Returns 1 on success,
  * 0 when the next frame declares an oversized payload.
  */
 int pool_consume_message(struct Connection *conn);

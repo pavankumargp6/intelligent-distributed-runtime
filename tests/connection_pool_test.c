@@ -152,10 +152,12 @@ static void test_partial_then_full(void)
     step = pool_step(c);
     CHECK(step == 1, "complete message returns 1");
     CHECK(c->expected == 9, "expected total = 4 + 5");
-    CHECK(strcmp(c->buffer + 4, "hello") == 0,
-          "payload NUL-terminated");
+    char payload[6];
+    CHECK(pool_copy_payload(c, payload, sizeof(payload)) &&
+          strcmp(payload, "hello") == 0, "payload NUL-terminated");
 
     pool_remove(&pool, idx);
+    pool_destroy(&pool);
     close(b);
 }
 
@@ -183,6 +185,7 @@ static void test_oversize_length(void)
     CHECK(step == -1, "oversize length returns -1");
 
     pool_remove(&pool, idx);
+    pool_destroy(&pool);
     close(b);
 }
 
@@ -208,6 +211,7 @@ static void test_peer_close(void)
     CHECK(step == -1, "peer close returns -1");
 
     pool_remove(&pool, idx);
+    pool_destroy(&pool);
 }
 
 static void test_idle_expiry(void)
@@ -233,7 +237,7 @@ static void test_idle_expiry(void)
     int expired = pool_expire_idle(&pool);
     CHECK(expired == 1, "one connection expired");
     CHECK(pool.count == 0, "count is 0 after expiry");
-
+    pool_destroy(&pool);
     close(b);
 }
 
@@ -322,11 +326,59 @@ static void test_flush_drains_pending(void)
     }
 
     pool_remove(&pool, idx);
+    pool_destroy(&pool);
     close(client);
+}
+
+static void test_nonblocking_pipeline(void)
+{
+    int a, b;
+    struct ConnectionPool pool;
+    if (!pool_init(&pool, 2)) { CHECK(0, "pool init"); return; }
+    if (!make_pair(&a, &b)) { CHECK(0, "pair"); pool_destroy(&pool); return; }
+    int idx = pool_add(&pool, a);
+    if (idx < 0) { CHECK(0, "pool add"); close(a); close(b); pool_destroy(&pool); return; }
+    struct Connection *c = &pool.conns[idx];
+    CHECK(pool_step(c) == 0 && c->received == 0, "EAGAIN on empty socket preserves state");
+    const unsigned char frames[] = {0,0,0,3,'o','n','e',0,0,0,3,'t','w','o'};
+    CHECK(write(b, frames, sizeof(frames)) == (ssize_t)sizeof(frames), "write pipelined frames");
+    CHECK(pool_step(c) == 1, "first pipelined frame ready");
+    char payload[4];
+    CHECK(pool_copy_payload(c, payload, sizeof(payload)) && !strcmp(payload, "one"), "copy first payload");
+    CHECK(!pool_copy_payload(c, payload, 3), "reject insufficient payload capacity");
+    CHECK(pool_consume_message(c), "consume first frame");
+    struct pollfd pfd;
+    CHECK(pool_build_pollfds(&pool, &pfd, 1) == 1 && (pfd.events & POLLOUT), "buffered frame requests service without new input");
+    CHECK(pool_step(c) == 1, "second frame ready without another recv");
+    CHECK(pool_copy_payload(c, payload, sizeof(payload)) && !strcmp(payload, "two"), "copy second payload");
+    CHECK(pool_consume_message(c) && c->received == 0, "consume both frames");
+    CHECK(pool_step(c) == 0 && c->received == 0, "EAGAIN after draining preserves state");
+    const unsigned char invalid[] = {0,0,0,1,'x',1,0,0,0};
+    CHECK(write(b, invalid, sizeof(invalid)) == (ssize_t)sizeof(invalid), "write valid frame then oversized header");
+    CHECK(pool_step(c) == 1, "valid frame ready");
+    CHECK(pool_copy_payload(c, payload, sizeof(payload)), "copy valid frame");
+    CHECK(!pool_consume_message(c), "oversized following header is not overwritten");
+    pool_remove(&pool, idx);
+    int d, e;
+    if (make_pair(&d, &e))
+    {
+        int other = pool_add(&pool, d);
+        if (other >= 0)
+        {
+            pool_remove(&pool, (other + 1) % 2);
+            CHECK(pool.count == 1, "removing unused slot does not decrement count");
+        }
+        else { CHECK(0, "second pool add"); close(d); }
+        close(e);
+    }
+    else { CHECK(0, "second socketpair"); }
+    close(b);
+    pool_destroy(&pool);
 }
 
 int main(void)
 {
+    test_nonblocking_pipeline();
     test_partial_then_full();
     test_oversize_length();
     test_peer_close();

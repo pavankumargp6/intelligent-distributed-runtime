@@ -1,0 +1,50 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\title{Cost-Aware Online Task Placement in a Durable Heterogeneous CPU--GPU Runtime\\\large Working research proposal}
+\author{Pavan Kumar G P \\ BMS Institute of Technology and Management, Bengaluru}
+\date{21 December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. GPU execution, integration, benchmark results, and novelty assessment remain future work; no performance claim is made in this draft.
+\end{abstract}
+
+\section{Introduction}
+Selecting a device by compute speed alone can ignore queueing and the cost of moving data to and from an accelerator. We investigate whether these costs can be modeled with sufficiently low scheduling overhead for independent jobs submitted online. A useful implementation must also respect existing task acceptance, retry, and resource constraints. IDR provides a Linux process-execution baseline for experimenting with these questions. Our scope is independent, named workloads with comparable implementations, rather than arbitrary commands automatically accelerated on a GPU.
+
+\section{Related work}
+HEFT and CPOP address scheduling directed acyclic task graphs on heterogeneous processors; HEFT assigns tasks using earliest finish time \cite{topcuoglu2002}. StarPU integrates heterogeneous execution, data management, and selectable scheduling strategies \cite{augonnet2011}. Ray addresses distributed task and actor execution \cite{moritz2018}. Gavel studies heterogeneity-aware allocation for deep learning training workloads \cite{narayanan2020}. These are important precedents: an additive time estimate or heterogeneous scheduling is not by itself a novel contribution. A systematic review and more direct comparisons are required before asserting any research gap.
+
+\section{System design}
+IDR currently uses a coordinator, pull-based workers, a write-ahead log, and a framed TCP protocol. The research branch fixes nonblocking receive handling and preserves FIFO order among equal-priority waiting tasks when removing a higher-priority task. Its experimental inventory reports the host's online CPUs and total physical memory and can separately instantiate synthetic CPU/GPU devices. The inventory is not a report of allocatable memory or accelerator availability. The proposed next stages add versioned workload implementations, backend discovery and explicit reservation, without introducing a GPU requirement for existing CPU tasks.
+
+\subsection{Proposed placement policy}
+For task $j$ and a feasible device $d$, the initial cost model estimates the delay from placement decision to completion as
+\begin{equation}
+  \widehat{T}_{j,d} = \widehat{Q}_{d} + \widehat{C}_{j,d} + \widehat{X}_{j,d},
+\end{equation}
+where $\widehat{Q}$ is waiting time, $\widehat{C}$ is execution time, and $\widehat{X}$ is non-overlapping transfer/setup time. The current isolated selector minimizes this quantity over the caller-provided feasible candidate set, using deterministic ties and rejecting overflow. It does not estimate costs itself, reserve resources, or execute tasks. Later experiments will evaluate adaptive updates from prior completions, cold-start calibration, and errors due to concurrent operations. A full implementation must negotiate task compatibility, memory availability and worker-pull reservations before dispatch.
+
+\section{Experimental methodology}
+\textbf{Questions.} How does the policy affect completion latency and throughput? When do transfer costs or queueing alter the preferred device? What overhead and failure-mode changes accompany integration with durable dispatch?
+
+\textbf{Baselines.} CPU-only and GPU-only where compatible, FIFO first-fit, round-robin, GPU-preferred, compute-only, queue+compute, and static queue+compute+transfer. These comparisons isolate the effects of cost terms and future feedback. HEFT is not claimed to be implemented because our initial scope does not include DAG dependencies.
+
+\textbf{Workloads.} Planned vector addition, reduction, matrix multiplication and heterogeneous mixtures. Validate output, vary size and offered load, and use paired arrival traces across policies. Separate calibration from evaluation and keep hardware, durability settings, compiler flags and workload implementations fixed within each comparison. Simulated fixtures and physical measurements will be reported separately with their provenance.
+
+\textbf{Metrics.} Client-observed mean and tail completion latency, throughput, makespan, placement decision time, prediction error, transfer costs, and task failure or unknown outcomes. Compare per-run paired differences and report uncertainty using independent replicate runs. Assess failures under worker loss, timeout and retry without implying exactly-once execution.
+
+\section{Results (pending)}
+No benchmark results have been collected. The initial tests check framing, scheduler order, inventory provenance, cost ranking, tie-breaking, ineligible candidates and overflowing estimates. These correctness checks do not establish performance or GPU capability.
+
+\section{Threats to validity and limitations}
+Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
+
+\section{Conclusion (provisional)}
+This research track provides an incremental path from a durable CPU task engine toward evaluating heterogeneous online placement. Whether the proposed cost terms or adaptive estimates improve performance, and whether the resulting work is novel, remain open empirical and literature-review questions.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

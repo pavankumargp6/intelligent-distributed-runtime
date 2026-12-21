@@ -92,6 +92,28 @@ int dequeue_task(struct TaskQueue *queue,
     return 1;
 }
 
+/* Remove an arbitrary logical position without reordering other tasks. */
+int task_queue_remove_at(struct TaskQueue *queue, int index, struct Task *task)
+{
+    if (queue == NULL || task == NULL || index < 0 || index >= queue->count)
+    {
+        return 0;
+    }
+    int capacity = (int)queue->capacity;
+    int position = (queue->front + index) % capacity;
+    *task = queue->tasks[position];
+    while (index > 0)
+    {
+        int prev = (position + capacity - 1) % capacity;
+        queue->tasks[position] = queue->tasks[prev];
+        position = prev;
+        index--;
+    }
+    queue->front = (queue->front + 1) % capacity;
+    queue->count--;
+    return 1;
+}
+
 int is_task_queue_empty(struct TaskQueue *queue)
 {
     if (queue == NULL)

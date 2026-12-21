@@ -34,6 +34,9 @@ int enqueue_task(struct TaskQueue *queue,
 int dequeue_task(struct TaskQueue *queue,
                  struct Task *task);
 
+/* Remove logical position index (0 = front), preserving FIFO of others. */
+int task_queue_remove_at(struct TaskQueue *queue, int index, struct Task *task);
+
 int is_task_queue_empty(struct TaskQueue *queue);
 
 int is_task_queue_full(struct TaskQueue *queue);

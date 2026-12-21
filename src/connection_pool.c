@@ -117,11 +117,12 @@ void pool_remove(struct ConnectionPool *pool, int index)
 
     struct Connection *c = &pool->conns[index];
 
-    if (c->fd >= 0)
+    if (c->fd < 0)
     {
-        close(c->fd);
-        c->fd = -1;
+        return;
     }
+    close(c->fd);
+    c->fd = -1;
 
 #if IDR_TLS_MBEDTLS
     if (c->tls_ctx != NULL)
@@ -146,27 +147,50 @@ void pool_remove(struct ConnectionPool *pool, int index)
     }
 }
 
+/* Parse the header without modifying any bytes of subsequent frames. */
+static int frame_status(struct Connection *conn)
+{
+    if (conn->received < 4)
+    {
+        return 0;
+    }
+    if (conn->expected == 0)
+    {
+        uint32_t network_length;
+        memcpy(&network_length, conn->buffer, sizeof(network_length));
+        uint32_t payload_length = ntohl(network_length);
+        if (payload_length > NETWORK_MAX_MESSAGE_SIZE)
+        {
+            return -1;
+        }
+        conn->expected = 4 + (size_t)payload_length;
+    }
+    return conn->received >= conn->expected;
+}
+
 int pool_step(struct Connection *conn)
 {
     if (conn == NULL || conn->fd < 0)
     {
         return -1;
     }
-
     if (conn->closing_after_flush)
     {
         return 0;
     }
 
+    /* Drain complete buffered frames before attempting another recv. */
+    int status = frame_status(conn);
+    if (status != 0)
+    {
+        return status;
+    }
     size_t space = sizeof(conn->buffer) - 1 - conn->received;
-
     if (space == 0)
     {
         return -1;
     }
-
-    size_t n = 0;
-
+    ssize_t n;
 #if IDR_TLS_MBEDTLS
     if (conn->tls_ctx != NULL && conn->tls_handshake_done)
     {
@@ -175,61 +199,38 @@ int pool_step(struct Connection *conn)
     else
 #endif
     {
-        n = recv(conn->fd,
-                 conn->buffer + conn->received,
-                 space,
-                 0);
+        n = recv(conn->fd, conn->buffer + conn->received, space, 0);
     }
-
     if (n == 0)
     {
         return -1;
     }
-
     if (n < 0)
     {
-        if (errno == EAGAIN || errno == EWOULDBLOCK)
+        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
         {
+            return 0;
         }
-        else if (errno == EINTR)
-        {
-        }
-        else
-        {
-            return -1;
-        }
+        return -1;
     }
-    else
-    {
-        conn->received += (size_t)n;
-        conn->last_activity = time(NULL);
-    }
+    conn->received += (size_t)n;
+    conn->buffer[conn->received] = '\0';
+    conn->last_activity = time(NULL);
+    return frame_status(conn);
+}
 
-    if (conn->received < 4)
-    {
-        return 0;
-    }
-
-    if (conn->expected == 0)
-    {
-        uint32_t network_length = 0;
-        memcpy(&network_length, conn->buffer, 4);
-        uint32_t payload_length = ntohl(network_length);
-
-        if (payload_length > NETWORK_MAX_MESSAGE_SIZE)
-        {
-            return -1;
-        }
-
-        conn->expected = 4 + (size_t)payload_length;
-    }
-
-    if (conn->received < conn->expected)
+int pool_copy_payload(const struct Connection *conn, char *out, size_t capacity)
+{
+    if (conn == NULL || out == NULL || conn->expected < 4 ||
+        conn->expected > conn->received ||
+        conn->expected > 4 + NETWORK_MAX_MESSAGE_SIZE ||
+        capacity <= conn->expected - 4)
     {
         return 0;
     }
-
-    conn->buffer[conn->expected] = '\0';
+    size_t length = conn->expected - 4;
+    memcpy(out, conn->buffer + 4, length);
+    out[length] = '\0';
     return 1;
 }
 
@@ -458,8 +459,10 @@ int pool_build_pollfds(struct ConnectionPool *pool,
 
         short events = POLLIN;
 
-        if (pool->conns[i].send_offset <
-            pool->conns[i].send_length)
+        if (pool->conns[i].send_offset < pool->conns[i].send_length ||
+            (!pool->conns[i].closing_after_flush &&
+             pool->conns[i].expected != 0 &&
+             pool->conns[i].received >= pool->conns[i].expected))
         {
             events |= POLLOUT;
         }

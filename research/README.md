@@ -1,0 +1,42 @@
+# IDR heterogeneous-runtime research track (work in progress)
+
+**Working title:** Cost-Aware Online Task Placement in a Durable Heterogeneous CPU–GPU Runtime
+
+**Research question:** For a stream of independent, dual-implementation tasks, can an online policy that estimates queue delay, compute time, and transfer time reduce end-to-end completion time relative to simpler placement policies without weakening the existing durable task semantics?
+
+This is an engineering/research proposal, not a published paper or a demonstrated GPU runtime. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty must be established with a much more comprehensive literature review and measured experiments. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
+
+## Milestone 0: correctness and experimental API
+
+Baseline: `5b0345a210f619731455bfa80de52f2d4cf810fe` (IDR v0.8.0).
+
+- Fix nonblocking receive handling (signed return values), buffered frame preservation, and inactive-slot accounting; test pipeline framing.
+- Preserve FIFO among equally prioritized work when a later higher-priority task is removed; test both scheduler paths with a wrapped queue and minimum integer priority.
+- `src/device_inventory.*`: report the host's online logical CPU count and reported physical RAM, not current allocatable resources. A separate explicitly synthetic fixture describes a mock CPU and GPU. No CUDA/Level Zero device detection yet.
+- `src/device_cost.*`: pure earliest-estimated-finish selector with queue, execution, and transfer estimates supplied by the caller. It is **not connected to the production scheduler**, and the mock GPU never executes a kernel. Eligibility is a caller precondition; resource reservation is not implemented in this module.
+- `paper/main.tex`: working manuscript with hypothesis, prior work, design, methodology, and empty results; no fabricated numbers.
+
+```sh
+make -j2 all
+make test-connection-pool test-scheduler-order test-device
+./build/idr-devices
+./build/idr-devices --mock
+```
+
+The inventory CLI reports JSON. Online CPUs and physical memory can be outside a process's cpuset/cgroup allocation; never use these reported totals for admission without further checks. `--mock` is a synthetic test fixture independent of local hardware.
+
+```sh
+cd research/paper
+latexmk -pdf -outdir=build main.tex
+```
+
+## Roadmap / exit criteria
+
+1. **M0 — foundation:** focused tests pass; maintain compatibility with existing CPU runtime; document assumptions.
+2. **M1 — simulation:** deterministic event simulator using the same C policy or validated equivalent; compare fixed policies and verify metrics against hand-computable traces.
+3. **M2 — executable workloads:** named, versioned CPU and accelerator implementations of vector addition, reduction, and matrix multiplication; compare numerical output with reference, record timing components; add resource-safe device registration and capability negotiation. Intel Arc via an optional backend only if supported; CUDA via optional native backend on actual NVIDIA hardware. Never silently substitute a CPU implementation for GPU evidence.
+4. **M3 — online prediction:** per-workload, input-size bucket and device estimates; calibration/warmup, feedback updates and cold-start policy. Integrate into IDR's worker-pull model with explicit reservations, compatibility, protocol versions, WAL/retry invariants and observability. Run ablations and recovery tests.
+5. **M4 — evaluation:** preregister configuration, gather raw traces and reproducible figures; compare baselines with identical inputs and hardware; record negative results; validate CUDA on a real NVIDIA GPU before claiming NVIDIA support.
+6. **M5 — manuscript:** complete literature review, review methods with a faculty mentor, write only evidence-supported results, release reproducible artifact, choose target venue after evaluation.
+
+Not part of M0: a release tag, CUDA integration, novel scheduling claims, benchmark performance claims, HA correctness proof, or production readiness.
