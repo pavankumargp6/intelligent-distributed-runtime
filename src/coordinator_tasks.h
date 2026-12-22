@@ -176,7 +176,7 @@ void coordinator_record_completed_at(struct InFlightTable *table,
                                      int state,
                                      time_t completed_at);
 
-int coordinator_lookup_completed(struct InFlightTable *table,
+int coordinator_lookup_completed(const struct InFlightTable *table,
                                  int task_id,
                                  int *worker_id,
                                  int *exit_status,
@@ -200,6 +200,9 @@ int coordinator_history_get_by_index(const struct TaskHistory *history,
 void coordinator_history_expire(struct InFlightTable *table,
                                 time_t now);
 
+struct Runtime;
+struct TaskManager;
+struct WorkerPool;
 int coordinator_handshake_handler(struct Runtime *runtime,
                                   struct TaskManager *task_manager,
                                   struct WorkerPool *worker_pool,

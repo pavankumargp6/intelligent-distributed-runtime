@@ -284,7 +284,7 @@ static int handle_worker_message(
     /*
      * Extract identity for replay cache and per-identity secrets.
      */
-    char identity[64];
+    char identity[64 + sizeof("client:") - 1];
     if (is_worker_message)
     {
         /* Extract worker_id from the message type */

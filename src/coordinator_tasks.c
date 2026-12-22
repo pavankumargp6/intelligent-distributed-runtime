@@ -19,37 +19,6 @@
 #define DEFAULT_RESULT_RETENTION_COUNT 100000u
 #define DEFAULT_RESULT_RETENTION_SECONDS (7 * 24 * 60 * 60)
 
-static size_t env_size(const char *name, size_t fallback,
-                       size_t minimum, size_t maximum)
-{
-    const char *value = getenv(name);
-
-    if (value == NULL || value[0] == '\0')
-    {
-        return fallback;
-    }
-
-    char *end = NULL;
-    unsigned long long parsed = strtoull(value, &end, 10);
-
-    if (end == value || (end != NULL && *end != '\0'))
-    {
-        return fallback;
-    }
-
-    if (parsed < minimum)
-    {
-        return minimum;
-    }
-
-    if (parsed > maximum)
-    {
-        return maximum;
-    }
-
-    return (size_t)parsed;
-}
-
 static size_t next_power_of_two(size_t value)
 {
     size_t result = 1;
@@ -649,7 +618,7 @@ void coordinator_record_completed(struct InFlightTable *table,
                                     time(NULL));
 }
 
-int coordinator_lookup_completed(struct InFlightTable *table,
+int coordinator_lookup_completed(const struct InFlightTable *table,
                                  int task_id,
                                  int *worker_id,
                                  int *exit_status,
