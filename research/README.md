@@ -30,10 +30,22 @@ cd research/paper
 latexmk -pdf -outdir=build main.tex
 ```
 
+## Milestone 1: reproducible simulation
+
+- Phase 1A: original synthetic pilot (900 runs, 9 million placements).
+- Phase 1B: four lane configurations, three trace lengths, five workloads,
+  six placement policies and 30 matched seeds (10,800 runs; 399.6 million
+  synthetic placements). See the [experimental protocol](simulator/phase1b-protocol.md)
+  and [complete aggregate results](results/phase1b/README.md). The actual
+  adaptive-versus-static comparison includes both improvements and regressions;
+  this is exploratory simulation, not a GPU performance claim.
+- Run `make test-simulator` for fast correctness tests, or
+  `python3 research/simulator/sweep.py` for the full experiment.
+
 ## Roadmap / exit criteria
 
 1. **M0 — foundation:** focused tests pass; maintain compatibility with existing CPU runtime; document assumptions.
-2. **M1 — simulation:** deterministic event simulator using the same C policy or validated equivalent; compare fixed policies and verify metrics against hand-computable traces.
+2. **M1 — simulation (Phase 1A/1B implemented):** deterministic event simulator using the same C policy or validated equivalent; compare fixed policies and verify metrics against hand-computable traces.
 3. **M2 — executable workloads:** named, versioned CPU and accelerator implementations of vector addition, reduction, and matrix multiplication; compare numerical output with reference, record timing components; add resource-safe device registration and capability negotiation. Intel Arc via an optional backend only if supported; CUDA via optional native backend on actual NVIDIA hardware. Never silently substitute a CPU implementation for GPU evidence.
 4. **M3 — online prediction:** per-workload, input-size bucket and device estimates; calibration/warmup, feedback updates and cold-start policy. Integrate into IDR's worker-pull model with explicit reservations, compatibility, protocol versions, WAL/retry invariants and observability. Run ablations and recovery tests.
 5. **M4 — evaluation:** preregister configuration, gather raw traces and reproducible figures; compare baselines with identical inputs and hardware; record negative results; validate CUDA on a real NVIDIA GPU before claiming NVIDIA support.

@@ -1,6 +1,7 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath}
+\usepackage{graphicx}
 \usepackage[hidelinks]{hyperref}
 \title{Cost-Aware Online Task Placement in a Durable Heterogeneous CPU--GPU Runtime\\\large Working research proposal}
 \author{Pavan Kumar G P \\ BMS Institute of Technology and Management, Bengaluru}
@@ -8,7 +9,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. GPU execution, integration, benchmark results, and novelty assessment remain future work; no performance claim is made in this draft.
+Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. These synthetic results motivate further ablations rather than establish physical speedup or novelty. GPU execution and runtime integration remain future work.
 \end{abstract}
 
 \section{Introduction}
@@ -25,10 +26,10 @@ For task $j$ and a feasible device $d$, the initial cost model estimates the del
 \begin{equation}
   \widehat{T}_{j,d} = \widehat{Q}_{d} + \widehat{C}_{j,d} + \widehat{X}_{j,d},
 \end{equation}
-where $\widehat{Q}$ is waiting time, $\widehat{C}$ is execution time, and $\widehat{X}$ is non-overlapping transfer/setup time. The current isolated selector minimizes this quantity over the caller-provided feasible candidate set, using deterministic ties and rejecting overflow. It does not estimate costs itself, reserve resources, or execute tasks. Later experiments will evaluate adaptive updates from prior completions, cold-start calibration, and errors due to concurrent operations. A full implementation must negotiate task compatibility, memory availability and worker-pull reservations before dispatch.
+where $\widehat{Q}$ is waiting time, $\widehat{C}$ is execution time, and $\widehat{X}$ is non-overlapping transfer/setup time. The current isolated selector minimizes this quantity over the caller-provided feasible candidate set, using deterministic ties and rejecting overflow. It does not estimate costs itself, reserve resources, or execute tasks. The simulator evaluates completion-only EWMA updates from prior completions; cold-start calibration and errors due to concurrent physical operations remain future experiments. A full implementation must negotiate task compatibility, memory availability and worker-pull reservations before dispatch.
 
 \section{Experimental methodology}
-The synthetic pilot uses one serial CPU lane and one serial GPU lane. We compare round-robin, random, shortest queue, GPU preference, static earliest finish and completion-driven adaptive earliest finish. For each of five synthetic workloads, we pair 30 seeds across policies with 10,000 arrivals per trace. The pilot contrast is adaptive minus static 95th-percentile latency per seed. These fixtures do not measure hardware performance.
+The synthetic pilot uses one serial CPU lane and one serial GPU lane. We compare round-robin, random, shortest queue, GPU preference, static earliest finish and completion-driven adaptive earliest finish. For each of five synthetic workloads, we pair 30 seeds across policies with 10,000 arrivals per trace. The pilot contrast is adaptive minus static 95th-percentile latency per seed. These fixtures do not measure hardware performance. Phase 1B varies the abstract lane configuration (1 CPU/1 GPU, 4/1, 1/4, and 2/2), trace lengths (1,000, 10,000, and 100,000 jobs), and five workload types, using 30 matched new seeds (1001--1030) and the same six policies. CPU and GPU lanes are serial and transfers do not overlap with computation. The queue model uses the sum of frozen dispatch-time service predictions for outstanding jobs, subtracting observed elapsed head time up to its predicted duration; actual future completion times are hidden from the chooser. Adaptive EFT updates type/class compute estimates after completions with EWMA weight 0.25. Static and adaptive EFT share the same queue model. This differs from the original pilot estimator; results are not directly numerically comparable. The trace, code and raw-data hashes permit reproduction.
 \textbf{Questions.} How does the policy affect completion latency and throughput? When do transfer costs or queueing alter the preferred device? What overhead and failure-mode changes accompany integration with durable dispatch?
 
 \textbf{Baselines.} CPU-only and GPU-only where compatible, FIFO first-fit, round-robin, GPU-preferred, compute-only, queue+compute, and static queue+compute+transfer. These comparisons isolate the effects of cost terms and future feedback. HEFT is not claimed to be implemented because our initial scope does not include DAG dependencies.
@@ -37,11 +38,29 @@ The synthetic pilot uses one serial CPU lane and one serial GPU lane. We compare
 
 \textbf{Metrics.} Client-observed mean and tail completion latency, throughput, makespan, placement decision time, prediction error, transfer costs, and task failure or unknown outcomes. Compare per-run paired differences and report uncertainty using independent replicate runs. Assess failures under worker loss, timeout and retry without implying exactly-once execution.
 
-\section{Results (pending)}
-No benchmark results have been collected. The initial tests check framing, scheduler order, inventory provenance, cost ranking, tie-breaking, ineligible candidates and overflowing estimates. These correctness checks do not establish performance or GPU capability.
+\section{Exploratory simulation results}
+The Phase 1B matrix contains 10,800 runs and 399.6 million simulated placements. Across the 60 workload/configuration/size cells (30 paired seeds each), adaptive EFT reduces the mean paired P95 percentage change in 19 cells and increases it in 41. The marginal 95\% paired Student-$t$ intervals are entirely negative in 12 cells, entirely positive in 27, and include zero in 21. They are exploratory and unadjusted for multiple comparisons; the cells share seeds and trace prefixes. The largest improvement is $-0.66\%$ (4 CPU/1 GPU lanes, 1,000 transfer-heavy jobs), while the largest regression is $+4.36\%$ (1 CPU/4 GPU lanes, 100,000 CPU-favored jobs). Figure~\ref{fig:heatmap} reports all 20 cells at the largest trace size.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/phase1b-adaptive-heatmap.pdf}
+\caption{Mean paired simulated P95 percentage change, adaptive minus static EFT. Negative values favor adaptation. Asterisks indicate marginal 95\% intervals excluding zero, not multiplicity-adjusted inference. All values use 30 paired seeds.}
+\label{fig:heatmap}
+\end{figure}
+
+The adaptive policy has lower mean absolute selected-lane wait prediction error in 54 cells, of which 35 still show increased P95. This suggests a useful follow-up question about when improved prediction translates to better placement, not a causal explanation: the chosen jobs/devices can differ across policies. Figure~\ref{fig:scaling} shows that some simple policies accumulate substantial waiting time under saturated synthetic loads. We will investigate queue-model ablations, calibration, exploration, and confidence-aware placement on a separately fixed experiment grid. These results do not support a general adaptive advantage.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/phase1b-mixed-scaling.pdf}
+\caption{Mean per-run P95 latency for the mixed workload over three trace sizes and four lane configurations. Axes are logarithmic. Overlapping curves remain distinct policies; this is a synthetic simulation, not physical GPU execution.}
+\label{fig:scaling}
+\end{figure}
+
+All per-cell summaries and reproduction instructions accompany the source. The simulations do not measure network, kernel, durability, or real scheduling overhead. The tested runtime correctness and simulated placement results are separate forms of evidence.
 
 \section{Threats to validity and limitations}
-Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
+Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 
 \section{Conclusion (provisional)}
 This research track provides an incremental path from a durable CPU task engine toward evaluating heterogeneous online placement. Whether the proposed cost terms or adaptive estimates improve performance, and whether the resulting work is novel, remain open empirical and literature-review questions.

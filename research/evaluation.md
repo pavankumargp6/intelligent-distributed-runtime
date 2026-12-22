@@ -1,6 +1,6 @@
-# Planned experiment protocol (not yet executed)
+# Research evaluation protocol
 
-Version 0 — design to freeze before collecting confirmatory results.
+Version 0 — initial design for physical and confirmatory experiments. For the executed exploratory synthetic sweeps, see [Phase 1B protocol](simulator/phase1b-protocol.md) and [results](results/phase1b/README.md). Those are not confirmatory or physical measurements.
 
 ## Research questions
 
