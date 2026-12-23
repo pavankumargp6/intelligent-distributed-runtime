@@ -1,0 +1,6 @@
+$ /usr/bin/python3 research/workloads/benchmark.py --backend cuda --binary build/idr-workload-cuda --cpu-reference build/idr-workload --cuda-device 0 --output /tmp/idr-phase3b-8cr9kvne/evidence/cuda
+PASS: CLI bounds, exact verification, odd sizes, deterministic digests, unavailable/invalid rows
+Completed vadd (90 verified samples)
+Completed reduce (180 verified samples)
+Completed matmul (270 verified samples)
+PASS: 270 verified native cuda measurements; SHA-256 d2eb7a26f907eaa74ec0325eee442c20da03f1c69cc0404fc4cee68719afc129

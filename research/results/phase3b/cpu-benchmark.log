@@ -1,0 +1,6 @@
+$ /usr/bin/python3 research/workloads/benchmark.py --backend cpu --binary build/idr-workload --output /tmp/idr-phase3b-8cr9kvne/evidence/cpu
+PASS: CLI bounds, exact verification, odd sizes, deterministic digests, unavailable/invalid rows
+Completed vadd (90 verified samples)
+Completed reduce (180 verified samples)
+Completed matmul (270 verified samples)
+PASS: 270 verified native cpu measurements; SHA-256 24c80cdc527983dabd00d499dd85abc2c59cc3d0b7e9158f1bcf01e26428cc91

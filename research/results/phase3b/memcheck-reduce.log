@@ -1,0 +1,4 @@
+$ compute-sanitizer --tool memcheck --error-exitcode 99 /tmp/idr-phase3b-8cr9kvne/idr/build/idr-workload-cuda cuda reduce 65537 3001 0 1 0
+========= COMPUTE-SANITIZER
+{"contract":1,"mode":"native","backend":"cuda","workload":"reduce","size":65537,"seed":3001,"repeat":0,"device":0,"input_bytes":262148,"output_bytes":8,"verified":true,"digest":"78f7a75ec19ce93d","setup_ns":230296670,"h2d_ns":141053,"compute_ns":1545696,"d2h_ns":117154,"total_ns":1822481}
+========= ERROR SUMMARY: 0 errors

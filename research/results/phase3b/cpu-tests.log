@@ -1,0 +1,7 @@
+$ make -j2 test-workloads
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads research/workloads/workload_main.c research/workloads/workload_cpu.c research/workloads/workload_cuda_stub.c -o build/idr-workload
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads tests/workload_test.c research/workloads/workload_cpu.c -o build/workload-test
+build/workload-test
+PASS: exact known answers, corruption detection, odd sizes, bounds, deterministic digests
+python3 research/workloads/benchmark.py --binary build/idr-workload --smoke
+PASS: CLI bounds, exact verification, odd sizes, deterministic digests, unavailable/invalid rows

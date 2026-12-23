@@ -4,7 +4,7 @@
 
 **Research question:** For a stream of independent, dual-implementation tasks, can an online policy that estimates queue delay, compute time, and transfer time reduce end-to-end completion time relative to simpler placement policies without weakening the existing durable task semantics?
 
-This is an engineering/research proposal, not a published paper or a demonstrated GPU runtime. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty must be established with a much more comprehensive literature review and measured experiments. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
+This is an engineering/research proposal, not a published paper or a validated production GPU scheduler. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty must be established with a much more comprehensive literature review and measured experiments. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
 
 ## Milestone 0: correctness and experimental API
 
@@ -60,16 +60,40 @@ latexmk -pdf -outdir=build main.tex
   the authenticated IDR coordinator/worker process path with matching results.
 - [Build and benchmark instructions](workloads/README.md).
   `make test-workloads` requires no accelerator; `make test-workloads-cuda`
-  requires the CUDA toolkit and actual NVIDIA hardware. CUDA code has not been
-  compiled or run in our evaluation workspace. No GPU timings are claimed.
+  requires the CUDA toolkit and actual NVIDIA hardware. The later Phase 3B
+  experiment validates the published implementation on a Tesla T4.
 - Next: validate CUDA on a physical device, measure transfer and kernel timing,
   then negotiate worker capabilities and resource reservations.
+
+## Milestone 3B: physical NVIDIA GPU pilot
+
+- [Raw and aggregate results](results/phase3b/README.md): 270 CPU and 270
+  CUDA measurements on a single Colab host (Tesla T4, CUDA 13.0).
+- All 270 matched CPU/CUDA output digests agreed; three Compute Sanitizer
+  memcheck cases found zero errors.
+- Median paired total-time speedup of 16.90x for 256x256 matrix multiply;
+  CPU faster for every tested vector-add and reduction size. Exploratory,
+  single-host serial CPU baseline, not distributed throughput.
+
+## Milestone 4A: explicit CUDA worker capability
+
+- Versioned opt-in dedicated CUDA workers probe a real device before
+  registering; ordinary CPU workers never claim the reserved CUDA workload
+  family. Matching uses explicit workload paths and one dedicated slot.
+- [Physical integration evidence](results/phase4a/README.md): authenticated
+  loopback on Tesla T4 completed one CPU and two CUDA jobs on compatible
+  workers; both CUDA result digests matched the CPU reference.
+- [Routing contract and reproduction](workloads/routing.md). CPU-only
+  negative tests reject an unavailable CUDA backend. This is not yet
+  an automatic placement policy or a GPU-isolated multi-host benchmark.
+- Next: per-workload/device calibration, measured end-to-end latency,
+  estimated versus observed costs, and CUDA-specific fault/retry tests.
 
 ## Roadmap / exit criteria
 
 1. **M0 — foundation:** focused tests pass; maintain compatibility with existing CPU runtime; document assumptions.
 2. **M1 — simulation (Phase 1A/1B implemented):** deterministic event simulator using the same C policy or validated equivalent; compare fixed policies and verify metrics against hand-computable traces.
-3. **M2 — executable workloads (CPU pilot implemented, CUDA validation pending):** named, versioned CPU and accelerator implementations of vector addition, reduction, and matrix multiplication; compare numerical output with reference, record timing components; add resource-safe device registration and capability negotiation. Intel Arc via an optional backend only if supported; CUDA via optional native backend on actual NVIDIA hardware. Never silently substitute a CPU implementation for GPU evidence.
+3. **M2 — executable workloads (paired native CPU/CUDA pilot implemented):** named, versioned CPU and accelerator implementations of vector addition, reduction, and matrix multiplication; compare numerical output with reference, record timing components; add resource-safe device registration and capability negotiation. Intel Arc via an optional backend only if supported; CUDA via optional native backend on actual NVIDIA hardware. Never silently substitute a CPU implementation for GPU evidence.
 4. **M3 — online prediction:** per-workload, input-size bucket and device estimates; calibration/warmup, feedback updates and cold-start policy. Integrate into IDR's worker-pull model with explicit reservations, compatibility, protocol versions, WAL/retry invariants and observability. Run ablations and recovery tests.
 5. **M4 — evaluation:** preregister configuration, gather raw traces and reproducible figures; compare baselines with identical inputs and hardware; record negative results; validate CUDA on a real NVIDIA GPU before claiming NVIDIA support.
 6. **M5 — manuscript:** complete literature review, review methods with a faculty mentor, write only evidence-supported results, release reproducible artifact, choose target venue after evaluation.

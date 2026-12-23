@@ -1,0 +1,52 @@
+RUN nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
+name, driver_version, memory.total [MiB]
+Tesla T4, 580.82.07, 15360 MiB
+
+RUN git clone --single-branch --branch research/heterogeneous-runtime-v0.9 https://github.com/pavankumargp6/intelligent-distributed-runtime.git /tmp/idr-phase4a-nfvaoduu/idr
+Cloning into '/tmp/idr-phase4a-nfvaoduu/idr'...
+
+RUN git checkout --detach 3acccacf93fea5de30833b650354407845d62116
+HEAD is now at 3acccac Add verified native workloads and optional CUDA execution backend
+
+RUN git apply --check /tmp/idr-phase4a-nfvaoduu/phase4a.diff
+
+RUN git apply /tmp/idr-phase4a-nfvaoduu/phase4a.diff
+
+RUN make -j2 test-cuda-routing test-cuda-routing-native CUDA_ARCH=-arch=native
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" -Werror tests/cuda_routing_test.c src/scheduler.c src/task_queue.c \
+    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+    src/worker_registration.c src/log.c -o build/cuda_routing_test
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/log.c src/wal.c src/recovery.c src/metrics_json.c src/metrics_http.c src/config.c src/ha.c src/ha_config.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/runtime_server_main.c src/runtime_server.c src/runtime.c src/worker_registry.c src/task_manager.c src/task_queue.c src/scheduler.c src/worker_pool.c src/worker.c src/worker_resources.c src/process_info.c src/cpu_monitor.c src/task_executor.c src/task_metrics.c src/runtime_stats.c src/worker_registration.c src/coordinator_tasks.c src/coordinator_handlers.c src/connection_pool.c  -o build/runtime_server
+build/cuda_routing_test
+PASS: versioned CUDA registration, strict rejection, legacy CPU downgrade only on explicit registration
+PASS: global and pull routing, priority/FIFO, dedicated capacity, unavailable worker and re-registration
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/log.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/worker_agent.c src/worker.c src/worker_resources.c src/process_info.c src/cpu_monitor.c src/worker_registration.c src/worker_registration_client.c src/worker_task_client.c src/worker_connection.c src/task_executor.c src/task_metrics.c  -o build/worker_agent
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_submit.c src/client_connection.c  -o build/client_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_persistent_submit.c src/client_connection.c  -o build/client_persistent_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_query.c  -o build/client_query
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_status.c  -o build/client_status
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c src/wal.c src/idrctl.c src/client_connection.c  -o build/idrctl
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" tests/raw_submit.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c  src/log.c -o build/raw_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  tests/client_metrics.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c  src/log.c  -o build/client_metrics
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" src/idr_devices.c src/device_inventory.c -o build/idr-devices
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads research/workloads/workload_main.c research/workloads/workload_cpu.c research/workloads/workload_cuda_stub.c -o build/idr-workload
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_main.c -o build/workload_main.o
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_cpu.c -o build/workload_cpu.o
+
+Build complete:
+  build/runtime_server
+  build/worker_agent
+  build/client_submit
+  build/client_persistent_submit
+  build/client_query
+  build/client_status
+  build/idrctl
+  build/idr-devices (experimental)
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu build/workload_main.o build/workload_cpu.o -o build/idr-workload-cuda
+python3 research/workloads/cuda_routing_smoke.py --build build --cuda
+{"backend": "cuda", "cpu_tasks": 1, "digests": {"matmul": "7800220dd961e814", "vadd": "523f446ec3dd2243"}, "gpu_tasks": 2, "mode": "native", "runtime": "authenticated_loopback"}
+PASS: CPU and real CUDA dedicated workers completed compatible tasks; exact CPU/CUDA digests matched
+
+PHASE4A_NATIVE_ROUTING_PASSED
+PATCH_SHA256 5c0da165380be837d9aed3d2a81f00d7bfbae28098216dca4926487b9c083007
+

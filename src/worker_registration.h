@@ -6,7 +6,7 @@
 /*
  * Maximum size of a worker registration message.
  */
-#define WORKER_REGISTRATION_MESSAGE_SIZE 256
+#define WORKER_REGISTRATION_MESSAGE_SIZE 512
 
 /*
  * Build a registration message for a worker.

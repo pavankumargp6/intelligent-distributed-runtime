@@ -231,7 +231,7 @@ int worker_register(struct WorkerConnection *conn,
         return 0;
     }
 
-    return strcmp(verified, "REGISTER_ACK") == 0;
+    return strcmp(verified, worker->cuda_workload_path[0] ? "REGISTER_ACK|CUDA_V1" : "REGISTER_ACK") == 0;
 }
 
 int worker_heartbeat(struct WorkerConnection *conn,

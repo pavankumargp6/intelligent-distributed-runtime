@@ -1,0 +1,242 @@
+{
+  "commit": "3acccacf93fea5de30833b650354407845d62116",
+  "tree": "a081794dda59c54ae9027f404f6893c87fec082d",
+  "device": {
+    "backend": "cuda",
+    "mode": "native",
+    "device": 0,
+    "name": "Tesla T4",
+    "memory_bytes": 15637086208,
+    "compute_capability": "7.5",
+    "driver_version": 13000,
+    "runtime_version": 13000
+  },
+  "samples_per_backend": 270,
+  "matched_digests": 270,
+  "cells": [
+    {
+      "workload": "vadd",
+      "size": 1024,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        199.5,
+        226.0,
+        231.0
+      ],
+      "cuda_process_medians_ns": [
+        37294.5,
+        46873.5,
+        37208.0
+      ],
+      "cpu_total_median_ns": 226.0,
+      "cuda_total_median_ns": 37294.5,
+      "median_paired_cpu_over_cuda": 0.005349314242046414,
+      "min_paired_cpu_over_cuda": 0.004821487620937204,
+      "max_paired_cpu_over_cuda": 0.006208342291980219
+    },
+    {
+      "workload": "vadd",
+      "size": 65536,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        21735.5,
+        15776.5,
+        19235.0
+      ],
+      "cuda_process_medians_ns": [
+        269803.5,
+        284776.0,
+        256763.0
+      ],
+      "cpu_total_median_ns": 19235.0,
+      "cuda_total_median_ns": 269803.5,
+      "median_paired_cpu_over_cuda": 0.07491344157842057,
+      "min_paired_cpu_over_cuda": 0.05539968255751889,
+      "max_paired_cpu_over_cuda": 0.08056048198040426
+    },
+    {
+      "workload": "vadd",
+      "size": 1048576,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        719556.5,
+        869362.0,
+        737364.5
+      ],
+      "cuda_process_medians_ns": [
+        2612453.5,
+        2588475.0,
+        2653423.5
+      ],
+      "cpu_total_median_ns": 737364.5,
+      "cuda_total_median_ns": 2612453.5,
+      "median_paired_cpu_over_cuda": 0.2778917500353788,
+      "min_paired_cpu_over_cuda": 0.2754332278067342,
+      "max_paired_cpu_over_cuda": 0.33585875853543107
+    },
+    {
+      "workload": "reduce",
+      "size": 1024,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        202.0,
+        228.0,
+        195.5
+      ],
+      "cuda_process_medians_ns": [
+        33599.0,
+        34405.5,
+        31511.0
+      ],
+      "cpu_total_median_ns": 202.0,
+      "cuda_total_median_ns": 33599.0,
+      "median_paired_cpu_over_cuda": 0.0062041826663704735,
+      "min_paired_cpu_over_cuda": 0.006012083692967052,
+      "max_paired_cpu_over_cuda": 0.0066268474517155685
+    },
+    {
+      "workload": "reduce",
+      "size": 65536,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        12547.5,
+        10538.0,
+        12533.0
+      ],
+      "cuda_process_medians_ns": [
+        107521.0,
+        107151.0,
+        110995.5
+      ],
+      "cpu_total_median_ns": 12533.0,
+      "cuda_total_median_ns": 107521.0,
+      "median_paired_cpu_over_cuda": 0.112914487524269,
+      "min_paired_cpu_over_cuda": 0.09834719228005338,
+      "max_paired_cpu_over_cuda": 0.11669813338789632
+    },
+    {
+      "workload": "reduce",
+      "size": 1048576,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        233679.0,
+        218289.5,
+        226130.0
+      ],
+      "cuda_process_medians_ns": [
+        963419.5,
+        950497.5,
+        990889.5
+      ],
+      "cpu_total_median_ns": 226130.0,
+      "cuda_total_median_ns": 963419.5,
+      "median_paired_cpu_over_cuda": 0.22965815270424172,
+      "min_paired_cpu_over_cuda": 0.22820909899640676,
+      "max_paired_cpu_over_cuda": 0.24255166103654743
+    },
+    {
+      "workload": "matmul",
+      "size": 32,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        11023.5,
+        10329.0,
+        12246.0
+      ],
+      "cuda_process_medians_ns": [
+        37630.0,
+        37282.5,
+        40201.5
+      ],
+      "cpu_total_median_ns": 11023.5,
+      "cuda_total_median_ns": 37630.0,
+      "median_paired_cpu_over_cuda": 0.29294445920807866,
+      "min_paired_cpu_over_cuda": 0.27704687185676924,
+      "max_paired_cpu_over_cuda": 0.3046154994216634
+    },
+    {
+      "workload": "matmul",
+      "size": 128,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        689460.5,
+        700038.0,
+        623453.0
+      ],
+      "cuda_process_medians_ns": [
+        112093.0,
+        111866.5,
+        111524.5
+      ],
+      "cpu_total_median_ns": 689460.5,
+      "cuda_total_median_ns": 111866.5,
+      "median_paired_cpu_over_cuda": 6.150789969043562,
+      "min_paired_cpu_over_cuda": 5.590278369326919,
+      "max_paired_cpu_over_cuda": 6.257798357864061
+    },
+    {
+      "workload": "matmul",
+      "size": 256,
+      "seed_order": [
+        3001,
+        3002,
+        3003
+      ],
+      "cpu_process_medians_ns": [
+        5021496.0,
+        5164872.0,
+        4764272.0
+      ],
+      "cuda_process_medians_ns": [
+        297203.0,
+        295971.0,
+        305381.0
+      ],
+      "cpu_total_median_ns": 5021496.0,
+      "cuda_total_median_ns": 297203.0,
+      "median_paired_cpu_over_cuda": 16.895845600481824,
+      "min_paired_cpu_over_cuda": 15.601075377970469,
+      "max_paired_cpu_over_cuda": 17.450601579208772
+    }
+  ],
+  "metric": "host total_ns including H2D/D2H",
+  "limitations": [
+    "One host, one GPU, serial C CPU baseline, 3 process medians per cell.",
+    "CPU and CUDA runs are sequential, not order-randomized.",
+    "Allocation/context startup, input/reference generation, validation and process startup excluded.",
+    "GPU event compute timing is not equivalent to end-to-end latency.",
+    "Not distributed scheduler throughput, not optimized library comparison, not confirmatory inference."
+  ]
+}

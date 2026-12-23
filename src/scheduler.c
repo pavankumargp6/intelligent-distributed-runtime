@@ -2,6 +2,7 @@
 #include <limits.h>
 
 #include "scheduler.h"
+#include "workload_routing.h"
 
 /*
  * Priority scheduling helper.
@@ -53,7 +54,8 @@ static int pick_task_by_priority(struct TaskManager *manager,
                 continue;
             }
 
-            if (task_fits_worker(candidate, &worker->resources) &&
+            if (idr_worker_task_compatible(worker, candidate) &&
+                task_fits_worker(candidate, &worker->resources) &&
                 worker_reserve_slot(registry, worker->id))
             {
                 /*
@@ -211,7 +213,8 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         int actual_index = (queue->front + i) % (int)queue->capacity;
         struct Task *candidate = &queue->tasks[actual_index];
 
-        if (task_fits_worker(candidate, &asking->resources))
+        if (idr_worker_task_compatible(asking, candidate) &&
+            task_fits_worker(candidate, &asking->resources))
         {
             if (best_index == -1 || candidate->priority > best_priority)
             {

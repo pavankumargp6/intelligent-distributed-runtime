@@ -1,0 +1,8 @@
+{
+  "phase": "3B",
+  "commit": "3acccacf93fea5de30833b650354407845d62116",
+  "tree": "a081794dda59c54ae9027f404f6893c87fec082d",
+  "status": "PASSED",
+  "gpu_validation": true,
+  "compute_sanitizer": "passed_3_odd_size_cases"
+}

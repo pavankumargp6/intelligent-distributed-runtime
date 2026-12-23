@@ -1,0 +1,75 @@
+{
+  "mode": "native",
+  "backend": "cpu",
+  "device": {
+    "backend": "cpu",
+    "mode": "native",
+    "threads": 1
+  },
+  "host": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu_model": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "logical_cpus_reported": 2,
+    "affinity_cpus": 2,
+    "cgroup_cpu_max": "max 100000",
+    "cgroup_memory_max": "max"
+  },
+  "base_commit": "3acccacf93fea5de30833b650354407845d62116",
+  "source_sha256": {
+    "research/workloads/workload.h": "ed1f9e04080b4d05cdabf6d53278de026d08c19a1fb8233cbc8961f2da2ad22a",
+    "research/workloads/workload_cpu.c": "75a63e3db1947457898c968fe0f2b1920798c9d1bf7e7540824d99219c3f2466",
+    "research/workloads/workload_main.c": "b0127f6f31021453471236da29c6a088bde6f875976cc176853db6c6f4bdc13e",
+    "research/workloads/workload_cuda_stub.c": "ca551b08440b1618144a3518aa255262b9c29fcc43652d240c5743d9c35666f6",
+    "research/workloads/workload_cuda.cu": "47e23af9559e58dddde38beb6b530f2d78b62a76bc8329ae65bb6802ed020f81",
+    "research/workloads/benchmark.py": "a093302247b1eed6aa8b82c89c6584aedf55c387bab2d6abedcef8c05e19a8d5",
+    "research/workloads/protocol.md": "917ea6f1aee3161405e13876b401f218a2583fc6b3f5ed12762db01e36a501c3",
+    "tests/workload_test.c": "e66c3662125a9008ef457911b6f9ccaf0003efa736296353ef0e177e4bb96e6b",
+    "Makefile": "59f46b6a0d28d22007beaaa12b909eaa2ad89efbb3b88a3967ecd4f5c2defbca"
+  },
+  "binary_sha256": "900c5a29ecff9a43e30e57cdaa51b6c9d916a9f3d539514b510243ce29ff6cdf",
+  "cpu_reference_binary_sha256": null,
+  "cc_version_reported": [
+    "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "Copyright (C) 2023 Free Software Foundation, Inc.",
+    "This is free software; see the source for copying conditions.  There is NO",
+    "warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    ""
+  ],
+  "nvcc_version_reported": [
+    "nvcc: NVIDIA (R) Cuda compiler driver",
+    "Copyright (c) 2005-2025 NVIDIA Corporation",
+    "Built on Wed_Aug_20_01:58:59_PM_PDT_2025",
+    "Cuda compilation tools, release 13.0, V13.0.88",
+    "Build cuda_13.0.r13.0/compiler.36424714_0"
+  ],
+  "python": "3.13.18",
+  "sizes": {
+    "vadd": [
+      1024,
+      65536,
+      1048576
+    ],
+    "reduce": [
+      1024,
+      65536,
+      1048576
+    ],
+    "matmul": [
+      32,
+      128,
+      256
+    ]
+  },
+  "seeds": [
+    3001,
+    3002,
+    3003
+  ],
+  "warmups_per_process": 2,
+  "repeats_per_process": 10,
+  "processes": 27,
+  "samples": 270,
+  "raw_sha256": "24c80cdc527983dabd00d499dd85abc2c59cc3d0b7e9158f1bcf01e26428cc91",
+  "wall_seconds": 0.624
+}

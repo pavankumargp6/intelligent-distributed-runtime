@@ -6,6 +6,7 @@
 #include "runtime.h"
 #include "wire_fields.h"
 #include "scheduler.h"
+#include "workload_routing.h"
 #include "task_manager.h"
 #include "runtime_stats.h"
 #include "worker_registry.h"
@@ -460,6 +461,7 @@ static int reconcile_abandoned_task(struct Runtime *runtime,
 
         if (submit_task(runtime->task_manager, &task))
         {
+            worker_release_slot(&runtime->registry, worker_id);
             log_warn("task_requeued",
                      "Requeued idempotent task %d after %s "
                      "(attempt %d of %d)",
@@ -602,7 +604,7 @@ int coordinator_handle_submit(struct Runtime *runtime,
 
     struct Task task;
 
-    if (!parse_submit(message, &task))
+    if (!parse_submit(message, &task) || !idr_cuda_task_valid(&task))
     {
         log_warn("submit_invalid", "Invalid SUBMIT message.");
         pool_send_message(conn, "SUBMIT_REJECT");
@@ -814,6 +816,9 @@ int coordinator_handle_task_request(struct Runtime *runtime,
                            assign,
                            sizeof(assign)))
     {
+        worker_release_slot(&runtime->registry, selected->id);
+        task.assigned_worker_id = -1;
+        task.state = TASK_CREATED;
         log_error("assign_build_failed",
                   "Could not build TASK_ASSIGN for task %d.",
                   task.id);
@@ -840,6 +845,7 @@ int coordinator_handle_task_request(struct Runtime *runtime,
 
     if (!coordinator_record_inflight(table, &task, selected->id))
     {
+        worker_release_slot(&runtime->registry, selected->id);
         log_warn("inflight_full",
                  "In-flight table full; requeueing task %d.",
                  task.id);
@@ -856,6 +862,7 @@ int coordinator_handle_task_request(struct Runtime *runtime,
                                 task.attempt))
     {
         coordinator_take_inflight(table, task.id, NULL, NULL);
+        worker_release_slot(&runtime->registry, selected->id);
         task.assigned_worker_id = -1;
         task.state = TASK_CREATED;
         submit_task(runtime->task_manager, &task);

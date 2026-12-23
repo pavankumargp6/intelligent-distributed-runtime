@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 
 #include "worker.h"
+#include "workload_routing.h"
 #include "worker_connection.h"
 #include "worker_registration_client.h"
 #include "worker_task_client.h"
@@ -193,6 +194,30 @@ static void run_task_in_child(const struct Worker *worker,
     _exit(0);
 }
 
+/* Run the trusted, explicitly configured workload executable with its
+ * native CUDA probe. No shell, no CPU fallback, bounded startup wait.
+ * Called before installing the task-child reaper. */
+static int probe_cuda_worker(const char *path)
+{
+    if (!idr_cuda_path_valid(path) || access(path, X_OK) != 0) return 0;
+    pid_t pid = fork();
+    if (pid < 0) return 0;
+    if (pid == 0) {
+        execl(path, path, "--probe", "cuda", "0", (char *)NULL);
+        _exit(127);
+    }
+    for (unsigned i = 0; i < 200; ++i) {
+        int status;
+        pid_t done = waitpid(pid, &status, WNOHANG);
+        if (done == pid) return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+        if (done < 0 && errno != EINTR) return 0;
+        sleep_seconds(0.05);
+    }
+    (void)kill(pid, SIGKILL);
+    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -240,6 +265,24 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    struct Worker worker;
+
+    if (!initialize_worker(&worker, (int)parsed_id))
+    {
+        log_error("worker_init_failed", "Failed to initialize worker.");
+        return 1;
+    }
+
+    const char *cuda_path = getenv("IDR_CUDA_WORKLOAD_BINARY");
+    if (cuda_path != NULL && *cuda_path) {
+        if (!probe_cuda_worker(cuda_path)) {
+            log_error("cuda_capability_unavailable",
+                      "Configured CUDA v1 workload probe failed; refusing to register.");
+            return 1;
+        }
+        strcpy(worker.cuda_workload_path, cuda_path);
+    }
+
     /*
      * The worker agent forks one child per task. The SIGCHLD
      * handler reaps children as they exit and keeps
@@ -257,14 +300,6 @@ int main(int argc, char *argv[])
     if (sigaction(SIGCHLD, &child_action, NULL) != 0)
     {
         perror("sigaction");
-        return 1;
-    }
-
-    struct Worker worker;
-
-    if (!initialize_worker(&worker, (int)parsed_id))
-    {
-        log_error("worker_init_failed", "Failed to initialize worker.");
         return 1;
     }
 
@@ -289,6 +324,10 @@ int main(int argc, char *argv[])
         }
     }
 
+    if (worker.cuda_workload_path[0]) {
+        max_running_tasks = 1;
+        log_info("cuda_capability_ready", "Dedicated CUDA v1 worker, visible device 0, one slot.");
+    }
     double agent_interval = parse_agent_interval();
 
     printf("\n========================================\n");
@@ -326,6 +365,12 @@ int main(int argc, char *argv[])
     {
         if (!registered)
         {
+            /* A dedicated GPU agent must not reset its leased slot while
+             * a local task still runs, including after coordinator restart. */
+            if (worker.cuda_workload_path[0] && g_child_count > 0) {
+                sleep_seconds(0.1);
+                continue;
+            }
             log_info("worker_registering",
                      "Registering worker %d with runtime...",
                      worker.id);
@@ -422,6 +467,12 @@ int main(int argc, char *argv[])
         {
             log_debug("no_task", "No task available.");
             continue;
+        }
+
+        if (!idr_worker_task_compatible(&worker, &task)) {
+            log_error("incompatible_task", "Refusing incompatible assignment %d.", task.id);
+            worker_disconnect(&conn);
+            continue; /* No ACCEPT or execution; coordinator reaps. */
         }
 
         log_info("task_received",

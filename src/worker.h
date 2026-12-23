@@ -12,6 +12,10 @@ struct Worker
     int id;
 
     struct WorkerResources resources;
+
+    /* Empty for legacy CPU workers; otherwise trusted, probed CUDA v1
+     * executable path. This is a dedicated single-slot worker. */
+    char cuda_workload_path[TASK_COMMAND_SIZE];
 };
 
 /*

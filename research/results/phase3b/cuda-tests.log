@@ -1,0 +1,6 @@
+$ make -j2 test-workloads-cuda CUDA_ARCH=-arch=native
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_main.c -o build/workload_main.o
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_cpu.c -o build/workload_cpu.o
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu build/workload_main.o build/workload_cpu.o -o build/idr-workload-cuda
+python3 research/workloads/benchmark.py --binary build/idr-workload-cuda --cpu-reference build/idr-workload --backend cuda --smoke
+PASS: CLI bounds, exact verification, odd sizes, deterministic digests, unavailable/invalid rows

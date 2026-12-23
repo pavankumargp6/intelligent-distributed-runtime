@@ -509,6 +509,8 @@ static int handle_worker_message(
                  worker.resources.total_memory_mb,
                  running_tasks,
                  max_running_tasks);
+        if (worker.cuda_workload_path[0])
+            log_info("worker_cuda_capability", "Worker %d registered CUDA_V1, one dedicated slot.", worker.id);
         /* Milestone H.2: If this worker was already registered,
          * it means the old instance is gone (crashed or restarted).
          * Any tasks it was running are lost and must be failed
@@ -559,7 +561,7 @@ static int handle_worker_message(
         log_info("worker_registered",
                  "Worker registered with runtime. ✅");
 
-        if (!pool_send_message(conn, "REGISTER_ACK"))
+        if (!pool_send_message(conn, worker.cuda_workload_path[0] ? "REGISTER_ACK|CUDA_V1" : "REGISTER_ACK"))
         {
             log_warn("register_ack_failed",
                      "Failed to queue registration acknowledgement.");

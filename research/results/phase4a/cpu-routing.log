@@ -1,0 +1,12 @@
+
+Build complete:
+  build/runtime_server
+  build/worker_agent
+  build/client_submit
+  build/client_persistent_submit
+  build/client_query
+  build/client_status
+  build/idrctl
+  build/idr-devices (experimental)
+python3 research/workloads/cuda_routing_smoke.py --build build
+PASS: authenticated CPU job completed; both CUDA jobs stayed pending; invalid device and CPU-only CUDA probe rejected

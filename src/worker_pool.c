@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #include "worker_pool.h"
+#include "workload_routing.h"
 #include "runtime_limits.h"
 
 /*
@@ -134,7 +135,8 @@ int find_best_worker(struct WorkerPool *pool,
             continue;
         }
 
-        if (!task_fits_worker(task, &worker->resources)) {
+        if (!idr_worker_task_compatible(worker, task) ||
+            !task_fits_worker(task, &worker->resources)) {
             continue;
         }
 
