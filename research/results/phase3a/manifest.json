@@ -1,0 +1,69 @@
+{
+  "mode": "native",
+  "backend": "cpu",
+  "device": {
+    "backend": "cpu",
+    "mode": "native",
+    "threads": 1
+  },
+  "host": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "machine": "x86_64",
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "logical_cpus_reported": 9,
+    "affinity_cpus": 9,
+    "cgroup_cpu_max": null,
+    "cgroup_memory_max": null
+  },
+  "base_commit": "2dbcdf60e687402d6303520eaed1beae16abae8d",
+  "source_sha256": {
+    "research/workloads/workload.h": "ed1f9e04080b4d05cdabf6d53278de026d08c19a1fb8233cbc8961f2da2ad22a",
+    "research/workloads/workload_cpu.c": "75a63e3db1947457898c968fe0f2b1920798c9d1bf7e7540824d99219c3f2466",
+    "research/workloads/workload_main.c": "b0127f6f31021453471236da29c6a088bde6f875976cc176853db6c6f4bdc13e",
+    "research/workloads/workload_cuda_stub.c": "ca551b08440b1618144a3518aa255262b9c29fcc43652d240c5743d9c35666f6",
+    "research/workloads/workload_cuda.cu": "47e23af9559e58dddde38beb6b530f2d78b62a76bc8329ae65bb6802ed020f81",
+    "research/workloads/benchmark.py": "a093302247b1eed6aa8b82c89c6584aedf55c387bab2d6abedcef8c05e19a8d5",
+    "research/workloads/protocol.md": "917ea6f1aee3161405e13876b401f218a2583fc6b3f5ed12762db01e36a501c3",
+    "tests/workload_test.c": "e66c3662125a9008ef457911b6f9ccaf0003efa736296353ef0e177e4bb96e6b",
+    "Makefile": "59f46b6a0d28d22007beaaa12b909eaa2ad89efbb3b88a3967ecd4f5c2defbca"
+  },
+  "binary_sha256": "55a81af2f4b2d748f04fdeaba27a3c417bfa579d0e44b3e307ecc15786c3b64c",
+  "cpu_reference_binary_sha256": null,
+  "cc_version_reported": [
+    "cc (Debian 14.2.0-19) 14.2.0",
+    "Copyright (C) 2024 Free Software Foundation, Inc.",
+    "This is free software; see the source for copying conditions.  There is NO",
+    "warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    ""
+  ],
+  "nvcc_version_reported": null,
+  "python": "3.12.16",
+  "sizes": {
+    "vadd": [
+      1024,
+      65536,
+      1048576
+    ],
+    "reduce": [
+      1024,
+      65536,
+      1048576
+    ],
+    "matmul": [
+      32,
+      128,
+      256
+    ]
+  },
+  "seeds": [
+    3001,
+    3002,
+    3003
+  ],
+  "warmups_per_process": 2,
+  "repeats_per_process": 10,
+  "processes": 27,
+  "samples": 270,
+  "raw_sha256": "20ecd98c91c9897fed5d496a09032f5ae6cb853da8f9ff8dfc4a0f11972eeb77",
+  "wall_seconds": 0.582
+}

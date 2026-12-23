@@ -1,6 +1,6 @@
 # Research evaluation protocol
 
-Version 0 — initial design for physical and confirmatory experiments. For the executed exploratory synthetic sweeps, see [Phase 1B protocol](simulator/phase1b-protocol.md) and [results](results/phase1b/README.md). The follow-up [Phase 2 drift protocol](simulator/phase2-protocol.md) and [results](results/phase2/README.md) cover confidence-aware ablations. These studies are not confirmatory or physical measurements.
+Version 0 — initial design for physical and confirmatory experiments. For the executed exploratory synthetic sweeps, see [Phase 1B protocol](simulator/phase1b-protocol.md) and [results](results/phase1b/README.md). The follow-up [Phase 2 drift protocol](simulator/phase2-protocol.md) and [results](results/phase2/README.md) cover confidence-aware ablations. These simulation studies are not confirmatory or physical measurements. The [Phase 3A native CPU pilot](results/phase3a/README.md) has actual single-thread CPU timings and a separate worker execution smoke; CUDA hardware validation remains pending.
 
 ## Research questions
 
@@ -23,7 +23,7 @@ Version 0 — initial design for physical and confirmatory experiments. For the 
 
 ## Raw evidence convention (proposed)
 
-Each experiment directory contains `manifest.json` with commit, hardware and environment, configuration, backend mode (native or simulated), seeds, warmup, and run ID; `tasks.jsonl` contains task ID, workload, size, request/submission timestamp, status, assigned device, queue/compute/transfer estimates and measured values with explicit units and clock domains; `summary.json` and analysis scripts are derived from raw data. Store raw experiment artifacts separately if large. Synthetic datasets for Phase 1B and Phase 2 can be regenerated from their scripts; no physical accelerator measurement datasets exist yet.
+Each experiment directory contains `manifest.json` with commit, hardware and environment, configuration, backend mode (native or simulated), seeds, warmup, and run ID; `tasks.jsonl` contains task ID, workload, size, request/submission timestamp, status, assigned device, queue/compute/transfer estimates and measured values with explicit units and clock domains; `summary.json` and analysis scripts are derived from raw data. Store raw experiment artifacts separately if large. Synthetic datasets for Phase 1B and Phase 2 can be regenerated from their scripts; the Phase 3A native CPU raw dataset is recorded separately. No physical accelerator measurement datasets exist yet.
 
 ## Reliability / acceptance criteria
 

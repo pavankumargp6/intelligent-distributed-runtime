@@ -322,7 +322,42 @@ test-simulator:
 test-confidence:
 	python3 research/simulator/confidence.py --cc "$(CC)" --output "$(BUILD)/phase2-smoke" --smoke
 
-test: test-connection-pool test-scheduler-order test-device test-simulator test-confidence
+# Research-only executable workloads. CUDA is opt-in and never required by all/test.
+NVCC ?= nvcc
+CUDA_ARCH ?=
+WORKLOAD_CFLAGS = -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads
+WORKLOAD_DIR = research/workloads
+
+.PHONY: workloads workloads-cuda test-workloads test-workloads-cuda test-workloads-runtime
+workloads: $(BUILD)/idr-workload
+
+$(BUILD)/idr-workload: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload_cpu.c $(WORKLOAD_DIR)/workload_cuda_stub.c $(WORKLOAD_DIR)/workload.h
+	@mkdir -p $(BUILD)
+	$(CC) $(WORKLOAD_CFLAGS) $(filter %.c,$^) -o $@
+
+$(BUILD)/workload_main.o: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload.h
+	@mkdir -p $(BUILD)
+	$(CC) $(WORKLOAD_CFLAGS) -c $< -o $@
+
+$(BUILD)/workload_cpu.o: $(WORKLOAD_DIR)/workload_cpu.c $(WORKLOAD_DIR)/workload.h
+	@mkdir -p $(BUILD)
+	$(CC) $(WORKLOAD_CFLAGS) -c $< -o $@
+
+workloads-cuda: $(BUILD)/workload_main.o $(BUILD)/workload_cpu.o
+	$(NVCC) -std=c++14 -O3 $(CUDA_ARCH) -I$(WORKLOAD_DIR) $(WORKLOAD_DIR)/workload_cuda.cu $^ -o $(BUILD)/idr-workload-cuda
+
+test-workloads: workloads
+	$(CC) $(WORKLOAD_CFLAGS) tests/workload_test.c $(WORKLOAD_DIR)/workload_cpu.c -o $(BUILD)/workload-test
+	$(BUILD)/workload-test
+	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload --smoke
+
+test-workloads-runtime: all workloads
+	python3 $(WORKLOAD_DIR)/runtime_smoke.py --build $(BUILD)
+
+test-workloads-cuda: workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload-cuda --cpu-reference $(BUILD)/idr-workload --backend cuda --smoke
+
+test: test-connection-pool test-scheduler-order test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \

@@ -49,11 +49,27 @@ latexmk -pdf -outdir=build main.tex
 - See the [fixed exploratory protocol](simulator/phase2-protocol.md). Run `make test-confidence` for correctness or `python3 research/simulator/confidence.py` to reproduce the full sweep.
 - Next: named physical CPU/GPU workloads and calibrated estimates; no synthetic result is a CUDA benchmark.
 
+## Milestone 3A: named native workload execution
+
+- Three deterministic integer workloads (vector addition, reduction, square
+  matrix multiplication) with native C CPU and optional CUDA implementations.
+  Full exact numerical checks and stable result digests.
+- [Native CPU pilot](results/phase3a/README.md): 270 verified measured
+  repetitions (27 independent process launches, 9 scenario cells) on the
+  available Linux host. Three named workload commands also completed through
+  the authenticated IDR coordinator/worker process path with matching results.
+- [Build and benchmark instructions](workloads/README.md).
+  `make test-workloads` requires no accelerator; `make test-workloads-cuda`
+  requires the CUDA toolkit and actual NVIDIA hardware. CUDA code has not been
+  compiled or run in our evaluation workspace. No GPU timings are claimed.
+- Next: validate CUDA on a physical device, measure transfer and kernel timing,
+  then negotiate worker capabilities and resource reservations.
+
 ## Roadmap / exit criteria
 
 1. **M0 — foundation:** focused tests pass; maintain compatibility with existing CPU runtime; document assumptions.
 2. **M1 — simulation (Phase 1A/1B implemented):** deterministic event simulator using the same C policy or validated equivalent; compare fixed policies and verify metrics against hand-computable traces.
-3. **M2 — executable workloads (next engineering milestone):** named, versioned CPU and accelerator implementations of vector addition, reduction, and matrix multiplication; compare numerical output with reference, record timing components; add resource-safe device registration and capability negotiation. Intel Arc via an optional backend only if supported; CUDA via optional native backend on actual NVIDIA hardware. Never silently substitute a CPU implementation for GPU evidence.
+3. **M2 — executable workloads (CPU pilot implemented, CUDA validation pending):** named, versioned CPU and accelerator implementations of vector addition, reduction, and matrix multiplication; compare numerical output with reference, record timing components; add resource-safe device registration and capability negotiation. Intel Arc via an optional backend only if supported; CUDA via optional native backend on actual NVIDIA hardware. Never silently substitute a CPU implementation for GPU evidence.
 4. **M3 — online prediction:** per-workload, input-size bucket and device estimates; calibration/warmup, feedback updates and cold-start policy. Integrate into IDR's worker-pull model with explicit reservations, compatibility, protocol versions, WAL/retry invariants and observability. Run ablations and recovery tests.
 5. **M4 — evaluation:** preregister configuration, gather raw traces and reproducible figures; compare baselines with identical inputs and hardware; record negative results; validate CUDA on a real NVIDIA GPU before claiming NVIDIA support.
 6. **M5 — manuscript:** complete literature review, review methods with a faculty mentor, write only evidence-supported results, release reproducible artifact, choose target venue after evaluation.

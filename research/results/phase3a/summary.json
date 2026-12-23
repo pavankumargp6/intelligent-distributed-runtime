@@ -1,0 +1,307 @@
+{
+  "mode": "native",
+  "backend": "cpu",
+  "samples": 270,
+  "processes": 27,
+  "cells": [
+    {
+      "workload": "vadd",
+      "size": 1024,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 115.5,
+          "min_process_median": 100.0,
+          "max_process_median": 130.0
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 115.5,
+          "min_process_median": 100.0,
+          "max_process_median": 130.0
+        }
+      }
+    },
+    {
+      "workload": "vadd",
+      "size": 65536,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 9649.5,
+          "min_process_median": 9524.0,
+          "max_process_median": 10621.0
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 9649.5,
+          "min_process_median": 9524.0,
+          "max_process_median": 10621.0
+        }
+      }
+    },
+    {
+      "workload": "vadd",
+      "size": 1048576,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 408396.0,
+          "min_process_median": 402171.5,
+          "max_process_median": 432487.0
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 408396.0,
+          "min_process_median": 402171.5,
+          "max_process_median": 432487.0
+        }
+      }
+    },
+    {
+      "workload": "reduce",
+      "size": 1024,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 120.0,
+          "min_process_median": 120.0,
+          "max_process_median": 120.0
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 120.0,
+          "min_process_median": 120.0,
+          "max_process_median": 120.0
+        }
+      }
+    },
+    {
+      "workload": "reduce",
+      "size": 65536,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 5959.0,
+          "min_process_median": 5949.0,
+          "max_process_median": 5959.0
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 5959.0,
+          "min_process_median": 5949.0,
+          "max_process_median": 5959.0
+        }
+      }
+    },
+    {
+      "workload": "reduce",
+      "size": 1048576,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 104332.5,
+          "min_process_median": 95098.0,
+          "max_process_median": 142930.5
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 104332.5,
+          "min_process_median": 95098.0,
+          "max_process_median": 142930.5
+        }
+      }
+    },
+    {
+      "workload": "matmul",
+      "size": 32,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 5929.0,
+          "min_process_median": 5923.5,
+          "max_process_median": 5939.0
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 5929.0,
+          "min_process_median": 5923.5,
+          "max_process_median": 5939.0
+        }
+      }
+    },
+    {
+      "workload": "matmul",
+      "size": 128,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 432763.0,
+          "min_process_median": 413238.5,
+          "max_process_median": 495447.5
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 432763.0,
+          "min_process_median": 413238.5,
+          "max_process_median": 495447.5
+        }
+      }
+    },
+    {
+      "workload": "matmul",
+      "size": 256,
+      "processes": 3,
+      "repeats_per_process": 10,
+      "timings": {
+        "setup_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "h2d_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "compute_ns": {
+          "median_of_process_medians": 3676807.5,
+          "min_process_median": 3531223.0,
+          "max_process_median": 3694531.5
+        },
+        "d2h_ns": {
+          "median_of_process_medians": 0.0,
+          "min_process_median": 0.0,
+          "max_process_median": 0.0
+        },
+        "total_ns": {
+          "median_of_process_medians": 3676807.5,
+          "min_process_median": 3531223.0,
+          "max_process_median": 3694531.5
+        }
+      }
+    }
+  ],
+  "raw_sha256": "20ecd98c91c9897fed5d496a09032f5ae6cb853da8f9ff8dfc4a0f11972eeb77",
+  "gpu_measurement": false
+}

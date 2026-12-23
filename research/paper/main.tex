@@ -9,7 +9,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. A follow-up 9,000-run synthetic study compares a heuristic confidence-aware placement policy with static EFT, ordinary adaptive EFT and two component ablations under stationary and shifting service times. The combined policy improves mean paired P95 in 36 of 60 cells relative to ordinary adaptive EFT and regresses in 24. These mixed results do not establish physical speedup or novelty. GPU execution and runtime integration remain future work.
+Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. A follow-up 9,000-run synthetic study compares a heuristic confidence-aware placement policy with static EFT, ordinary adaptive EFT and two component ablations under stationary and shifting service times. The combined policy improves mean paired P95 in 36 of 60 cells relative to ordinary adaptive EFT and regresses in 24. These mixed results do not establish physical speedup or novelty. A subsequent native CPU pilot executes 270 verified measurements for three named numerical workloads and confirms their execution through the existing coordinator--worker path. An optional CUDA backend has been implemented but remains uncompiled and untested; measured accelerator performance and GPU-aware dispatch are future work.
 \end{abstract}
 
 \section{Introduction}
@@ -101,6 +101,36 @@ Across 9,000 runs (90 million placements), the mean paired P95 percentage change
 \end{figure}
 
 Relative to static EFT, the combined method lowers mean paired P95 in 38 cells, ties in six and raises it in 16. The strongest reduction ($-96.90\%$) occurs for bursty mixed jobs under abrupt slowdown with one CPU and one GPU lane: mean per-run P95 is 94.73 ms for static, 2.93 ms for ordinary adaptive and 2.90 ms for combined. The absolute reduction primarily reflects the static baseline's synthetic backlog; it must not be attributed to confidence-aware regularization. A transfer-heavy slowdown cell instead regresses by $+53.50\%$ relative to static. All 60 cell summaries, both component ablations, second-half outcomes and raw data generation instructions are provided with the artifact. The combined method is not yet a production policy or the final algorithm. Further work must examine sparse observations, stale estimates, adaptive changes and measured scheduling overhead.
+
+\section{Native workload pilot}
+Phase 3A specifies three independent integer workloads: elementwise vector addition, vector reduction and square matrix multiplication. Inputs are deterministic unsigned integers bounded by 255; the reduction uses a 64-bit sum, and the maximum square dimension (512) bounds matrix accumulators. The native serial C implementations and the optional CUDA kernels have identical input and output contracts. The latter use grid-stride vector addition, two-pass block reduction, and 16-by-16 tiled matrix multiplication. We check exact numerical outputs against a reference and record a deterministic result digest. The CPU implementation is a serial baseline, not a tuned BLAS or multicore comparison.
+
+The exploratory native CPU pilot uses three vector lengths and three matrix dimensions, three independent process launches per workload-size cell (seeds 3001--3003), and ten measured repetitions per launch after two warmups. Measurements use monotonic host time and exclude allocation, reference generation, validation and process startup. Table~\ref{tab:nativecpu} reports the median of the three process medians, rather than pooling correlated repetitions as independent measurements. The host reported an AMD EPYC 9V74 CPU and nine logical/affinity CPUs; one thread executed each workload, compiled with GCC 14.2.0 and optimization level O3. Shared-host scheduling, caching and clock overhead are not controlled.
+
+\begin{table}[htbp]
+\centering
+\caption{Native CPU pilot, total isolated workload time in microseconds. Min--max denotes process medians over three launches. No accelerator timing or speedup is reported.}
+\begin{tabular}{lrrr}
+\hline
+Workload & Size & Median & Min--max \\
+\hline
+Vector add & 1,024 & 0.116 & 0.100--0.130 \\
+Vector add & 65,536 & 9.649 & 9.524--10.621 \\
+Vector add & 1,048,576 & 408.396 & 402.171--432.487 \\
+Reduction & 1,024 & 0.120 & 0.120--0.120 \\
+Reduction & 65,536 & 5.959 & 5.949--5.959 \\
+Reduction & 1,048,576 & 104.332 & 95.098--142.930 \\
+Matrix multiply & 32 & 5.929 & 5.923--5.939 \\
+Matrix multiply & 128 & 432.763 & 413.238--495.447 \\
+Matrix multiply & 256 & 3676.807 & 3531.223--3694.532 \\
+\hline
+\end{tabular}
+\label{tab:nativecpu}
+\end{table}
+
+All 270 native CPU output checks passed. A distinct authenticated loopback test submits the three workload commands before a worker registers and verifies completed task states, zero exits and exact output digests. This verifies the existing process-execution path, not capability-aware GPU routing or failure recovery.
+
+The optional CUDA backend separates one-time context and buffer setup, explicit host-to-device and device-to-host copies, synchronized kernel event timing and total per-repeat host time. Launch error checks and event synchronization follow the documented asynchronous execution model \cite{nvidia_cuda_intro,nvidia_cuda_events}. The compute event clock and host wall clock are different domains. No CUDA compiler or NVIDIA device was available in this experimental workspace, so the accelerator code is uncompiled and unexecuted and there are no measured GPU speedups. Before GPU-aware scheduling integration, a native NVIDIA run must verify numerical accuracy, hardware metadata and the transfer/compute timing contract under the same workloads.
 
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.

@@ -1,0 +1,17 @@
+{
+  "backend": "cpu",
+  "digests": {
+    "matmul": "4b7083a9a8c05dc6",
+    "reduce": "9f55012e84cc2bf3",
+    "vadd": "523f446ec3dd2243"
+  },
+  "mode": "native",
+  "runtime": "loopback",
+  "task_ids": {
+    "matmul": 3,
+    "reduce": 2,
+    "vadd": 1
+  },
+  "tasks_completed": 3,
+  "source_sha256": "ae8364e74ace2301e07f799ea1f04267601d228aebd7298a117e92ae354b36a1"
+}

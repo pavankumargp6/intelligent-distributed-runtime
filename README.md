@@ -40,7 +40,10 @@ endpoint feeds an optional dashboard.
 The [research track](research/README.md) investigates cost-aware online CPU/GPU
 placement. It includes a standalone CPU inventory, an explicitly simulated
 CPU/GPU fixture, an isolated cost selector, and a working paper proposal.
-GPU execution and production scheduler integration are not implemented yet.
+The research track also includes three verified native CPU workloads and
+an optional CUDA implementation (not yet compiled or hardware-tested).
+The confidence-aware simulation and workload APIs are not connected to the
+production device scheduler.
 No new release is tagged; the CPU-only execution model remains unchanged.
 
 ## Architecture
