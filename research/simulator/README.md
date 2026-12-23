@@ -16,3 +16,20 @@ python3 research/simulator/plot_sweep.py build/phase1b/summary.json --output bui
 ```
 
 See [protocol](phase1b-protocol.md) and [results](../results/phase1b/README.md). Raw metrics, manifest and summary are generated under build/phase1b/. The sweep is simulated; the GPU lanes are not CUDA hardware.
+
+## Phase 2: confidence-aware study
+
+Preserves the Phase 1B reference implementation and adds a separate simulator
+with a completion-only feedback module. Five policies are evaluated under
+three service-time regimes with 30 new paired seeds. Stationary baseline
+parity is checked against Phase 1B. No physical GPU execution.
+
+```sh
+make test-confidence
+python3 research/simulator/confidence.py
+# Optional, Matplotlib:
+python3 research/simulator/plot_confidence.py build/phase2/summary.json --output build/phase2/figures
+```
+
+See [protocol](phase2-protocol.md) and [results](../results/phase2/README.md).
+The full raw CSV, summary and manifest are written to build/phase2/.

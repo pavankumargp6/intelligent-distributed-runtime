@@ -315,11 +315,14 @@ test-scheduler-order:
 
 .PHONY: test-connection-pool test-scheduler-order
 
-.PHONY: test-simulator
+.PHONY: test-simulator test-confidence
 test-simulator:
 	python3 research/simulator/sweep.py --cc "$(CC)" --output "$(BUILD)/phase1b-smoke" --smoke
 
-test: test-connection-pool test-scheduler-order test-device test-simulator
+test-confidence:
+	python3 research/simulator/confidence.py --cc "$(CC)" --output "$(BUILD)/phase2-smoke" --smoke
+
+test: test-connection-pool test-scheduler-order test-device test-simulator test-confidence
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \

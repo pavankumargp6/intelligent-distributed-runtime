@@ -1,0 +1,108 @@
+{
+  "mode": "simulated",
+  "base_commit": "688f928c87b2d895304444cba69441e4462238d7",
+  "source_sha256": {
+    "research/simulator/sweep.c": "f9ce4a6231394ebbb233b1c54247f289046e0e23db61bb1be2065b1f02776689",
+    "research/simulator/sweep.py": "bbca19010421c0daf8af89bcda89cf4a7d6555cb41141753a86c8d85e6c53a55",
+    "research/simulator/phase1b-protocol.md": "673861a72546591685adfc28e669cece1d604479653c1ade99c2054cb2b7c3ae",
+    "src/device_cost.c": "5f39257ddb8dc52c2ced3913b7761f280ca785c5703f67ebd0252d4b32acdd88",
+    "src/device_cost.h": "3a28ab70e149caa8595c245ee7c62021c90d517d76636662630d5676a50145e9",
+    "research/simulator/confidence.c": "184343819dad79b62acf90249fe84d88e96e5181de7ced4519672efa09662bf5",
+    "research/simulator/confidence.py": "e8ffbac76296699caba099a6c46a5fbee3d3467dcbd33358861037ce108daac8",
+    "research/simulator/phase2-protocol.md": "aa00241d05134f9c47ae4bf8080671f6913a98c9ccc38ed26ce144a475dceb15",
+    "src/device_feedback.c": "a78870ed01313de7db7098489190c6c0ec4b64111d7ed4cfd7e37a968531d552",
+    "src/device_feedback.h": "a4ce9199be46821657f3d05f8239136766a4700d825400cb0cdad0a412bec9ed",
+    "tests/device_feedback_test.c": "3fc03af36da32bea57e48b46791504e37f8e07ece1a35e84891f8a2116b5b871"
+  },
+  "raw_sha256": "780c5abf01bc2f66bd765cbdf1fb547198f55578fe4083b2ed4d75d06bb27df2",
+  "build_command": [
+    "cc",
+    "-std=c11",
+    "-O2",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Isrc",
+    "research/simulator/confidence.c",
+    "src/device_cost.c",
+    "src/device_feedback.c",
+    "-o",
+    "build/phase2/idr-confidence"
+  ],
+  "compiler": "cc (Debian 14.2.0-19) 14.2.0",
+  "python": "3.12.16",
+  "host": "Linux x86_64",
+  "configs": [
+    [
+      1,
+      1
+    ],
+    [
+      4,
+      1
+    ],
+    [
+      1,
+      4
+    ],
+    [
+      2,
+      2
+    ]
+  ],
+  "n": 10000,
+  "seeds": [
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026,
+    2027,
+    2028,
+    2029,
+    2030
+  ],
+  "workloads": [
+    "CPU-favored",
+    "GPU-favored",
+    "Transfer-heavy",
+    "Mixed",
+    "Bursty mixed"
+  ],
+  "policies": [
+    "static_eft",
+    "adaptive",
+    "shrink",
+    "risk",
+    "confidence"
+  ],
+  "regimes": [
+    "stationary",
+    "gpu_slowdown",
+    "alternating"
+  ],
+  "runs": 9000,
+  "placements": 90000000,
+  "wall_seconds": 20.482
+}

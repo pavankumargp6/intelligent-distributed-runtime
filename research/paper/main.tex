@@ -5,11 +5,11 @@
 \usepackage[hidelinks]{hyperref}
 \title{Cost-Aware Online Task Placement in a Durable Heterogeneous CPU--GPU Runtime\\\large Working research proposal}
 \author{Pavan Kumar G P \\ BMS Institute of Technology and Management, Bengaluru}
-\date{21 December 2026}
+\date{23 December 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
-Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. These synthetic results motivate further ablations rather than establish physical speedup or novelty. GPU execution and runtime integration remain future work.
+Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. A follow-up 9,000-run synthetic study compares a heuristic confidence-aware placement policy with static EFT, ordinary adaptive EFT and two component ablations under stationary and shifting service times. The combined policy improves mean paired P95 in 36 of 60 cells relative to ordinary adaptive EFT and regresses in 24. These mixed results do not establish physical speedup or novelty. GPU execution and runtime integration remain future work.
 \end{abstract}
 
 \section{Introduction}
@@ -59,8 +59,51 @@ The adaptive policy has lower mean absolute selected-lane wait prediction error 
 
 All per-cell summaries and reproduction instructions accompany the source. The simulations do not measure network, kernel, durability, or real scheduling overhead. The tested runtime correctness and simulated placement results are separate forms of evidence.
 
+
+\section{Confidence-aware placement under synthetic drift}
+The Phase 1B results motivated two separately controlled modifications to completion-driven placement: regularization toward the initial estimate and a queue-aware residual penalty. For device type $d$ and workload class $k$, the mean $m$ and absolute residual $a$ are updated only when a completion is observed, with EWMA weight $1/4$. The residual is computed against the previous unregularized mean. With a prior $m_0$, and a completed-observation count $n$ capped at 256, the regularized estimate is
+\[
+\widetilde{C}_{d,k}=\frac{8m_0+nm}{8+n}.
+\]
+For chosen-lane queue entries $i$ with frozen dispatch-time residuals $a_i$, the policy scores each feasible device using
+\[
+\widehat{Q}_d+\widetilde{C}_{d,k}+\widehat{X}_{d,k}
++\left\lceil\sqrt{a_{d,k}^2+\sum_{i\in\text{outstanding}(d)}a_i^2}\right\rceil .
+\]
+Integer rounding is specified in the code. The penalty is not added to the stored mean service prediction. Residuals are removed on completion; the full residual of a running job remains until then. The margin is a heuristic and not a predictive confidence interval or a calibrated quantile; residual correlation is not modeled.
+
+We fixed a new exploratory grid before evaluation: four configurations, five workloads, three compute regimes, 30 matched seeds (2001--2030), 10,000 jobs per trace, and five policies (static, ordinary adaptive, regularization only, residual penalty only, combined). The stationary model is the Phase 1B fixture. In the slowdown regime, GPU compute triples for jobs submitted from index 5,000; in alternating 1,000-job blocks, CPU compute doubles or GPU compute triples. Neither regime nor actual future durations are inputs to placement. These artificial multipliers test response to controlled shifts, not measured device contention. Baseline parity is tested against the original simulator.
+
+\begin{table}[htbp]
+\centering
+\caption{Number of workload/configuration cells with lower, tied, or higher mean paired P95 for the combined policy relative to ordinary adaptive EFT. Each regime has 20 cells, each with 30 matched seeds.}
+\begin{tabular}{lrrr}
+\hline
+Regime & Lower & Tied & Higher \\
+\hline
+Stationary & 12 & 0 & 8 \\
+GPU slowdown & 15 & 0 & 5 \\
+Alternating & 9 & 0 & 11 \\
+\hline
+Total & 36 & 0 & 24 \\
+\hline
+\end{tabular}
+\label{tab:phase2}
+\end{table}
+
+Across 9,000 runs (90 million placements), the mean paired P95 percentage change relative to ordinary adaptive EFT is lower in 36 cells and higher in 24 (Table~\ref{tab:phase2}). Marginal 95\% intervals are negative in 27, positive in 17, and include zero in 16. The largest improvement is $-3.58\%$ (1 CPU/1 GPU, slowdown, mixed; interval $[-7.42,0.25]\%$), and the largest regression is $+3.31\%$ (4 CPU/1 GPU, alternating, GPU-favored; $[3.07,3.54]\%$). Regularization alone lowers the mean paired P95 in 30 cells and the penalty alone in 31, with regressions in 25 and 29 respectively. Neither term establishes uniform benefit. Second-half P95 for the combined method is lower in 33 cells, tied in one and higher in 26. Figure~\ref{fig:phase2} shows every combined-versus-adaptive cell.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/phase2-confidence-vs-adaptive.pdf}
+\caption{Mean paired simulated P95 percentage change relative to ordinary adaptive EFT. Negative favors the combined policy. Asterisks denote marginal intervals excluding zero; no multiplicity adjustment. The experiment uses 30 paired seeds per cell.}
+\label{fig:phase2}
+\end{figure}
+
+Relative to static EFT, the combined method lowers mean paired P95 in 38 cells, ties in six and raises it in 16. The strongest reduction ($-96.90\%$) occurs for bursty mixed jobs under abrupt slowdown with one CPU and one GPU lane: mean per-run P95 is 94.73 ms for static, 2.93 ms for ordinary adaptive and 2.90 ms for combined. The absolute reduction primarily reflects the static baseline's synthetic backlog; it must not be attributed to confidence-aware regularization. A transfer-heavy slowdown cell instead regresses by $+53.50\%$ relative to static. All 60 cell summaries, both component ablations, second-half outcomes and raw data generation instructions are provided with the artifact. The combined method is not yet a production policy or the final algorithm. Further work must examine sparse observations, stale estimates, adaptive changes and measured scheduling overhead.
+
 \section{Threats to validity and limitations}
-Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
+Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 
 \section{Conclusion (provisional)}
 This research track provides an incremental path from a durable CPU task engine toward evaluating heterogeneous online placement. Whether the proposed cost terms or adaptive estimates improve performance, and whether the resulting work is novel, remain open empirical and literature-review questions.
