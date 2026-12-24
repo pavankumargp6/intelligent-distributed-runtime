@@ -66,6 +66,7 @@ WORKER_SRCS = \
     src/log.c \
     $(COMMON_SRCS) \
     src/worker_agent.c \
+    src/persistent_worker.c \
     src/worker.c \
     src/worker_resources.c \
     src/process_info.c \
@@ -354,11 +355,11 @@ WORKLOAD_DIR = research/workloads
 .PHONY: workloads workloads-cuda test-workloads test-workloads-cuda test-workloads-runtime
 workloads: $(BUILD)/idr-workload
 
-$(BUILD)/idr-workload: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload_cpu.c $(WORKLOAD_DIR)/workload_cuda_stub.c $(WORKLOAD_DIR)/workload.h src/gpu_memory.h
+$(BUILD)/idr-workload: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload_service.c $(WORKLOAD_DIR)/workload_cpu.c $(WORKLOAD_DIR)/workload_cuda_stub.c $(WORKLOAD_DIR)/workload.h $(WORKLOAD_DIR)/workload_service.h src/gpu_memory.h src/persistent_protocol.h
 	@mkdir -p $(BUILD)
 	$(CC) $(WORKLOAD_CFLAGS) $(filter %.c,$^) -o $@
 
-$(BUILD)/workload_main.o: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload.h src/gpu_memory.h
+$(BUILD)/workload_main.o: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload.h $(WORKLOAD_DIR)/workload_service.h src/gpu_memory.h
 	@mkdir -p $(BUILD)
 	$(CC) $(WORKLOAD_CFLAGS) -c $< -o $@
 
@@ -366,7 +367,11 @@ $(BUILD)/workload_cpu.o: $(WORKLOAD_DIR)/workload_cpu.c $(WORKLOAD_DIR)/workload
 	@mkdir -p $(BUILD)
 	$(CC) $(WORKLOAD_CFLAGS) -c $< -o $@
 
-workloads-cuda: $(BUILD)/workload_main.o $(BUILD)/workload_cpu.o
+$(BUILD)/workload_service.o: $(WORKLOAD_DIR)/workload_service.c $(WORKLOAD_DIR)/workload.h $(WORKLOAD_DIR)/workload_service.h src/gpu_memory.h src/persistent_protocol.h
+	@mkdir -p $(BUILD)
+	$(CC) $(WORKLOAD_CFLAGS) -c $< -o $@
+
+workloads-cuda: $(BUILD)/workload_main.o $(BUILD)/workload_cpu.o $(BUILD)/workload_service.o
 	$(NVCC) -std=c++14 -O3 $(CUDA_ARCH) -I$(WORKLOAD_DIR) $(WORKLOAD_DIR)/workload_cuda.cu $^ -o $(BUILD)/idr-workload-cuda
 
 test-workloads: workloads
@@ -402,7 +407,7 @@ test-auto-adaptive-native: all workloads workloads-cuda
 test-workloads-cuda: workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload-cuda --cpu-reference $(BUILD)/idr-workload --backend cuda --smoke
 
-test: test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
+test: test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \
@@ -643,3 +648,16 @@ workloads-pipeline: $(BUILD)/workload_cpu.o
 test-workloads-pipeline: workloads workloads-cuda workloads-pipeline
 	python3 $(WORKLOAD_DIR)/pipeline_experiment.py --build $(BUILD) --output $(BUILD)/phase4e-native
 	python3 $(WORKLOAD_DIR)/verify_pipeline_evidence.py $(BUILD)/phase4e-native
+
+.PHONY: test-persistent-protocol test-persistent-runtime test-persistent-native
+test-persistent-protocol:
+	@mkdir -p $(BUILD)
+	$(CC) $(WORKLOAD_CFLAGS) tests/persistent_protocol_test.c -o $(BUILD)/persistent-protocol-test
+	$(BUILD)/persistent-protocol-test
+
+test-persistent-runtime: all workloads
+	python3 $(WORKLOAD_DIR)/persistent_experiment.py --build $(BUILD) --output $(BUILD)/phase4f-mock --mock
+
+test-persistent-native: all workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/persistent_experiment.py --build $(BUILD) --output $(BUILD)/phase4f-native
+	python3 $(WORKLOAD_DIR)/verify_persistent_evidence.py $(BUILD)/phase4f-native

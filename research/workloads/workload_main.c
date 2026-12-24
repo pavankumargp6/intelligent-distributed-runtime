@@ -1,4 +1,5 @@
 #include "workload.h"
+#include "workload_service.h"
 #include "../../src/gpu_memory.h"
 #include <errno.h>
 #include <inttypes.h>
@@ -42,6 +43,7 @@ int main(int argc,char **argv)
     /* Each JSON record is flushed as a complete line, including when
      * multiple processes share a worker log. */
     setvbuf(stdout,NULL,_IOLBF,0);
+    if (argc==2 && !strcmp(argv[1],"--serve-v1")) return idr_workload_serve();
     static const char *names[]={"vadd","reduce","matmul"};
     unsigned size,seed,warmups,repeats,device=0;
     char err[256]={0};

@@ -9,6 +9,8 @@
 #include <sys/wait.h>
 
 #include "worker.h"
+#include "persistent_worker.h"
+#include "persistent_protocol.h"
 #include "workload_routing.h"
 #include "worker_connection.h"
 #include "worker_registration_client.h"
@@ -194,6 +196,26 @@ static void run_task_in_child(const struct Worker *worker,
     _exit(0);
 }
 
+/* Like the baseline task child, report on a fresh connection with a
+ * child-local replay cache. Only this reporting child is forked; it never
+ * owns CUDA and must not inherit the service/control sockets. The agent
+ * waits for the durable ACK before releasing its local slot. */
+static int report_persistent_result(const struct Worker *worker,const struct Task *task,
+                                    int control_fd,int service_fd)
+{
+    pid_t pid=fork();
+    if (pid<0) return 0;
+    if (pid==0) {
+        if (control_fd>=0) close(control_fd);
+        if (service_fd>=0) close(service_fd);
+        _exit(send_task_result_to_runtime(worker,g_runtime_host,task)?0:1);
+    }
+    int status=0;
+    pid_t done;
+    do { done=waitpid(pid,&status,0); } while (done<0 && errno==EINTR);
+    return done==pid && WIFEXITED(status) && WEXITSTATUS(status)==0;
+}
+
 /* Run the trusted, explicitly configured workload executable with its
  * native CUDA probe. No shell, no CPU fallback, bounded startup wait.
  * Called before installing the task-child reaper. */
@@ -330,6 +352,17 @@ int main(int argc, char *argv[])
     const char *cpu_path = getenv("IDR_CPU_WORKLOAD_BINARY");
     const char *memory_cap=getenv(IDR_GPU_MEMORY_ENV);
     uint64_t configured=0;
+    const char *persistent_env=getenv(IDR_PERSISTENT_ENV);
+    int persistent=persistent_env && !strcmp(persistent_env,"1");
+    struct PersistentWorker service=IDR_PERSISTENT_INIT;
+    if ((persistent_env && strcmp(persistent_env,"0") && !persistent) ||
+        (persistent && (!(cuda_path && *cuda_path) || !memory_cap ||
+         getenv("IDR_SANDBOX_DIR") || getenv("IDR_RLIMITS") ||
+         getenv("IDR_SECCOMP") || getenv("IDR_CGROUP_PATH") ||
+         getenv("IDR_TEST_FAIL_START")))) {
+        log_error("persistent_cuda_config_invalid","Persistent mode requires a budgeted dedicated CUDA worker without task sandbox/rlimit/seccomp/cgroup or start-failure hook.");
+        return 1;
+    }
     if (memory_cap && (!(cuda_path && *cuda_path) || !idr_gpu_u64(memory_cap,&configured) || !configured)) {
         log_error("gpu_memory_config_invalid","A positive byte budget requires a dedicated CUDA worker.");
         return 1;
@@ -346,7 +379,8 @@ int main(int argc, char *argv[])
         strcpy(worker.cpu_workload_path,cpu_path);
     }
     if (cuda_path != NULL && *cuda_path) {
-        if (memory_cap ? !probe_gpu_memory(cuda_path,configured,&worker.gpu_memory_budget_bytes) : !probe_workload_worker(cuda_path,1)) {
+        if (persistent ? !idr_persistent_start(&service,cuda_path,-1,configured,&worker.gpu_memory_budget_bytes) :
+            memory_cap ? !probe_gpu_memory(cuda_path,configured,&worker.gpu_memory_budget_bytes) : !probe_workload_worker(cuda_path,1)) {
             log_error("cuda_capability_unavailable",
                       "Configured CUDA v1 workload probe failed; refusing to register.");
             return 1;
@@ -368,6 +402,7 @@ int main(int argc, char *argv[])
     sigemptyset(&child_action.sa_mask);
     child_action.sa_flags = SA_RESTART | SA_NOCLDSTOP;
 
+    if (persistent) child_action.sa_handler=SIG_DFL;
     if (sigaction(SIGCHLD, &child_action, NULL) != 0)
     {
         perror("sigaction");
@@ -434,6 +469,31 @@ int main(int argc, char *argv[])
 
     while (1)
     {
+        double spent=0;
+        if (persistent) {
+            spent=idr_persistent_wait(&service,agent_interval);
+            struct Task result;
+            if (idr_persistent_poll(&service,&result)) {
+                log_info("persistent_cuda_result","task_id=%d epoch=%d state=%d exit=%d",
+                         result.id,result.epoch,result.state,result.exit_status);
+                if (!report_persistent_result(&worker,&result,conn.fd,service.fd)) {
+                    /* Do not take another lease if completion is uncertain. */
+                    idr_persistent_stop(&service);
+                    return 1;
+                }
+                g_child_count=0;
+            }
+            if (service.pid<=0) {
+                uint64_t budget=0;
+                if (!idr_persistent_start(&service,cuda_path,conn.fd,configured,&budget) ||
+                    budget<worker.gpu_memory_budget_bytes) {
+                    log_error("persistent_cuda_restart_failed","Cannot restore advertised budget; stopping worker.");
+                    idr_persistent_stop(&service);
+                    worker_disconnect(&conn);
+                    return 1;
+                }
+            }
+        }
         if (!registered)
         {
             /* A dedicated GPU agent must not reset its leased slot while
@@ -465,7 +525,9 @@ int main(int argc, char *argv[])
                      "Worker registered. Status: ACTIVE");
         }
 
-        sleep_seconds(agent_interval);
+        /* While active, the socket wait replaces polling sleep. If it
+         * completed early, preserve the configured idle cadence. */
+        sleep_seconds(persistent && service.active?0.0:agent_interval-spent);
 
         log_debug("heartbeat_sending",
                   "Sending heartbeat for worker %d...",
@@ -562,6 +624,19 @@ int main(int argc, char *argv[])
             log_warn("task_accept_failed",
                      "Could not accept task %d; discarding.",
                      task.id);
+            continue;
+        }
+
+        if (persistent) {
+            if (idr_persistent_begin(&service,&worker,&task)) {
+                g_child_count=1;
+            } else {
+                task.state=TASK_FAILED;
+                task.exit_status=-1;
+                task.pid=-1;
+                idr_persistent_stop(&service);
+                if (!report_persistent_result(&worker,&task,conn.fd,service.fd)) return 1;
+            }
             continue;
         }
 

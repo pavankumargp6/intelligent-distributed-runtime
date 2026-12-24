@@ -1,0 +1,19 @@
+{
+  "base_commit": "2cbd22e51a7f715f1c0620007441473d780609d2",
+  "base_commit_prefix": "2cbd22e",
+  "base_tree": "33fc4f1d7231d65c59c0db0d472ba5d96f6d8dc2",
+  "code_diff_sha256": "84b75c661eeb3c2a909e9fb89efd28f6c9d411e83bc50af27629e1671311973a",
+  "source_file_hashes": {
+    "Makefile": "36f798cb2fc3fec513306996ff65e559be4fc9c72f64d388609377c5a0caeff9",
+    "research/workloads/persistent_experiment.py": "78c45e28af27700006e22e5a2b64955499e165ebd6f1abba7e6c8ecf763dec0b",
+    "research/workloads/verify_persistent_evidence.py": "a4bc14a0b01a1e9ffcec29d54a2b0d5b3f2871ffc5bfe552e351e26464bcdadf",
+    "research/workloads/workload_main.c": "72560b4676e5e880b976e885986b20decc5713cfb40cd51431b16b89aa7214d9",
+    "research/workloads/workload_service.c": "63e597083c9b412522718d4df1eb403810b17a6bafb8298c2a0b175845845196",
+    "research/workloads/workload_service.h": "f1eccf7ca7dbe356b95a6f93b2f24ae39ab597b5af4b56a89bf135b34571411e",
+    "src/persistent_protocol.h": "9be9b5f8ab73a813b95a85a5d8850e2506a968d37c5c6c70616ee3c9cc18cc4e",
+    "src/persistent_worker.c": "34321478f8a4f43d4ac28d21c0f2fff9efc84e07c567ea3e4ca239a13763fdc4",
+    "src/persistent_worker.h": "6314370d222286dd0be630a94bf0a690b84bc6368f04551e4e8b3de63489762e",
+    "src/worker_agent.c": "8f44f91ebaaab5ba4ce41349a2572055fff3528ecdec3d16d3a4b3dd2c900a74",
+    "tests/persistent_protocol_test.c": "fb89ff016a43b2f2699a874bc5a4a4ce56a6817791bb07c9f3a971d66c2ffdf3"
+  }
+}

@@ -154,3 +154,15 @@ Not part of M0: a release tag, CUDA integration, novel scheduling claims, benchm
   This is isolated microbatch execution, not a change to the coordinator's
   single-slot worker or a distributed performance claim.
 - [Physical evidence](results/phase4e/README.md): 80 benchmark batches, 679 verified output records including smoke/boundary cases; dual-stream steady batch ratios 1.43--2.37, inclusive 0.76--1.01. Only the matrix multiply event traces showed cross-stream transfer/kernel overlap.
+
+## Milestone 4F: persistent CUDA worker
+
+- An opt-in, budgeted one-slot CUDA service process reuses a single
+  shape-specific allocation across named runtime tasks. The worker
+  preserves existing coordinator leases and epoch fencing, and replaces
+  the service on timeout, protocol error or child loss.
+- [Configuration, limitations and paired evaluation protocol](workloads/persistent-worker.md).
+- [Verified Tesla T4 results](results/phase4f/README.md): 90 benchmark
+  tasks, 100 verified native records including recovery/direct cases,
+  six sanitizer jobs, and a 27.36x paired dispatch latency ratio but
+  just a 1.027x burst-span ratio at the fixed polling cadence.

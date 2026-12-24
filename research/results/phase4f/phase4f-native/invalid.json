@@ -1,0 +1,22 @@
+[
+  {
+    "config": {
+      "IDR_CUDA_PERSISTENT": "yes"
+    },
+    "exit": 1
+  },
+  {
+    "config": {
+      "IDR_CUDA_PERSISTENT": "1"
+    },
+    "exit": 1
+  },
+  {
+    "config": {
+      "IDR_CUDA_MEMORY_BUDGET_BYTES": "16777216",
+      "IDR_CUDA_PERSISTENT": "1",
+      "IDR_SANDBOX_DIR": "/tmp"
+    },
+    "exit": 1
+  }
+]

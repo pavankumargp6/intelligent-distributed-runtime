@@ -161,7 +161,7 @@ gcc -Wall -Wextra -Isrc \
     -o "$COORD_BIN" || exit 1
 
 gcc -Wall -Wextra -Isrc \
-    src/worker_agent.c src/worker.c src/worker_resources.c \
+    src/worker_agent.c src/persistent_worker.c src/worker.c src/worker_resources.c \
     src/process_info.c src/cpu_monitor.c \
     src/worker_registration.c src/worker_registration_client.c \
     src/worker_task_client.c src/worker_connection.c src/wire_fields.c \

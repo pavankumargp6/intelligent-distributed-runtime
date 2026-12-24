@@ -1,0 +1,164 @@
+{
+  "benchmark_tasks": 90,
+  "cache_hits": 30,
+  "cache_misses": 15,
+  "direct_memcheck_jobs": 6,
+  "faults": [
+    "daemon_death",
+    "task_timeout"
+  ],
+  "gpu": {
+    "backend": "cuda",
+    "compute_capability": "7.5",
+    "device": 0,
+    "driver_version": 13000,
+    "memory_bytes": 15637086208,
+    "mode": "native",
+    "name": "Tesla T4",
+    "runtime_version": 13000
+  },
+  "paired_trials": 5,
+  "pairs": {
+    "9101": {
+      "oneshot": {
+        "median_dispatch_ms": 310,
+        "median_setup_ns": 187464754,
+        "p95_end_to_end_ms": 9772,
+        "span_ns": 9839858392,
+        "startup_ns": 1362894448
+      },
+      "persistent": {
+        "median_dispatch_ms": 13,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9489,
+        "span_ns": 9534166761,
+        "startup_ns": 1260989136
+      }
+    },
+    "9102": {
+      "oneshot": {
+        "median_dispatch_ms": 310,
+        "median_setup_ns": 192417593,
+        "p95_end_to_end_ms": 9786,
+        "span_ns": 9841231556,
+        "startup_ns": 1415589678
+      },
+      "persistent": {
+        "median_dispatch_ms": 11,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9498,
+        "span_ns": 9583582135,
+        "startup_ns": 1311426061
+      }
+    },
+    "9103": {
+      "oneshot": {
+        "median_dispatch_ms": 311,
+        "median_setup_ns": 195421029,
+        "p95_end_to_end_ms": 9802,
+        "span_ns": 9887754312,
+        "startup_ns": 1414039695
+      },
+      "persistent": {
+        "median_dispatch_ms": 11,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9509,
+        "span_ns": 9577979326,
+        "startup_ns": 1317826951
+      }
+    },
+    "9104": {
+      "oneshot": {
+        "median_dispatch_ms": 291,
+        "median_setup_ns": 178743011,
+        "p95_end_to_end_ms": 9766,
+        "span_ns": 9814298581,
+        "startup_ns": 1426338477
+      },
+      "persistent": {
+        "median_dispatch_ms": 11,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9488,
+        "span_ns": 9580641300,
+        "startup_ns": 1316044211
+      }
+    },
+    "9105": {
+      "oneshot": {
+        "median_dispatch_ms": 301,
+        "median_setup_ns": 183344871,
+        "p95_end_to_end_ms": 9747,
+        "span_ns": 9798681204,
+        "startup_ns": 1310478917
+      },
+      "persistent": {
+        "median_dispatch_ms": 11,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9489,
+        "span_ns": 9571656284,
+        "startup_ns": 1309706811
+      }
+    }
+  },
+  "ratios": {
+    "median_dispatch_ms": {
+      "max": 28.272727272727273,
+      "median": 27.363636363636363,
+      "min": 23.846153846153847,
+      "paired": [
+        23.846153846153847,
+        28.181818181818183,
+        28.272727272727273,
+        26.454545454545453,
+        27.363636363636363
+      ]
+    },
+    "p95_end_to_end_ms": {
+      "max": 1.0308129140813966,
+      "median": 1.0298240067446518,
+      "min": 1.0271893771735694,
+      "paired": [
+        1.0298240067446518,
+        1.0303221730890715,
+        1.0308129140813966,
+        1.0293001686340641,
+        1.0271893771735694
+      ]
+    },
+    "span_ns": {
+      "max": 1.0323424153943512,
+      "median": 1.0268844590019262,
+      "min": 1.0237184572099078,
+      "paired": [
+        1.032062752693864,
+        1.0268844590019262,
+        1.0323424153943512,
+        1.024388480236704,
+        1.0237184572099078
+      ]
+    },
+    "startup_plus_span_ns": {
+      "max": 1.0377573929352213,
+      "median": 1.0332090652426345,
+      "min": 1.0209346038737255,
+      "paired": [
+        1.0377573929352213,
+        1.0332090652426345,
+        1.0372609166938844,
+        1.031564786067542,
+        1.0209346038737255
+      ]
+    }
+  },
+  "raw_sha256": {
+    "direct.json": "e7da7c5b32e4065768c2c6e8d360b704febfb1cb8645c6be85980badc05e106a",
+    "fault.json": "f1592858029786477c6437fac02ec9ba6d8f3cb65a91d6f9974c9d0c870c0cbd",
+    "gpu-probe.json": "5d63224c33fc6b28ec9514597660c4821db8a23ecfdc3e81700b2ecfc2dc402b",
+    "invalid.json": "77618b8226706c9848d8c062ec0252136a267bc7b468e644521d2b20c23b8a5d",
+    "references.json": "2cae5dcc2d341dbbf1c4654cebe913a3082bfe6ea834b4b451b9b509441ad02b",
+    "status.json": "c085837e10854b6242df4d12a05ac7447b1f739980988d15afc0851d9be2ae10",
+    "trials.json": "55c6c462edb3462d3e7ac36fc8badb2ef0a20b10491bcedbae3cb7aa1fd6c76b"
+  },
+  "reference_jobs": 55,
+  "verified_job_records": 100
+}

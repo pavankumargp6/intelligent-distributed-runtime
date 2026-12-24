@@ -27,7 +27,7 @@ gcc -Wall -Wextra -Isrc \
 
 echo "===== Building worker agent ====="
 gcc -Wall -Wextra -Isrc \
-    src/worker_agent.c \
+    src/worker_agent.c src/persistent_worker.c \
     src/worker.c \
     src/worker_resources.c \
     src/process_info.c \

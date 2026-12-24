@@ -31,6 +31,11 @@ to 1.01; amortization is a necessary consideration. All 679 measured
 benchmark, smoke and boundary records match separate CPU reference
 digests. Event-delimited transfer/kernel overlap appears in five matrix
 multiply batches but not the tested vector or reduction batches.
+A subsequent persistent CUDA worker pilot verifies 90 coordinator jobs:
+median paired dispatch-to-result latency improves by 27.36 times,
+while burst span improves by only 1.027 times at a fixed 1.05-second
+poll cadence. Physical service-process death and timeout recovery pass;
+these are not hardware fault tests.
 These small single-host studies establish functional feasibility and
 motivate further controlled evaluations; they do not establish
 cluster scalability, robust online superiority, or novelty.
@@ -377,6 +382,105 @@ are near parity or below parity, so we do not claim an end-to-end
 improvement. The observed cost of pinned allocation motivates future
 amortization and real worker integration experiments, not a change to
 the current one-slot coordinator protocol.
+
+\section{Phase 4F: persistent CUDA worker execution}
+The one-shot worker creates a CUDA process for each assigned task, even
+if a previous task used the same workload shape. Phase 4F retains one
+CUDA context and at most one shape-specific device allocation across
+requests in an opt-in child service. The agent does not initialize CUDA
+or fork a CUDA-owning process. A private Unix-domain packet channel carries
+bounded, versioned messages with task identifier and dispatch epoch;
+the service validates the named workload arguments. The existing
+coordinator memory-capability registration, one-slot reservation,
+durable acceptance and result fencing are retained. Same-shape requests
+reuse the allocation, while a shape change releases the old allocation
+before obtaining a new one. Host inputs and the CPU reference are
+recreated for each request. Every output is verified before a successful
+terminal response. This uses the synchronous CUDA backend, not the
+two-stream microbatch mechanism of Phase 4E.
+
+The agent observes execution deadlines, rejects mismatched responses,
+and kills and reaps the service on timeout or protocol/process failure.
+The accepted task is reported as failed or timed out, without implicit
+retry; subsequent accepted tasks may use a replacement service.
+If its startup budget is insufficient to honor the advertised cap, or
+result acknowledgement is uncertain, the agent stops. The service has
+a Linux parent-death signal; sandbox and related task-level restrictions
+are explicitly incompatible with this experimental trusted-executable
+mode. A cached payload persists outside the coordinator's per-task
+reservation, so the design requires an isolated, dedicated visible GPU.
+This does not establish device-wide memory accounting, hard real-time
+cancellation, hardware reset or exactly-once distributed execution.
+
+\subsection{Paired physical evaluation protocol}
+On the same authenticated loopback coordinator/worker host, compare
+one-shot and persistent modes using a 16-MiB payload cap and identical
+1.05-second agent cycle interval. This interval avoids existing
+same-second response replay rejection but limits throughput. Five
+paired seeds alternate execution order; each mode runs a fresh runtime
+and submits nine tasks: three each of vector addition at 262,144,
+reduction at 1,048,576, and square matrix multiplication at dimension
+256. Each task has a distinct input seed, one repeat, and no warmup.
+The primary burst span starts before the first submit and stops when
+all terminal events are observed, after registration. A secondary
+span includes runtime startup. Coordinator monotonic task metrics
+measure dispatch-to-result and queue-inclusive latency, rounded to
+milliseconds and excluding final result-batch persistence/ACK. Report
+the median and range of five paired ratios; per-burst P95 is the
+maximum of nine observations, not a population-tail estimate.
+
+The acceptance gates require independently computed CPU digests,
+exactly one cache miss per shape group, matched task/epoch records,
+balanced memory reservations, and successful client queries. Separate
+fault injections stop the service before assignment, kill it or allow
+its execution deadline to expire, and check the next job on a new PID.
+These are process faults, not GPU hardware failures. An oversized task
+must remain queued. Direct socket tests cover exact-fit and over-budget
+requests, malformed packets and Compute Sanitizer checks across cache
+shape changes. Instrumented runs are excluded from timing.
+
+\subsection{Physical persistent worker results}
+The Colab Tesla T4 run (driver 580.82.07; CUDA 13.0) completes all
+90 benchmark jobs. Each persistent burst has one service process,
+six cache hits and three shape-cache misses; all measured digests
+match separate CPU executions. The independent replay validates 100
+native output records, including two recovery jobs, two exact-fit
+jobs and six sanitizer jobs, against 55 CPU references. The process
+death and deadline injections produce the expected terminal states
+and the following jobs succeed on replacement PIDs. The oversized
+task remains pending; direct exact-fit and malformed-packet gates
+pass. Full memcheck across six odd-size jobs reports zero errors
+and zero leaked bytes.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrrl}
+\hline
+Metric & One-shot & Persistent & Ratio & Range \\
+\hline
+Median dispatch (ms) & 310 & 11 & 27.364 & 23.846--28.273 \\
+P95 end-to-end (ms) & 9772 & 9489 & 1.030 & 1.027--1.031 \\
+Burst span (s) & 9.840 & 9.578 & 1.027 & 1.024--1.032 \\
+\hline
+\end{tabular}
+\caption{Phase 4F medians of five nine-job bursts by mode and median
+paired one-shot/persistent ratios (with minimum and maximum paired
+ratios). The displayed medians are not the paired ratio estimator.}
+\label{tab:phase4f}
+\end{table}
+
+Including runtime startup, the median paired span ratio is 1.033
+(range 1.021--1.038). The median of per-burst median CUDA setup
+times is 187.465 ms for the one-shot mode and zero for persistent:
+the majority of persistent requests hit the cached allocation,
+but initialization and shape misses still incur costs. The much
+larger reduction in dispatch-to-result latency than in overall burst
+span identifies coordinator polling cadence as a limiting factor
+in this pilot; it is not evidence of a 27-fold system throughput
+or kernel speedup. Future work should address dispatch wake-up
+and response replay semantics before evaluating faster request
+rates, then integrate multi-slot streamed execution.
 
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.

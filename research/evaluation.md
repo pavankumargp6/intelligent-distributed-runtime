@@ -98,3 +98,21 @@ the latter as hardware occupancy. No coordinator integration or GPU-wide
 admission is implied.
 
 [Verified physical results](results/phase4e/README.md) include every paired ratio and negative result; no end-to-end distributed speedup is claimed.
+
+## Phase 4F persistent worker pilot
+
+The [fixed loopback protocol](workloads/persistent-worker.md) contrasts
+one-shot execution with a process-local single-shape cache across
+accepted coordinator tasks. Both modes use the same 1.05-second poll
+interval, budget, workloads and seeds. The experimental unit is a paired
+nine-job burst, not a single repeat. Report dispatch/result latency,
+queue-inclusive tail latency, span and startup-inclusive span with
+negative outcomes retained. Fault injection distinguishes service
+process death/timeout from real hardware faults; no device reset or
+cluster scalability is inferred.
+
+[Physical evidence](results/phase4f/README.md) passed the fixed gates.
+Median paired dispatch-to-result improvement was 27.364x, versus
+1.027x for full burst span (1.033x including startup). The queue
+cadence limits this pilot; no peak throughput or device-level
+fault recovery claim is made.
