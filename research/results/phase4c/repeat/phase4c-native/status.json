@@ -1,0 +1,12 @@
+{
+  "binary_sha256": {
+    "cpu": "dddbe34a2f182a4ec6d7752f6c1212ed1f2d68a95005e23c94637e116fe28895",
+    "cuda": "44700cc553eae7f3210395ee3e0f24511656fa767993ad2f6d4b78fbbb81b637"
+  },
+  "bursts": 12,
+  "mode": "physical_native",
+  "protocol": "replay-paced-v2",
+  "records": 4704,
+  "state": "passed",
+  "tasks": 144
+}

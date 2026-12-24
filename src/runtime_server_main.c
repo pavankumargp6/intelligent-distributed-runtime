@@ -100,6 +100,14 @@ int main(int argc, char **argv)
         log_info("auto_profile_loaded","Loaded %zu paired calibration rows.",scheduler.auto_profile.count);
     }
 
+    const char *auto_policy=getenv("IDR_AUTO_POLICY");
+    if (auto_policy && (!idr_auto_policy_parse(auto_policy,&scheduler.auto_policy) || !scheduler.auto_profile.count)) {
+        log_error("auto_policy_invalid","IDR_AUTO_POLICY requires a valid policy and profile; refusing startup.");
+        return 1;
+    }
+    if (scheduler.auto_profile.count)
+        log_info("auto_policy_loaded","Policy: %s",idr_auto_policy_name(scheduler.auto_policy));
+
     initialize_runtime(
         &runtime,
         &task_manager,

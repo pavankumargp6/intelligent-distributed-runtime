@@ -1,0 +1,117 @@
+$ make -j2 test-auto-adaptive test-auto-placement test-cuda-routing test-scheduler-order test-device test-auto-adaptive-runtime test-cuda-routing-native CUDA_ARCH=-arch=native
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" -Werror tests/auto_adaptive_test.c src/scheduler.c src/task_queue.c \
+    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+    src/task_metrics.c src/log.c -o build/auto_adaptive_test
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" -Werror tests/auto_placement_test.c src/scheduler.c src/task_queue.c \
+    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+    src/worker_registration.c src/task_metrics.c src/log.c -o build/auto_placement_test
+build/auto_adaptive_test
+PASS: static/EWMA/confidence arithmetic, frozen residual queue delay, busy deferral, overrun fallback, successful first-attempt-only updates and backend isolation
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" -Werror tests/cuda_routing_test.c src/scheduler.c src/task_queue.c \
+    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+    src/worker_registration.c src/task_metrics.c src/log.c -o build/cuda_routing_test
+build/auto_placement_test
+PASS: CPU_V1 registration, strict paired profile, durable auto intent, transfer-sensitive choice, busy/stale fallback, unknown size and legacy exclusion
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" tests/scheduler_order_test.c src/scheduler.c src/task_queue.c \
+    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c src/task_metrics.c src/log.c \
+    -o build/scheduler_order_test
+build/cuda_routing_test
+PASS: versioned CUDA registration, strict rejection, legacy CPU downgrade only on explicit registration
+PASS: global and pull routing, priority/FIFO, dedicated capacity, unavailable worker and re-registration
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" src/idr_devices.c src/device_inventory.c -o build/idr-devices
+build/scheduler_order_test
+PASS: global and worker-pull scheduling preserve FIFO, wrapped ring and INT_MIN priority
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/log.c src/wal.c src/recovery.c src/metrics_json.c src/metrics_http.c src/config.c src/ha.c src/ha_config.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/runtime_server_main.c src/runtime_server.c src/runtime.c src/worker_registry.c src/task_manager.c src/task_queue.c src/scheduler.c src/worker_pool.c src/worker.c src/worker_resources.c src/process_info.c src/cpu_monitor.c src/task_executor.c src/task_metrics.c src/runtime_stats.c src/worker_registration.c src/coordinator_tasks.c src/coordinator_handlers.c src/connection_pool.c  -o build/runtime_server
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/log.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/worker_agent.c src/worker.c src/worker_resources.c src/process_info.c src/cpu_monitor.c src/worker_registration.c src/worker_registration_client.c src/worker_task_client.c src/worker_connection.c src/task_executor.c src/task_metrics.c  -o build/worker_agent
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_submit.c src/client_connection.c  -o build/client_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_persistent_submit.c src/client_connection.c  -o build/client_persistent_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_query.c  -o build/client_query
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_status.c  -o build/client_status
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c src/wal.c src/idrctl.c src/client_connection.c  -o build/idrctl
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" tests/raw_submit.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c  src/log.c -o build/raw_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  tests/client_metrics.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c  src/log.c  -o build/client_metrics
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads research/workloads/workload_main.c research/workloads/workload_cpu.c research/workloads/workload_cuda_stub.c -o build/idr-workload
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_main.c -o build/workload_main.o
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_cpu.c -o build/workload_cpu.o
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" tests/device_research_test.c src/device_inventory.c src/device_cost.c -o build/device_research_test
+build/device_research_test
+PASS: CPU discovery; explicit synthetic CPU/GPU inventory
+PASS: cost ranking, transfer/queue crossover, deterministic ties, ineligible and overflow cases
+build/idr-devices
+{"mode":"host_cpu_only","devices":[{"id":0,"kind":"cpu","backend":"native","logical_cpus":2,"total_memory_bytes":13605810176}]}
+build/idr-devices --mock
+{"mode":"simulated","devices":[{"id":0,"kind":"cpu","backend":"simulated","logical_cpus":8,"total_memory_bytes":8589934592},{"id":1,"kind":"gpu","backend":"simulated","logical_cpus":0,"total_memory_bytes":4294967296}]}
+
+Build complete:
+  build/runtime_server
+  build/worker_agent
+  build/client_submit
+  build/client_persistent_submit
+  build/client_query
+  build/client_status
+  build/idrctl
+  build/idr-devices (experimental)
+python3 research/workloads/auto_concurrent_experiment.py --build build --output build/phase4c-cpu --cpu-only-test
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu build/workload_main.o build/workload_cpu.o -o build/idr-workload-cuda
+RUN burst 6101 confidence-eft 6
+python3 research/workloads/cuda_routing_smoke.py --build build --cuda
+{"backend": "cuda", "cpu_tasks": 1, "digests": {"matmul": "7800220dd961e814", "vadd": "523f446ec3dd2243"}, "gpu_tasks": 2, "mode": "native", "runtime": "authenticated_loopback"}
+PASS: CPU and real CUDA dedicated workers completed compatible tasks; exact CPU/CUDA digests matched
+PASS burst 6101 confidence-eft 6
+{"binary_sha256": {"cpu": "dddbe34a2f182a4ec6d7752f6c1212ed1f2d68a95005e23c94637e116fe28895"}, "bursts": 1, "mode": "synthetic_profile_cpu_only_test", "protocol": "replay-paced-v2", "records": 6, "state": "passed", "tasks": 6}
+python3 research/workloads/verify_concurrent_evidence.py build/phase4c-cpu --cpu-only-test
+{
+  "aggregate": [
+    {
+      "bursts": 1,
+      "cpu": 6,
+      "cuda": 0,
+      "margin_dispatches": 3,
+      "median_overlap_us": 0,
+      "median_p50_us": 3680604.0,
+      "median_p95_us": 6301424,
+      "median_p99_us": 6301424,
+      "median_span_us": 6343731,
+      "median_throughput_tasks_s": 0.9458156406695051,
+      "policy": "confidence-eft",
+      "tasks": 6,
+      "updates": 6
+    }
+  ],
+  "bursts": 1,
+  "concurrency_gate_passed": null,
+  "gpu": null,
+  "margin_dispatches": 3,
+  "mode": "synthetic_profile_cpu_only_test",
+  "overlap_bursts": 0,
+  "per_burst": [
+    {
+      "cpu": 6,
+      "cuda": 0,
+      "margin_dispatches": 3,
+      "overlap_us": 0,
+      "p50_us": 3680604.0,
+      "p95_us": 6301424,
+      "p99_us": 6301424,
+      "policy": "confidence-eft",
+      "span_us": 6343731,
+      "tasks": 6,
+      "throughput_tasks_s": 0.9458156406695051,
+      "trace_seed": 6101,
+      "updates": 6
+    }
+  ],
+  "protocol": "replay-paced-v2",
+  "records": 6,
+  "sha256": {
+    "evaluation.jsonl": "7df8cdd7a2c153f58d52083cfe291de72bddaa00fe60a9025c82fed02874c8ae",
+    "events.jsonl": "d10bab2d1bce07c8158dfb2240b77c529352bbe5b8ec056a1d1bc0e13c413839",
+    "profile.txt": "15b8fb3fe9d9d197cb570a468440525197f4608c6106bc367daa5c9707732948",
+    "references.jsonl": "61f4c32fffa9aca0f11af5755bd436bca74894873c963f4b80803b31a8953cd4",
+    "run_order.jsonl": "56510603c67335c1e962b99b59a4801773998c2ac38bdc7e2a41194c7ce56467",
+    "status.json": "f14b781a728ed360e95cdb2d6c2fee4e5d7d829393d57c62c432c83b1a3e001c",
+    "worker_records.jsonl": "6df9a731338b8f312b3e597db9fb52f9cc1abe7d93c0aced087c235f32509d5a"
+  },
+  "tasks": 6,
+  "updates": 6
+}

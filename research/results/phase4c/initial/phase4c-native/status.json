@@ -1,0 +1,11 @@
+{
+  "binary_sha256": {
+    "cpu": "dddbe34a2f182a4ec6d7752f6c1212ed1f2d68a95005e23c94637e116fe28895",
+    "cuda": "d99d167fb61574e0c5481ba5a6ffbfa76b7d69f681014cc1a251b581b5b792f5"
+  },
+  "bursts": 12,
+  "mode": "physical_native",
+  "records": 1632,
+  "state": "passed",
+  "tasks": 144
+}

@@ -749,6 +749,8 @@ int start_runtime_server(
                            runtime_result_retention_capacity(),
                            0);
 
+    runtime->scheduler->inflight=&in_flight;
+
     const char *wal_path = getenv("IDR_WAL_PATH");
     if (wal_path == NULL || wal_path[0] == '\0')
     {
@@ -1555,6 +1557,7 @@ int start_runtime_server(
     metrics_http_destroy(&metrics);
 
     wal_close(&runtime->wal);
+    runtime->scheduler->inflight=NULL;
     coordinator_tasks_destroy(&in_flight);
 
 #if IDR_TLS_MBEDTLS

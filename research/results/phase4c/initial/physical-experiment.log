@@ -1,0 +1,50 @@
+$ make -j2 test-auto-adaptive-native CUDA_ARCH=-arch=native
+
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu build/workload_main.o build/workload_cpu.o -o build/idr-workload-cuda
+Build complete:
+  build/runtime_server
+  build/worker_agent
+  build/client_submit
+  build/client_persistent_submit
+  build/client_query
+  build/client_status
+  build/idrctl
+  build/idr-devices (experimental)
+python3 research/workloads/auto_concurrent_experiment.py --build build --output build/phase4c-native
+RUN burst 6101 confidence-eft 12
+PASS burst 6101 confidence-eft 12
+RUN burst 6101 static-eft 12
+PASS burst 6101 static-eft 12
+RUN burst 6101 adaptive-eft 12
+PASS burst 6101 adaptive-eft 12
+RUN burst 6101 idle-static 12
+PASS burst 6101 idle-static 12
+RUN burst 6102 confidence-eft 12
+PASS burst 6102 confidence-eft 12
+RUN burst 6102 static-eft 12
+PASS burst 6102 static-eft 12
+RUN burst 6102 adaptive-eft 12
+PASS burst 6102 adaptive-eft 12
+RUN burst 6102 idle-static 12
+PASS burst 6102 idle-static 12
+RUN burst 6103 adaptive-eft 12
+PASS burst 6103 adaptive-eft 12
+RUN burst 6103 static-eft 12
+PASS burst 6103 static-eft 12
+RUN burst 6103 confidence-eft 12
+PASS burst 6103 confidence-eft 12
+RUN burst 6103 idle-static 12
+PASS burst 6103 idle-static 12
+{"binary_sha256": {"cpu": "dddbe34a2f182a4ec6d7752f6c1212ed1f2d68a95005e23c94637e116fe28895", "cuda": "d99d167fb61574e0c5481ba5a6ffbfa76b7d69f681014cc1a251b581b5b792f5"}, "bursts": 12, "mode": "physical_native", "records": 1632, "state": "passed", "tasks": 144}
+python3 research/workloads/verify_concurrent_evidence.py build/phase4c-native
+Traceback (most recent call last):
+  File "/content/idr-phase4c-validation/repo/research/workloads/verify_concurrent_evidence.py", line 164, in <module>
+    a=ap.parse_args(); print(json.dumps(verify(a.directory,a.cpu_only_test),indent=2,sort_keys=True))
+                                        ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/idr-phase4c-validation/repo/research/workloads/verify_concurrent_evidence.py", line 131, in verify
+    if not cpu_only: require(overlap>0,'no observed simultaneous worker occupancy')
+                     ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/content/idr-phase4c-validation/repo/research/workloads/verify_concurrent_evidence.py", line 17, in require
+    raise ValueError(msg)
+ValueError: no observed simultaneous worker occupancy
+make: *** [Makefile:399: test-auto-adaptive-native] Error 1

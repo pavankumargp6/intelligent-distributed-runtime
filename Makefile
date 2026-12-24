@@ -309,7 +309,7 @@ test-connection-pool:
 test-scheduler-order:
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) tests/scheduler_order_test.c src/scheduler.c src/task_queue.c \
-	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c src/log.c \
+	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c src/task_metrics.c src/log.c \
 	    -o $(BUILD)/scheduler_order_test
 	$(BUILD)/scheduler_order_test
 
@@ -317,16 +317,24 @@ test-cuda-routing:
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Werror tests/cuda_routing_test.c src/scheduler.c src/task_queue.c \
 	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
-	    src/worker_registration.c src/log.c -o $(BUILD)/cuda_routing_test
+	    src/worker_registration.c src/task_metrics.c src/log.c -o $(BUILD)/cuda_routing_test
 	$(BUILD)/cuda_routing_test
 
 test-auto-placement:
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Werror tests/auto_placement_test.c src/scheduler.c src/task_queue.c \
 	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
-	    src/worker_registration.c src/log.c -o $(BUILD)/auto_placement_test
+	    src/worker_registration.c src/task_metrics.c src/log.c -o $(BUILD)/auto_placement_test
 	$(BUILD)/auto_placement_test
 
+test-auto-adaptive:
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Werror tests/auto_adaptive_test.c src/scheduler.c src/task_queue.c \
+	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+	    src/task_metrics.c src/log.c -o $(BUILD)/auto_adaptive_test
+	$(BUILD)/auto_adaptive_test
+
+.PHONY: test-auto-adaptive
 .PHONY: test-cuda-routing test-auto-placement
 .PHONY: test-connection-pool test-scheduler-order
 
@@ -382,10 +390,19 @@ test-auto-placement-runtime: all workloads
 test-auto-placement-native: all workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/auto_placement_experiment.py --build $(BUILD) --output $(BUILD)/auto-native
 
+test-auto-adaptive-runtime: all workloads
+	python3 $(WORKLOAD_DIR)/auto_concurrent_experiment.py --build $(BUILD) --output $(BUILD)/phase4c-cpu --cpu-only-test
+	python3 $(WORKLOAD_DIR)/verify_concurrent_evidence.py $(BUILD)/phase4c-cpu --cpu-only-test
+
+test-auto-adaptive-native: all workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/auto_concurrent_experiment.py --build $(BUILD) --output $(BUILD)/phase4c-native
+	python3 $(WORKLOAD_DIR)/verify_concurrent_evidence.py $(BUILD)/phase4c-native
+
+.PHONY: test-auto-adaptive-runtime test-auto-adaptive-native
 test-workloads-cuda: workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload-cuda --cpu-reference $(BUILD)/idr-workload --backend cuda --smoke
 
-test: test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-device test-simulator test-confidence test-workloads
+test: test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \

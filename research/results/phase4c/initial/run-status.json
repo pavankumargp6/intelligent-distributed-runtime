@@ -1,0 +1,4 @@
+{
+  "state": "failed",
+  "error": "Command '['make', '-j2', 'test-auto-adaptive-native', 'CUDA_ARCH=-arch=native']' returned non-zero exit status 2."
+}

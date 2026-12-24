@@ -4,7 +4,8 @@
 #include "task_manager.h"
 #include "worker_pool.h"
 #include "worker_registry.h"
-#include "auto_profile.h"
+#include "auto_adaptive.h"
+#include "coordinator_tasks.h"
 
 struct Scheduler
 {
@@ -13,11 +14,19 @@ struct Scheduler
     struct WorkerPool *worker_pool;
     struct WorkerRegistry *registry;
     struct IdrAutoProfile auto_profile;
+    enum IdrAutoPolicy auto_policy;
+    struct IdrAutoEstimate auto_estimates[IDR_AUTO_MAX_ROWS];
+    /* Borrowed only while the TCP coordinator event loop is active. */
+    const struct InFlightTable *inflight;
 };
 
 void initialize_scheduler(struct Scheduler *scheduler,
                           struct TaskManager *manager,
                           struct WorkerPool *worker_pool);
+
+uint64_t scheduler_auto_service(const struct Scheduler *s,const struct Task *task,int cuda);
+const struct IdrAutoEstimate *scheduler_auto_complete(struct Scheduler *s,const struct Task *task,
+                                                      uint64_t elapsed_us);
 
 int schedule_next_task(struct Scheduler *scheduler,
                        struct Task *task,

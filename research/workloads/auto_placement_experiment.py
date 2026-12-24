@@ -49,10 +49,10 @@ def invoke(exe, backend, case, seed):
                 setup_ns=rows[0]['setup_ns'])
 
 
-def calibrate(cpu, cuda, out):
+def calibrate(cpu, cuda, out, cases=CASES):
     rows=[]
     rng=random.Random(4001)
-    for case in CASES:
+    for case in cases:
         for seed in (4001,4002,4003):
             order=['cpu','cuda']; rng.shuffle(order)
             pair=[invoke(cpu if b=='cpu' else cuda,b,case,seed) for b in order]
@@ -62,7 +62,7 @@ def calibrate(cpu, cuda, out):
     profile=['IDR_AUTO_PROFILE_V1']
     scores={}
     # Sum medians of non-overlapping components, in whole microseconds.
-    for kind,size,repeats in CASES:
+    for kind,size,repeats in cases:
         case=(kind,size,repeats)
         scores[case]={}
         for b in ('cpu','cuda'):

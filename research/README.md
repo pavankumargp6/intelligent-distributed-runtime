@@ -102,6 +102,23 @@ latexmk -pdf -outdir=build main.tex
 
 - [Physical T4 evidence](results/phase4b/README.md): 18 paired calibration launches, 27 verified held-out jobs and 306 checked repeat records. Automatic selection chose CPU for both small cells and CUDA for repeated matrix multiplication. Client query polling is coarse, so these are descriptive results rather than scheduler speedup claims.
 
+## Milestone 4C: queue-aware online placement
+
+- Four explicit policies preserve the Phase 4B default while evaluating
+  static and completion-driven earliest-finish ranking and a heuristic
+  confidence margin. A frozen, positive remaining-service forecast can
+  defer work for a busy worker without reserving extra slots.
+- [Policy contract and fixed physical burst protocol](workloads/adaptive-placement.md).
+  Per-key/backend models are volatile, bounded, and updated only from
+  matched successful first-attempt auto completions. No wire/WAL format changes.
+- Focused tests verify deterministic EWMA, residual arithmetic, busy
+  deferral, overrun fallback, and exclusion of failed/retried results.
+- [Physical Phase 4C evidence](results/phase4c/README.md): revised pilot
+  passed 12 matched bursts, 144 authenticated jobs, 4,704 output repeat
+  checks, 72 model updates, and positive occupied-slot overlap in every
+  burst. Initial failed concurrency check is retained. Static EFT had the
+  lowest median P95; adaptation does not establish a speedup.
+
 ## Roadmap / exit criteria
 
 1. **M0 — foundation:** focused tests pass; maintain compatibility with existing CPU runtime; document assumptions.

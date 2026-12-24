@@ -2,6 +2,7 @@
 #define TASK_H
 
 #include "task_metrics.h"
+#include <stdint.h>
 
 #define TASK_COMMAND_SIZE 256
 #define TASK_ARGUMENT_COUNT 16
@@ -107,6 +108,10 @@ struct Task
      * is enabled (future use).
      */
     int priority;
+
+    /* Volatile dispatch forecast; intentionally absent from WAL/wire schemas. */
+    uint64_t auto_prediction_us;
+    int auto_backend_cuda;
 
     int pid;
     int exit_status;

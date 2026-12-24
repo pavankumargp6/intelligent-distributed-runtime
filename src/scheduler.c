@@ -5,22 +5,54 @@
 #include "workload_routing.h"
 #include "device_cost.h"
 
-/* Select only currently live and free dedicated workers. Idle-only
- * makes this work-conserving when the faster backend is busy, and avoids
- * inventing remaining-service predictions. Ties use worker ID. */
-static struct Worker *best_auto_worker(struct WorkerPool *pool,struct WorkerRegistry *registry,
-                                       const struct IdrAutoProfile *profile,const struct Task *task)
+uint64_t scheduler_auto_service(const struct Scheduler *s,const struct Task *task,int cuda)
+{
+    const struct IdrAutoRow *r=idr_auto_lookup(&s->auto_profile,task,cuda);
+    if (!r) return 0;
+    return idr_auto_service(s->auto_policy,r,&s->auto_estimates[r-s->auto_profile.rows]);
+}
+
+const struct IdrAutoEstimate *scheduler_auto_complete(struct Scheduler *s,const struct Task *task,
+                                                      uint64_t elapsed_us)
+{
+    if (!s || s->auto_policy<IDR_AUTO_ADAPTIVE_EFT || task->attempt!=1 ||
+        task->state!=TASK_COMPLETED || task->exit_status!=0 || !task->auto_prediction_us ||
+        !task->metrics.start_time || !elapsed_us) return NULL;
+    const struct IdrAutoRow *r=idr_auto_lookup(&s->auto_profile,task,task->auto_backend_cuda);
+    if (!r) return NULL;
+    struct IdrAutoEstimate *e=&s->auto_estimates[r-s->auto_profile.rows];
+    return idr_auto_observe(e,idr_auto_prior(r),elapsed_us)?e:NULL;
+}
+
+static int busy_delay(const struct Scheduler *s,int worker,double now,uint64_t *wait)
+{
+    if (!s->inflight) return 0;
+    /* Dedicated workers reserve exactly one slot. Unknown/overrun service
+     * is not a reason to block another idle worker. */
+    for (size_t i=0;i<s->inflight->capacity;i++) {
+        const struct InFlightEntry *e=&s->inflight->entries[i];
+        if (e->in_use && e->worker_id==worker)
+            return idr_auto_remaining(e->task.auto_prediction_us,e->task.metrics.start_time,now,wait);
+    }
+    return 0;
+}
+
+/* Rank compatible live workers by prospective finish. The winner may be
+ * busy; in that case no slot is reserved and the task stays in the central
+ * queue. There is no speculative dispatch or per-worker queued assignment. */
+static struct Worker *best_auto_worker(const struct Scheduler *s,const struct Task *task,double now)
 {
     struct Worker *best=NULL;
     uint64_t best_us=0;
-    for (int i=0;i<pool->count;i++) {
-        struct Worker *w=&pool->workers[i];
-        if (!is_worker_live(registry,w->id) || worker_running_tasks(registry,w->id)!=0 ||
+    for (int i=0;i<s->worker_pool->count;i++) {
+        struct Worker *w=&s->worker_pool->workers[i];
+        if (!is_worker_live(s->registry,w->id) ||
             !idr_worker_task_compatible(w,task) || !task_fits_worker(task,&w->resources)) continue;
-        const struct IdrAutoRow *r=idr_auto_lookup(profile,task,w->cuda_workload_path[0]!=0);
-        if (!r) continue;
-        struct IdrDeviceCandidate c={.eligible=1,.queue_us=0,
-            .compute_us=r->overhead_us+r->compute_us,.transfer_us=r->transfer_us};
+        uint64_t wait=0;
+        if (worker_running_tasks(s->registry,w->id)!=0 &&
+            (s->auto_policy==IDR_AUTO_IDLE_STATIC || !busy_delay(s,w->id,now,&wait))) continue;
+        uint64_t service=scheduler_auto_service(s,task,w->cuda_workload_path[0]!=0);
+        struct IdrDeviceCandidate c={.eligible=service!=0,.queue_us=wait,.compute_us=service};
         uint64_t us;
         if (!idr_device_score(&c,&us)) continue;
         if (!best || us<best_us || (us==best_us && w->id<best->id)) {best=w;best_us=us;}
@@ -40,7 +72,7 @@ static struct Worker *best_auto_worker(struct WorkerPool *pool,struct WorkerRegi
 static int pick_task_by_priority(struct TaskManager *manager,
                                  struct WorkerPool *worker_pool,
                                  struct WorkerRegistry *registry,
-                                 const struct IdrAutoProfile *profile,
+                                 const struct Scheduler *scheduler,
                                  struct Task *task,
                                  struct Worker **selected_worker)
 {
@@ -61,14 +93,15 @@ static int pick_task_by_priority(struct TaskManager *manager,
     int best_index = -1;
     int best_priority = INT_MIN;
     struct Worker *best_worker = NULL;
+    double now=scheduler->auto_policy==IDR_AUTO_IDLE_STATIC?0.0:get_monotonic_time();
 
     for (int i = 0; i < queue->count; i++)
     {
         int actual_index = (queue->front + i) % (int)queue->capacity;
         struct Task *candidate = &queue->tasks[actual_index];
         if (idr_auto_command(candidate->command)) {
-            struct Worker *w=best_auto_worker(worker_pool,registry,profile,candidate);
-            if (w && (best_index==-1 || candidate->priority>best_priority)) {
+            struct Worker *w=best_auto_worker(scheduler,candidate,now);
+            if (w && worker_running_tasks(registry,w->id)==0 && (best_index==-1 || candidate->priority>best_priority)) {
                 best_index=i; best_priority=candidate->priority; best_worker=w;
             }
             continue;
@@ -155,6 +188,9 @@ void initialize_scheduler(struct Scheduler *scheduler,
     scheduler->worker_pool = worker_pool;
     scheduler->registry = NULL;
     memset(&scheduler->auto_profile,0,sizeof(scheduler->auto_profile));
+    memset(scheduler->auto_estimates,0,sizeof(scheduler->auto_estimates));
+    scheduler->auto_policy=IDR_AUTO_IDLE_STATIC;
+    scheduler->inflight=NULL;
 }
 
 int schedule_next_task(struct Scheduler *scheduler,
@@ -178,7 +214,7 @@ int schedule_next_task(struct Scheduler *scheduler,
     if (!pick_task_by_priority(scheduler->manager,
                                scheduler->worker_pool,
                                scheduler->registry,
-                               &scheduler->auto_profile,
+                               scheduler,
                                task,
                                selected_worker))
     {
@@ -241,6 +277,7 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
      */
     int best_index = -1;
     int best_priority = INT_MIN;
+    double now=scheduler->auto_policy==IDR_AUTO_IDLE_STATIC?0.0:get_monotonic_time();
 
     for (int i = 0; i < queue->count; i++)
     {
@@ -248,7 +285,7 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         struct Task *candidate = &queue->tasks[actual_index];
 
         if ((idr_auto_command(candidate->command) ?
-             best_auto_worker(scheduler->worker_pool,scheduler->registry,&scheduler->auto_profile,candidate)==asking :
+             best_auto_worker(scheduler,candidate,now)==asking :
              idr_worker_task_compatible(asking,candidate)) &&
             task_fits_worker(candidate, &asking->resources))
         {

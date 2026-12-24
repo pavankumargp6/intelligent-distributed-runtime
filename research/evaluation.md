@@ -50,3 +50,23 @@ This tests functional automatic selection with explicit baselines, not
 the adaptive confidence policy, saturation behavior or cluster scalability.
 
 The complete T4 pilot and offline verification are archived in [Phase 4B results](results/phase4b/README.md). All 27 jobs and all 306 per-repeat worker records passed. The 1.05-second authenticated query spacing limits client latency resolution. A prior incomplete attempt is disclosed in the results; no data from it enter the aggregates.
+
+
+## Phase 4C concurrent physical pilot
+
+The [fixed burst protocol](workloads/adaptive-placement.md) compares four
+policies on the same shuffled workload traces and fresh coordinators on
+a single CPU/T4 host; the model learns only from prior completions of
+successful first-attempt auto jobs. Monotonic coordinator queue/service
+timestamps remove identical-query polling quantization from performance
+metrics, though they do not include the final result-batch fsync/ACK.
+The independent verifier reconstructs each model update and validates
+paired input/output evidence and cross-worker occupancy overlap.
+
+The [physical evidence and results](results/phase4c/README.md) record
+both the initially serialized pilot (failed overlap gate) and a revised,
+verified 12-burst pilot with positive occupied-slot overlap in each burst.
+Static EFT had the lowest median per-burst P95 (8.217 s);
+adaptive EFT and confidence EFT yielded 8.262 s and
+8.286 s, respectively. Three paired replicates per
+policy are insufficient for a general performance or novelty claim.

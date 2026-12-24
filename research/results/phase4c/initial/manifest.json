@@ -1,0 +1,18 @@
+{
+  "base_commit": "73698314b3e07fd29686b54b1daf34a7de79abcb",
+  "base_tree": "5aa5e04718a4529723692d6d43b8e1d8b7f6c75b",
+  "code_diff_sha256": "ae75fe34ad5a9d7d12f57cfaa0c8de0ee29fc982cb13bb877383ca6a15b94fce",
+  "source_file_hashes": {
+    "Makefile": "4eb4f839c8cc7c33fea8996a0cf2799f96850c2c6a1fae57a9af621a022c5aee",
+    "research/workloads/auto_concurrent_experiment.py": "0aedb0c208842238f16660454441cb5802860ef3c00d1c4a8f70fd5982040c80",
+    "research/workloads/verify_concurrent_evidence.py": "db70b43f07d01ade736ab3fd52b5fb59ae3df5b648febc608cf8c4ccd0ce9250",
+    "src/auto_adaptive.h": "5ebab2ccbfafe8677d53c367f1fc4bfa1dc91eb9baed74bd5eab89e0212c3cb8",
+    "src/coordinator_handlers.c": "7c97eb6998a6b9228625e17a925fb7ca96e62775c5a2553185d097b0866fd590",
+    "src/runtime_server.c": "cf57ef861d27cd66fc6d63af4b9b215c474c6d4b77eb68377f26a565279515ef",
+    "src/runtime_server_main.c": "5793e2954214736d0eb09a951e2c7452300f034ae27186ae9da62714283aabab",
+    "src/scheduler.c": "a13fea0340365213a64402752fbd17ba36e81693ef09c19bd5a610ad967256d5",
+    "src/scheduler.h": "22f5d15903aebcd9153acc4677b0cd266656a69b5b0048388b49c3c8f76b5aee",
+    "src/task.h": "91d6c6b3874339100c1b0da56699d171d68e9406c20f25be4593942e46157477",
+    "tests/auto_adaptive_test.c": "9bb61529568a90811ce546933d0b09b5ee584ad0c48d7d97a106de1ce44846c1"
+  }
+}

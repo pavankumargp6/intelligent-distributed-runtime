@@ -9,7 +9,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. A follow-up 9,000-run synthetic study compares a heuristic confidence-aware placement policy with static EFT, ordinary adaptive EFT and two component ablations under stationary and shifting service times. The combined policy improves mean paired P95 in 36 of 60 cells relative to ordinary adaptive EFT and regresses in 24. These mixed results do not establish physical speedup or novelty. A subsequent native CPU pilot executes 270 verified measurements for three named numerical workloads and confirms their execution through the existing coordinator--worker path. A subsequent same-host Tesla T4 pilot verified 270 paired CPU/CUDA outputs and found a median paired 16.90-fold total-time speedup for 256-by-256 matrix multiplication, while the CPU was faster for every tested vector-add and reduction case. These isolated pilot results motivated capability-aware routing and a physical calibrated-placement pilot. Phase 4B verifies all 27 held-out authenticated runtime tasks and 306 repeat records on one Tesla T4 host; static idle-only automatic placement selects CPU for the two smaller cells and CUDA for the larger repeated matrix multiply. Coarse completion polling and the small sample preclude fine-grained performance or scalability claims.
+Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. A follow-up 9,000-run synthetic study compares a heuristic confidence-aware placement policy with static EFT, ordinary adaptive EFT and two component ablations under stationary and shifting service times. The combined policy improves mean paired P95 in 36 of 60 cells relative to ordinary adaptive EFT and regresses in 24. These mixed results do not establish physical speedup or novelty. A subsequent native CPU pilot executes 270 verified measurements for three named numerical workloads and confirms their execution through the existing coordinator--worker path. A subsequent same-host Tesla T4 pilot verified 270 paired CPU/CUDA outputs and found a median paired 16.90-fold total-time speedup for 256-by-256 matrix multiplication, while the CPU was faster for every tested vector-add and reduction case. These isolated pilot results motivated capability-aware routing and a physical calibrated-placement pilot. Phase 4B verifies all 27 held-out authenticated runtime tasks and 306 repeat records on one Tesla T4 host; static idle-only automatic placement selects CPU for the two smaller cells and CUDA for the larger repeated matrix multiply. Coarse completion polling and the small sample preclude fine-grained performance or scalability claims. Phase 4C implements a completion-only, per-key online estimator and queue-aware placement. On the same GPU type, a revised 12-burst pilot verifies 144 jobs and 4,704 output records, with positive CPU/CUDA occupied-slot overlap in every burst. Static earliest finish has the lowest median per-burst P95; adaptation and a residual margin do not establish a speedup.
 \end{abstract}
 
 \section{Introduction}
@@ -189,6 +189,55 @@ Matmul 512 $\times$32 & 1620.60 & 760.84 & 2108.68 & 3157.56 & 2106.99 & CUDA \\
 \end{table}
 
 The larger cell exhibited a CPU-to-CUDA estimated cost ratio of 2.13; the median of the three paired auto-to-forced-CPU client latency ratios was 0.668. The small-cell median paired auto-to-forced-CUDA ratios were 0.502 and 0.501. These are descriptive observations, not a claim of statistically significant acceleration. The query protocol requires a minimum 1.05-second interval between identical requests under second-granularity replay protection, which substantially quantizes the client times and obscures finer runtime performance differences. Source hashes, raw runs, the calibrated profile, dispatch records and an offline verifier are preserved in the repository. Multiple GPUs, concurrent offered load, online calibration and device failure during automatic execution remain untested.
+
+\section{Completion-driven physical placement}
+Phase 4C extends the named-task worker-pull mechanism with four opt-in policy variants: Phase 4B idle-static, static earliest finish, adaptive earliest finish, and confidence-aware earliest finish. For exact workload key $k$ and backend $d$, let $m_{k,d}$ denote predicted coordinator-observed dispatch-to-result service and $e_{k,d}$ the smoothed absolute residual. The calibrated cold-process estimate initializes $m$, with $e=0$. On a matched successful first-attempt automatic completion, observe service $x$ using the coordinator's monotonic clock, excluding queue wait. In integer microseconds, with round-half-up and $\alpha=0.25$,
+\[
+m'=(1-\alpha)m+\alpha x,\qquad
+e'=(1-\alpha)e+\alpha|x-m|.
+\]
+For the confidence variant, score service as $m+e$ after three observations of the exact pair; otherwise use $m$. This is a heuristic margin rather than a probabilistic guarantee. Static variants keep the cold-process prior unchanged. No failed, retried, unmatched, or rejected results train the estimator. Model state is bounded by the profile rows and deliberately volatile across coordinator restart.
+
+For an eligible busy single-slot worker, the positive remaining forecast is the frozen dispatch-time service prediction minus coordinator-observed elapsed time. A candidate task's estimated finish is that remaining forecast plus the current predicted service. When a busy worker wins, the task remains queued; the coordinator does not allocate another slot or send speculative work. When the in-flight prediction expires or cannot be established, that busy worker is excluded from ranking rather than deferring work indefinitely on an untracked forecast. This is a one-in-flight-job forecast, not a per-device reservation queue or a global optimum. Priorities and FIFO ties are preserved within claimable tasks; deliberate deferral may leave idle capacity unused. The policy does not change the existing task WAL or wire formats, and model state is not persisted.
+
+\subsection{Concurrent pilot methodology}
+For the revised pilot we fix three cold-process calibration cells (vadd 1024, matmul 256, and matmul 512 repeated 96 times), with 18 paired native launches. For three new trace seeds (6101--6103), we shuffle four jobs from each of the three cells, producing twelve jobs with distinct input seeds per trace. We compare the four policies in trace-specific randomized order using each identical input sequence, on one host with a dedicated CPU and CUDA worker and one slot each. We restart the coordinator, WAL and workers before each burst, wait for registration, then rapidly submit the entire input sequence without querying between submissions. Independent CPU references are computed before the burst. The planned matrix comprises twelve bursts, 144 authenticated jobs and 4,704 per-repeat output records. Workers poll at a 1.05 s interval. The workload is bursty with no injected service drift. An initial exploratory run with 25 ms requested polling and 32 repetitions for the largest cell verified 144 jobs and 1,632 repeat records but had zero CPU/CUDA occupied-slot overlap in all twelve bursts, failing the concurrency gate. Approximately one-second dispatch gaps were consistent with the existing authenticated reply replay handling, though causality was not established. We retained this negative result and changed only polling and heavy-cell repetition count for the follow-up; timing results across these protocols are not pooled. The independent verifier replays each dispatch prediction and completion-driven model update, compares worker and reference digests, and checks overlap of CPU and CUDA occupied-slot intervals.
+
+Latency is coordinator submission-to-result observation, excluding client polling and final result-batch fsync/acknowledgement. Throughput is jobs divided by the monotonic span from first submission to last result observation. Per-burst P50 uses the median, with P95/P99 nearest-rank (both are the maximum at twelve jobs); aggregate medians are across three matched bursts, not pooled dependent task samples. Occupied-slot overlap is not GPU kernel utilization. This is a descriptive single-host pilot rather than a statistical or multi-node scalability claim. The physical measurement and busy-worker model differ from the earlier synthetic confidence study.
+
+
+\subsection{Physical burst results}
+The revised protocol ran in Google Colab on a Tesla T4 (15,360 MiB,
+driver 580.82.07, CUDA 13.0.88, GCC 13.3.0). All 144 authenticated
+tasks and 4,704 repeat records matched their CPU references. The
+independent replay verified 72 completion-driven estimator updates,
+nine nonzero-margin forecasts, and positive occupied-slot overlap in
+all twelve bursts (12.977--3459.580 ms). Table~\ref{tab:physical4c}
+gives medians across the three matched bursts per policy. Static EFT
+had the lowest median span and P95; adaptation had the lowest median
+P50. Differences are descriptive; neither adaptive mechanism establishes
+a speedup over static EFT. There is no induced drift and only one host,
+so the outcome cannot validate the earlier synthetic drift hypothesis.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\hline
+Policy & CPU/GPU & Span (s) & P50 (s) & P95 (s) & Overlap (ms) \\
+\hline
+idle-static & 21/15 & 8.383 & 4.540 & 8.340 & 55.4 \\
+static-eft & 24/12 & 8.267 & 4.058 & 8.217 & 86.0 \\
+adaptive-eft & 24/12 & 8.308 & 4.044 & 8.262 & 22.4 \\
+confidence-eft & 24/12 & 8.337 & 4.163 & 8.286 & 102.4 \\
+\hline
+\end{tabular}
+\caption{Revised physical burst pilot on T4: median per-burst metrics;
+CPU/GPU counts are totals across three bursts. P99 equals P95 here
+because each burst contains 12 jobs. Overlap is occupied-slot overlap,
+not hardware utilization.}
+\label{tab:physical4c}
+\end{table}
 
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.

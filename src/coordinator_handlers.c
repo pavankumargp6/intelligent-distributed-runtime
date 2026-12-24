@@ -873,6 +873,9 @@ int coordinator_handle_task_request(struct Runtime *runtime,
      * zero (i.e. the monotonic clock's boot-relative value).
      */
     record_task_start(&task.metrics);
+    task.auto_backend_cuda=selected->cuda_workload_path[0]!=0;
+    task.auto_prediction_us=idr_auto_command(task.command)?
+        scheduler_auto_service(runtime->scheduler,&task,task.auto_backend_cuda):0;
 
     if (!coordinator_record_inflight(table, &task, selected->id))
     {
@@ -910,8 +913,13 @@ int coordinator_handle_task_request(struct Runtime *runtime,
         return 0;
     }
 
-    if (idr_auto_command(task.command))
+    if (idr_auto_command(task.command)) {
         log_info("auto_dispatched","Task %d backend=%s worker=%d",task.id,wire_task.arguments[0],selected->id);
+        log_info("auto_forecast","task=%d worker=%d backend=%s predicted_us=%llu start_us=%llu",
+                 task.id,selected->id,wire_task.arguments[0],
+                 (unsigned long long)task.auto_prediction_us,
+                 (unsigned long long)(task.metrics.start_time*1000000.0+0.5));
+    }
     log_info("task_dispatched",
              "Dispatched task %d to worker %d.",
              task.id,
@@ -1207,6 +1215,21 @@ int coordinator_handle_task_result(struct Runtime *runtime,
     worker_release_slot(&runtime->registry, worker_id);
 
     record_task_completion(&task.metrics);
+    if (task.auto_prediction_us && idr_auto_command(task.command)) {
+        uint64_t service=idr_auto_duration_us(task.metrics.execution_seconds);
+        uint64_t queued=idr_auto_duration_us(task.metrics.queue_wait_seconds);
+        const struct IdrAutoEstimate *updated=scheduler_auto_complete(runtime->scheduler,&task,service);
+        log_info("auto_observation",
+                 "task=%d worker=%d backend=%s attempt=%d state=%d exit=%d predicted_us=%llu queue_us=%llu service_us=%llu submitted_us=%llu finished_us=%llu learned=%d samples=%llu mean_us=%llu residual_us=%llu",
+                 task_id,worker_id,task.auto_backend_cuda?"cuda":"cpu",task.attempt,state,exit_status,
+                 (unsigned long long)task.auto_prediction_us,(unsigned long long)queued,
+                 (unsigned long long)service,
+                 (unsigned long long)(task.metrics.submission_time*1000000.0+0.5),
+                 (unsigned long long)(task.metrics.completion_time*1000000.0+0.5),updated!=NULL,
+                 (unsigned long long)(updated?updated->observations:0),
+                 (unsigned long long)(updated?updated->mean_us:0),
+                 (unsigned long long)(updated?updated->residual_us:0));
+    }
 
     coordinator_record_completed(table,
                                  task_id,
