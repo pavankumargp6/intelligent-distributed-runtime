@@ -1,0 +1,18 @@
+{"digest": "75d05a2780f3dbe1", "exit": 0, "index": 0, "kind": "vadd", "pending_under_low": true, "repeats": 2, "role": "pending", "seed": 710100, "size": 4096, "state": 2, "task": 1, "trial": 7101, "worker": 2}
+{"digest": "28b5050279b957ec", "exit": 0, "index": 1, "kind": "vadd", "repeats": 2, "role": "auto", "seed": 710101, "size": 2048, "state": 2, "task": 2, "trial": 7101, "worker": 1}
+{"digest": "c681eb33f3cd41e3", "exit": 0, "index": 2, "kind": "vadd", "repeats": 2, "role": "auto", "seed": 710102, "size": 1024, "state": 2, "task": 3, "trial": 7101, "worker": 2}
+{"digest": "ee0ff000574798cb", "exit": 0, "index": 3, "kind": "reduce", "repeats": 2, "role": "explicit", "seed": 710103, "size": 257, "state": 2, "task": 4, "trial": 7101, "worker": 2}
+{"digest": "441ce18afb332520", "exit": 0, "index": 4, "kind": "matmul", "repeats": 2, "role": "explicit", "seed": 710104, "size": 32, "state": 2, "task": 5, "trial": 7101, "worker": 2}
+{"digest": "4befdf7163d34345", "exit": 0, "index": 5, "kind": "vadd", "repeats": 2, "role": "explicit", "seed": 710105, "size": 1024, "state": 2, "task": 6, "trial": 7101, "worker": 2}
+{"digest": "9b77d0738acf5bf5", "exit": 0, "index": 0, "kind": "vadd", "pending_under_low": true, "repeats": 2, "role": "pending", "seed": 710200, "size": 4096, "state": 2, "task": 1, "trial": 7102, "worker": 2}
+{"digest": "ebda6c9119f2699a", "exit": 0, "index": 1, "kind": "vadd", "repeats": 2, "role": "auto", "seed": 710201, "size": 2048, "state": 2, "task": 2, "trial": 7102, "worker": 1}
+{"digest": "ee94e7dbb75eafb1", "exit": 0, "index": 2, "kind": "vadd", "repeats": 2, "role": "auto", "seed": 710202, "size": 1024, "state": 2, "task": 3, "trial": 7102, "worker": 2}
+{"digest": "0cbcfcd19b00f9ba", "exit": 0, "index": 3, "kind": "reduce", "repeats": 2, "role": "explicit", "seed": 710203, "size": 257, "state": 2, "task": 4, "trial": 7102, "worker": 2}
+{"digest": "af73c7889093d364", "exit": 0, "index": 4, "kind": "matmul", "repeats": 2, "role": "explicit", "seed": 710204, "size": 32, "state": 2, "task": 5, "trial": 7102, "worker": 2}
+{"digest": "064541d7c17a1bdf", "exit": 0, "index": 5, "kind": "vadd", "repeats": 2, "role": "explicit", "seed": 710205, "size": 1024, "state": 2, "task": 6, "trial": 7102, "worker": 2}
+{"digest": "ecc16fbabd58284a", "exit": 0, "index": 0, "kind": "vadd", "pending_under_low": true, "repeats": 2, "role": "pending", "seed": 710300, "size": 4096, "state": 2, "task": 1, "trial": 7103, "worker": 2}
+{"digest": "d5537f31008b667e", "exit": 0, "index": 1, "kind": "vadd", "repeats": 2, "role": "auto", "seed": 710301, "size": 2048, "state": 2, "task": 2, "trial": 7103, "worker": 1}
+{"digest": "08a33b15cabdf4b4", "exit": 0, "index": 2, "kind": "vadd", "repeats": 2, "role": "auto", "seed": 710302, "size": 1024, "state": 2, "task": 3, "trial": 7103, "worker": 2}
+{"digest": "22b766e2b608ff34", "exit": 0, "index": 3, "kind": "reduce", "repeats": 2, "role": "explicit", "seed": 710303, "size": 257, "state": 2, "task": 4, "trial": 7103, "worker": 2}
+{"digest": "47fc9ccea4623cfb", "exit": 0, "index": 4, "kind": "matmul", "repeats": 2, "role": "explicit", "seed": 710304, "size": 32, "state": 2, "task": 5, "trial": 7103, "worker": 2}
+{"digest": "deea3c268ff9579c", "exit": 0, "index": 5, "kind": "vadd", "repeats": 2, "role": "explicit", "seed": 710305, "size": 1024, "state": 2, "task": 6, "trial": 7103, "worker": 2}

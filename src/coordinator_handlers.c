@@ -439,6 +439,13 @@ static int append_accept_record(struct Runtime *runtime,
  * Returns 1 when the task was requeued or finalized, and 0 when
  * it could not be handled now (the reaper will try again).
  */
+static void release_task_slot(struct Runtime *runtime,int worker_id,int task_id)
+{
+    uint64_t bytes=worker_gpu_reserved_bytes(&runtime->registry,worker_id);
+    worker_release_slot(&runtime->registry,worker_id);
+    if (bytes) log_info("gpu_memory_release","task=%d worker=%d bytes=%llu",task_id,worker_id,(unsigned long long)bytes);
+}
+
 static int reconcile_abandoned_task(struct Runtime *runtime,
                                     struct InFlightTable *table,
                                     int task_id,
@@ -461,7 +468,7 @@ static int reconcile_abandoned_task(struct Runtime *runtime,
 
         if (submit_task(runtime->task_manager, &task))
         {
-            worker_release_slot(&runtime->registry, worker_id);
+            release_task_slot(runtime, worker_id,task_id);
             log_warn("task_requeued",
                      "Requeued idempotent task %d after %s "
                      "(attempt %d of %d)",
@@ -515,7 +522,7 @@ static int reconcile_abandoned_task(struct Runtime *runtime,
      * worker, so the reservation must be returned even when the
      * worker is gone or the task is abandoned.
      */
-    worker_release_slot(&runtime->registry, worker_id);
+    release_task_slot(runtime, worker_id,task_id);
 
     coordinator_record_completed(table,
                                  task_id,
@@ -820,6 +827,10 @@ int coordinator_handle_task_request(struct Runtime *runtime,
         return 1;
     }
 
+    uint64_t reserved=worker_gpu_reserved_bytes(&runtime->registry,selected->id);
+    if (reserved) log_info("gpu_memory_reserve","task=%d worker=%d bytes=%llu budget_bytes=%llu",
+                           task.id,selected->id,(unsigned long long)reserved,
+                           (unsigned long long)selected->gpu_memory_budget_bytes);
     char assign[NETWORK_MAX_MESSAGE_SIZE];
 
     uint64_t fence_leader_id = 0;
@@ -847,7 +858,7 @@ int coordinator_handle_task_request(struct Runtime *runtime,
                            assign,
                            sizeof(assign)))
     {
-        worker_release_slot(&runtime->registry, selected->id);
+        release_task_slot(runtime, selected->id,task.id);
         task.assigned_worker_id = -1;
         task.state = TASK_CREATED;
         log_error("assign_build_failed",
@@ -879,7 +890,7 @@ int coordinator_handle_task_request(struct Runtime *runtime,
 
     if (!coordinator_record_inflight(table, &task, selected->id))
     {
-        worker_release_slot(&runtime->registry, selected->id);
+        release_task_slot(runtime, selected->id,task.id);
         log_warn("inflight_full",
                  "In-flight table full; requeueing task %d.",
                  task.id);
@@ -896,7 +907,7 @@ int coordinator_handle_task_request(struct Runtime *runtime,
                                 task.attempt))
     {
         coordinator_take_inflight(table, task.id, NULL, NULL);
-        worker_release_slot(&runtime->registry, selected->id);
+        release_task_slot(runtime, selected->id,task.id);
         task.assigned_worker_id = -1;
         task.state = TASK_CREATED;
         submit_task(runtime->task_manager, &task);
@@ -1212,7 +1223,7 @@ int coordinator_handle_task_result(struct Runtime *runtime,
      * terminal. The slot was reserved at dispatch time, so
      * every result path must release it exactly once.
      */
-    worker_release_slot(&runtime->registry, worker_id);
+    release_task_slot(runtime, worker_id,task_id);
 
     record_task_completion(&task.metrics);
     if (task.auto_prediction_us && idr_auto_command(task.command)) {

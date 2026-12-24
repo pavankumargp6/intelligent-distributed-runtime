@@ -67,6 +67,7 @@ int register_worker(
              * process.
              */
             registry->workers[i].running_tasks = 0;
+            registry->workers[i].gpu_reserved_bytes = 0;
             registry->workers[i].max_running_tasks = idr_dedicated_worker(worker) ? 1 : DEFAULT_WORKER_MAX_TASKS;
             return 1;
         }
@@ -88,6 +89,7 @@ int register_worker(
     registry->workers[index].last_seen = time(NULL);
     registry->workers[index].status = WORKER_ACTIVE;
     registry->workers[index].running_tasks = 0;
+    registry->workers[index].gpu_reserved_bytes = 0;
     registry->workers[index].max_running_tasks = idr_dedicated_worker(worker) ? 1 : DEFAULT_WORKER_MAX_TASKS;
     registry->workers[index].epoch = 0;
 
@@ -223,9 +225,7 @@ int worker_max_running_tasks(
     return DEFAULT_WORKER_MAX_TASKS;
 }
 
-int worker_reserve_slot(
-    struct WorkerRegistry *registry,
-    int worker_id)
+static int reserve(struct WorkerRegistry *registry,int worker_id,const struct Task *task)
 {
     if (registry == NULL || worker_id <= 0) {
         return 0;
@@ -246,11 +246,27 @@ int worker_reserve_slot(
                 return 0;
             }
 
+            uint64_t bytes=0;
+            if (registry->workers[i].worker.gpu_memory_budget_bytes &&
+                (!task || !idr_gpu_budget_fits(&registry->workers[i].worker,task) ||
+                 !idr_gpu_task_bytes(task,&bytes) || registry->workers[i].gpu_reserved_bytes)) return 0;
             registry->workers[i].running_tasks++;
+            registry->workers[i].gpu_reserved_bytes=bytes;
             return 1;
         }
     }
 
+    return 0;
+}
+
+int worker_reserve_slot(struct WorkerRegistry *registry,int worker_id)
+{ return reserve(registry,worker_id,NULL); }
+int worker_reserve_task(struct WorkerRegistry *registry,int worker_id,const struct Task *task)
+{ return reserve(registry,worker_id,task); }
+uint64_t worker_gpu_reserved_bytes(struct WorkerRegistry *registry,int worker_id)
+{
+    if (registry) for (int i=0;i<registry->count;i++)
+        if (registry->workers[i].worker.id==worker_id) return registry->workers[i].gpu_reserved_bytes;
     return 0;
 }
 
@@ -266,6 +282,7 @@ int worker_release_slot(
         if (registry->workers[i].worker.id == worker_id) {
             if (registry->workers[i].running_tasks > 0) {
                 registry->workers[i].running_tasks--;
+                registry->workers[i].gpu_reserved_bytes=0;
             }
             return 1;
         }

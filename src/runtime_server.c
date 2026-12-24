@@ -510,7 +510,10 @@ static int handle_worker_message(
                  worker.resources.total_memory_mb,
                  running_tasks,
                  max_running_tasks);
-        if (worker.cuda_workload_path[0])
+        if (worker.gpu_memory_budget_bytes)
+            log_info("gpu_memory_capability","worker=%d budget_bytes=%llu",worker.id,
+                     (unsigned long long)worker.gpu_memory_budget_bytes);
+        else if (worker.cuda_workload_path[0])
             log_info("worker_cuda_capability", "Worker %d registered CUDA_V1, one dedicated slot.", worker.id);
         if (worker.cpu_workload_path[0])
             log_info("worker_cpu_capability", "Worker %d registered CPU_V1, one dedicated slot.", worker.id);

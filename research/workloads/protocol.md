@@ -53,3 +53,11 @@ output digest reproduction, malformed CLI rejection, explicit CUDA unavailable
 behavior for CPU-only build, ASan/UBSan, fresh measured native CPU pilot. CUDA
 build and device validation require nvcc and NVIDIA driver/device; report each
 as unverified until executed. Never mark a skipped GPU test as a pass.
+
+## Phase 4D extension
+
+Native output records additionally report `device_payload_bytes`: zero
+for CPU, exact device buffer payload for CUDA. Existing timing records
+without this field remain readable; the benchmark checks the formula when
+the field is present. The [GPU memory admission contract](gpu-memory.md)
+defines the payload accounting and guarded preflight separately from timing.

@@ -1,0 +1,2 @@
+$ git checkout --detach f3d072062e21dc244b3f9da4176d6df1a118f631
+HEAD is now at f3d0720 Evaluate completion-driven CPU-CUDA scheduling under physical bursts

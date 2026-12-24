@@ -1,0 +1,6 @@
+{"budget_bytes": 12288, "free_bytes": 15527116800, "supplier": "low", "total_bytes": 15637086208, "trial": 7101}
+{"budget_bytes": 65536, "free_bytes": 15527116800, "supplier": "high", "total_bytes": 15637086208, "trial": 7101}
+{"budget_bytes": 12288, "free_bytes": 15527116800, "supplier": "low", "total_bytes": 15637086208, "trial": 7102}
+{"budget_bytes": 65536, "free_bytes": 15527116800, "supplier": "high", "total_bytes": 15637086208, "trial": 7102}
+{"budget_bytes": 12288, "free_bytes": 15527116800, "supplier": "low", "total_bytes": 15637086208, "trial": 7103}
+{"budget_bytes": 65536, "free_bytes": 15527116800, "supplier": "high", "total_bytes": 15637086208, "trial": 7103}

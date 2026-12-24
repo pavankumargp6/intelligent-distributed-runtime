@@ -59,7 +59,13 @@ int build_worker_registration_with_load(
         if ((cuda && worker->cpu_workload_path[0]) ||
             !(cuda ? idr_cuda_path_valid(worker->cuda_workload_path) : idr_cpu_path_valid(worker->cpu_workload_path)) ||
             running_tasks != 0 || max_running_tasks != 1) return 0;
-        written = snprintf(buffer, buffer_size,
+        if (worker->gpu_memory_budget_bytes) {
+            if (!cuda) return 0;
+            written = snprintf(buffer, buffer_size,
+                "REGISTER|%d|%.2f|%ld|0|1|CUDA_MEM_V1|%s|%llu",worker->id,
+                worker->resources.total_cpu_percent,worker->resources.total_memory_mb,
+                worker->cuda_workload_path,(unsigned long long)worker->gpu_memory_budget_bytes);
+        } else written = snprintf(buffer, buffer_size,
             "REGISTER|%d|%.2f|%ld|0|1|%s|%s", worker->id,
             worker->resources.total_cpu_percent, worker->resources.total_memory_mb,
             cuda?"CUDA_V1":"CPU_V1",cuda?worker->cuda_workload_path:worker->cpu_workload_path);
@@ -97,17 +103,17 @@ static int parse_registration(const char *message, struct Worker *worker,
         return 0;
     char buf[WORKER_REGISTRATION_MESSAGE_SIZE];
     strcpy(buf, message);
-    char *fields[8] = {buf};
+    char *fields[9] = {buf};
     size_t count = 1;
     for (char *p = buf; *p; ++p) {
         if (*p == '|') {
-            if (count == 8) return 0;
+            if (count == 9) return 0;
             *p = '\0';
             fields[count++] = p + 1;
         }
     }
     if (strcmp(fields[0], "REGISTER") ||
-        (with_load ? (count != 6 && count != 8) : count != 4))
+        (with_load ? (count != 6 && count != 8 && count != 9) : count != 4))
         return 0;
     long id, mem, running = 0, max = DEFAULT_WORKER_MAX_TASKS;
     char *end;
@@ -125,7 +131,12 @@ static int parse_registration(const char *message, struct Worker *worker,
     tmp.id = (int)id;
     tmp.resources.total_cpu_percent = tmp.resources.available_cpu_percent = cpu;
     tmp.resources.total_memory_mb = tmp.resources.available_memory_mb = mem;
-    if (count == 8) {
+    if (count == 9) {
+        if (running!=0 || max!=1 || strcmp(fields[6],"CUDA_MEM_V1") ||
+            !idr_cuda_path_valid(fields[7]) || !idr_gpu_u64(fields[8],&tmp.gpu_memory_budget_bytes) ||
+            !tmp.gpu_memory_budget_bytes) return 0;
+        strcpy(tmp.cuda_workload_path,fields[7]);
+    } else if (count == 8) {
         if (running != 0 || max != 1) return 0;
         if (!strcmp(fields[6],"CUDA_V1") && idr_cuda_path_valid(fields[7]))
             strcpy(tmp.cuda_workload_path,fields[7]);

@@ -1,4 +1,5 @@
 #include "workload.h"
+#include "../../src/gpu_memory.h"
 #include <errno.h>
 #include <inttypes.h>
 #include <stdio.h>
@@ -45,6 +46,17 @@ int main(int argc,char **argv)
     unsigned size,seed,warmups,repeats,device=0;
     char err[256]={0};
     struct IdrCudaInfo info={0};
+    if (argc>=2 && !strcmp(argv[1],"--memory-probe")) {
+        uint64_t limit=0,total=0,free_bytes=0,budget=0;
+        if (argc!=4 || strcmp(argv[2],"cuda") || !number(argv[3],0,65535,&device) ||
+            !idr_gpu_u64(getenv(IDR_GPU_MEMORY_ENV),&limit) || !limit) return 2;
+        if (!idr_cuda_memory_info((int)device,&total,&free_bytes,err,sizeof err) ||
+            !idr_gpu_effective_budget(limit,total,free_bytes,&budget)) {
+            fprintf(stderr,"GPU memory probe failed: %s\n",err); return 3;
+        }
+        printf("CUDA_MEM_V1|%" PRIu64 "|%" PRIu64 "|%" PRIu64 "\n",total,free_bytes,budget);
+        return 0;
+    }
     if (argc>=2 && !strcmp(argv[1],"--probe")) {
         if ((argc!=3 && argc!=4) || (argc==4 && !number(argv[3],0,65535,&device))) return 2;
         if (!strcmp(argv[2],"cpu") && argc==3) {
@@ -100,12 +112,14 @@ int main(int argc,char **argv)
         if (i<warmups) continue;
         uint64_t digest=idr_workload_digest(&job);
         size_t input_bytes=job.inputs*sizeof(uint32_t)*(job.b?2:1);
+        uint64_t payload=0;
+        if (cuda && !idr_gpu_payload_bytes(names[k],size,&payload)) { code=4; goto done; }
         printf("{\"contract\":1,\"mode\":\"native\",\"backend\":\"%s\",\"workload\":\"%s\","
                "\"size\":%u,\"seed\":%u,\"repeat\":%u,\"device\":%d,\"input_bytes\":%zu,\"output_bytes\":%zu,"
-               "\"verified\":true,\"digest\":\"%016" PRIx64 "\",\"setup_ns\":%" PRIu64 ",\"h2d_ns\":%" PRIu64
+               "\"device_payload_bytes\":%" PRIu64 ",\"verified\":true,\"digest\":\"%016" PRIx64 "\",\"setup_ns\":%" PRIu64 ",\"h2d_ns\":%" PRIu64
                ",\"compute_ns\":%" PRIu64 ",\"d2h_ns\":%" PRIu64 ",\"total_ns\":%" PRIu64 "}\n",
                argv[1],names[k],size,seed,i-warmups,cuda?(int)device:-1,input_bytes,job.output_bytes,
-               digest,setup,t.h2d_ns,t.compute_ns,t.d2h_ns,t.total_ns);
+               payload,digest,setup,t.h2d_ns,t.compute_ns,t.d2h_ns,t.total_ns);
     }
     if (fflush(stdout)!=0 || ferror(stdout)) code=4;
 done:

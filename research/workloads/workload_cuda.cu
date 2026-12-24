@@ -1,13 +1,15 @@
 /* Optional native CUDA execution. No simulated results and no CPU fallback.
  * Build with nvcc, then test on real hardware before reporting GPU results. */
 #include "workload.h"
+#include "../../src/gpu_memory.h"
+#include <cstdlib>
 #include <cuda_runtime.h>
 #include <cstdio>
 #include <cstring>
 #include <new>
 
 namespace {
-constexpr unsigned BLOCK=256, TILE=16, MAX_BLOCKS=1024;
+constexpr unsigned BLOCK=IDR_GPU_REDUCE_BLOCK, TILE=16, MAX_BLOCKS=IDR_GPU_REDUCE_MAX_BLOCKS;
 
 struct Context {
     uint32_t *a=nullptr, *b=nullptr;
@@ -101,13 +103,34 @@ extern "C" int idr_cuda_probe(int device,struct IdrCudaInfo *info,char *err,size
     return 1;
 }
 
+extern "C" int idr_cuda_memory_info(int device,uint64_t *total,uint64_t *free_bytes,char *err,size_t cap)
+{
+    IdrCudaInfo info{};
+    size_t t=0,f=0;
+    if (!total || !free_bytes || !idr_cuda_probe(device,&info,err,cap) ||
+        fail(cudaSetDevice(device),"cudaSetDevice",err,cap) ||
+        fail(cudaFree(nullptr),"CUDA context initialization",err,cap) ||
+        fail(cudaMemGetInfo(&f,&t),"cudaMemGetInfo",err,cap)) return 0;
+    *total=t; *free_bytes=f;
+    return 1;
+}
+
 extern "C" int idr_cuda_open(const struct IdrWorkload *j,int device,void **context,char *err,size_t cap)
 {
     if (!j || !context) return 0;
-    IdrCudaInfo info{};
-    if (!idr_cuda_probe(device,&info,err,cap) ||
-        fail(cudaSetDevice(device),"cudaSetDevice",err,cap) ||
-        fail(cudaFree(nullptr),"CUDA context initialization",err,cap)) return 0;
+    uint64_t total=0,free_bytes=0,requested=UINT64_MAX,budget=0,payload=0;
+    const char *env=std::getenv(IDR_GPU_MEMORY_ENV);
+    const char *kind=j->kind==IDR_VADD?"vadd":j->kind==IDR_REDUCE?"reduce":j->kind==IDR_MATMUL?"matmul":"invalid";
+    if (env && (!idr_gpu_u64(env,&requested) || !requested)) {
+        if (err && cap) std::snprintf(err,cap,"invalid GPU memory budget");
+        return 0;
+    }
+    if (!idr_cuda_memory_info(device,&total,&free_bytes,err,cap)) return 0;
+    if (!idr_gpu_payload_bytes(kind,j->size,&payload) ||
+        !idr_gpu_effective_budget(requested,total,free_bytes,&budget) || payload>budget) {
+        if (err && cap) std::snprintf(err,cap,"GPU memory admission rejected");
+        return 0;
+    }
     Context *c=new(std::nothrow) Context;
     if (!c) {
         if (err && cap) std::snprintf(err,cap,"host context allocation failed");

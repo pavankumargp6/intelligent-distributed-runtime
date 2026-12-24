@@ -70,3 +70,17 @@ Static EFT had the lowest median per-burst P95 (8.217 s);
 adaptive EFT and confidence EFT yielded 8.262 s and
 8.286 s, respectively. Three paired replicates per
 policy are insufficient for a general performance or novelty claim.
+
+## Phase 4D memory admission pilot
+
+The [fixed functional protocol](workloads/gpu-memory.md) isolates memory
+feasibility from cost ranking using deliberately GPU-favoring synthetic
+priors while executing actual named workloads on CPU and CUDA. Three
+trials require exact byte accounting, CPU fallback for oversized auto
+requests, explicit CUDA queueing until re-registration with a higher cap,
+and a balanced reservation lifecycle. Independent direct tests require
+one-byte-below-limit rejection and exact-fit execution for each workload
+family. No physical memory exhaustion, bandwidth/performance comparison,
+or multi-worker GPU isolation is claimed.
+
+[Verified physical results](results/phase4d/README.md) passed every gate on Tesla T4; the raw records and replayable verifier accompany the source.

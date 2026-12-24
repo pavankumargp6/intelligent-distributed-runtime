@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdint.h>
 #include "worker.h"
+#include "gpu_memory.h"
 
 static inline int idr_named_command(const char *command, const char *name)
 {
@@ -38,7 +39,7 @@ static inline int idr_dedicated_worker(const struct Worker *w)
 }
 static inline const char *idr_registration_ack(const struct Worker *w)
 {
-    return w->cuda_workload_path[0] ? "REGISTER_ACK|CUDA_V1" :
+    return w->cuda_workload_path[0] ? (w->gpu_memory_budget_bytes ? "REGISTER_ACK|CUDA_MEM_V1" : "REGISTER_ACK|CUDA_V1") :
            w->cpu_workload_path[0] ? "REGISTER_ACK|CPU_V1" : "REGISTER_ACK";
 }
 
@@ -92,8 +93,22 @@ static inline int idr_auto_resolve(const struct Task *t, int cuda, struct Task *
     if (cuda) { strcpy(out->arguments[6],"0"); out->argument_count=7; }
     return 1;
 }
+static inline int idr_gpu_task_bytes(const struct Task *t,uint64_t *bytes)
+{
+    uint64_t size;
+    if (!(idr_auto_command(t->command)?idr_auto_task_valid(t):
+          idr_cuda_command(t->command)&&idr_cuda_task_valid(t))) return 0;
+    return idr_gpu_u64(t->arguments[2],&size) && idr_gpu_payload_bytes(t->arguments[1],size,bytes);
+}
+static inline int idr_gpu_budget_fits(const struct Worker *w,const struct Task *t)
+{
+    uint64_t bytes;
+    return !w->gpu_memory_budget_bytes ||
+           (w->cuda_workload_path[0] && idr_gpu_task_bytes(t,&bytes) && bytes<=w->gpu_memory_budget_bytes);
+}
 static inline int idr_worker_task_compatible(const struct Worker *w, const struct Task *t)
 {
+    if (!idr_gpu_budget_fits(w,t)) return 0;
     if (idr_auto_command(t->command)) {
         struct Task resolved;
         if (!idr_dedicated_worker(w) || !idr_auto_resolve(t,w->cuda_workload_path[0]!=0,&resolved)) return 0;

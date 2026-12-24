@@ -1,0 +1,22 @@
+{
+  "cpu_fallbacks": 3,
+  "cuda_tasks": 15,
+  "direct_exact_fits": 3,
+  "direct_rejections": 3,
+  "gpu": "Tesla T4",
+  "pending_then_dispatched": 3,
+  "records": 36,
+  "releases": 15,
+  "reservations": 15,
+  "sha256": {
+    "direct.jsonl": "f3de39e41336f517214c84090b68ba261acfd3de38d1af35af59f2d98879b762",
+    "events.jsonl": "75332f07805652d583ee9afc23e3bbaec15e2e0c2889c6287ba88bd36bac1b0c",
+    "gpu-probe.json": "6052b15897ecec665c9c84fb24763a5c56802749442e64fe28ccb8b4f4dfb540",
+    "memory_probes.jsonl": "38397155c142232a3299880833be388bbac95ae30db580fb4cfdce37690ac8ab",
+    "status.json": "6332999f3e1e626870ab9769c0890bd61d987186610afd3b46b5122891da0c5e",
+    "tasks.jsonl": "5603a24b144ac858dd00b7bdad75d7ffe152a6e6fb4171ce3fe6cb07245b47c9",
+    "worker_records.jsonl": "d96edc224bb300b36fb0c2cb5b19835ed7aa1c0466696df5dfb5a6846cb0d6b6"
+  },
+  "tasks": 18,
+  "trials": 3
+}

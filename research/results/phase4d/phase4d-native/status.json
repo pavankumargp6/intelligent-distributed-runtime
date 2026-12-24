@@ -1,0 +1,8 @@
+{
+  "state": "passed",
+  "mode": "physical_native",
+  "trials": 3,
+  "tasks": 18,
+  "records": 36,
+  "direct_cases": 6
+}

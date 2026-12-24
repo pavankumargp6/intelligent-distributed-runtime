@@ -39,6 +39,7 @@ uint64_t idr_workload_now_ns(void);
 /* CUDA is explicit and optional. A failed call returns 0 with a diagnostic
  * in err; it never executes CPU work. Context owned by a single thread. */
 int idr_cuda_probe(int device, struct IdrCudaInfo *info, char *err, size_t cap);
+int idr_cuda_memory_info(int device,uint64_t *total,uint64_t *free_bytes,char *err,size_t cap);
 int idr_cuda_open(const struct IdrWorkload *job, int device, void **context,
                   char *err, size_t cap);
 int idr_cuda_run(void *context, struct IdrWorkload *job, struct IdrWorkloadTiming *timing,

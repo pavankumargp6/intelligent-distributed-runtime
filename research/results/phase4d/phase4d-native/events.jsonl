@@ -1,0 +1,36 @@
+{"budget_bytes": 12288, "event": "gpu_memory_capability", "trial": 7101, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 3, "trial": 7101, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 3, "trial": 7101, "worker": 2}
+{"budget_bytes": 12288, "bytes": 1052, "event": "gpu_memory_reserve", "task": 4, "trial": 7101, "worker": 2}
+{"bytes": 1052, "event": "gpu_memory_release", "task": 4, "trial": 7101, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 5, "trial": 7101, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 5, "trial": 7101, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 6, "trial": 7101, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 6, "trial": 7101, "worker": 2}
+{"budget_bytes": 65536, "event": "gpu_memory_capability", "trial": 7101, "worker": 2}
+{"budget_bytes": 65536, "bytes": 49152, "event": "gpu_memory_reserve", "task": 1, "trial": 7101, "worker": 2}
+{"bytes": 49152, "event": "gpu_memory_release", "task": 1, "trial": 7101, "worker": 2}
+{"budget_bytes": 12288, "event": "gpu_memory_capability", "trial": 7102, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 3, "trial": 7102, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 3, "trial": 7102, "worker": 2}
+{"budget_bytes": 12288, "bytes": 1052, "event": "gpu_memory_reserve", "task": 4, "trial": 7102, "worker": 2}
+{"bytes": 1052, "event": "gpu_memory_release", "task": 4, "trial": 7102, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 5, "trial": 7102, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 5, "trial": 7102, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 6, "trial": 7102, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 6, "trial": 7102, "worker": 2}
+{"budget_bytes": 65536, "event": "gpu_memory_capability", "trial": 7102, "worker": 2}
+{"budget_bytes": 65536, "bytes": 49152, "event": "gpu_memory_reserve", "task": 1, "trial": 7102, "worker": 2}
+{"bytes": 49152, "event": "gpu_memory_release", "task": 1, "trial": 7102, "worker": 2}
+{"budget_bytes": 12288, "event": "gpu_memory_capability", "trial": 7103, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 3, "trial": 7103, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 3, "trial": 7103, "worker": 2}
+{"budget_bytes": 12288, "bytes": 1052, "event": "gpu_memory_reserve", "task": 4, "trial": 7103, "worker": 2}
+{"bytes": 1052, "event": "gpu_memory_release", "task": 4, "trial": 7103, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 5, "trial": 7103, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 5, "trial": 7103, "worker": 2}
+{"budget_bytes": 12288, "bytes": 12288, "event": "gpu_memory_reserve", "task": 6, "trial": 7103, "worker": 2}
+{"bytes": 12288, "event": "gpu_memory_release", "task": 6, "trial": 7103, "worker": 2}
+{"budget_bytes": 65536, "event": "gpu_memory_capability", "trial": 7103, "worker": 2}
+{"budget_bytes": 65536, "bytes": 49152, "event": "gpu_memory_reserve", "task": 1, "trial": 7103, "worker": 2}
+{"bytes": 49152, "event": "gpu_memory_release", "task": 1, "trial": 7103, "worker": 2}

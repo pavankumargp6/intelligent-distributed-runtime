@@ -354,11 +354,11 @@ WORKLOAD_DIR = research/workloads
 .PHONY: workloads workloads-cuda test-workloads test-workloads-cuda test-workloads-runtime
 workloads: $(BUILD)/idr-workload
 
-$(BUILD)/idr-workload: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload_cpu.c $(WORKLOAD_DIR)/workload_cuda_stub.c $(WORKLOAD_DIR)/workload.h
+$(BUILD)/idr-workload: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload_cpu.c $(WORKLOAD_DIR)/workload_cuda_stub.c $(WORKLOAD_DIR)/workload.h src/gpu_memory.h
 	@mkdir -p $(BUILD)
 	$(CC) $(WORKLOAD_CFLAGS) $(filter %.c,$^) -o $@
 
-$(BUILD)/workload_main.o: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload.h
+$(BUILD)/workload_main.o: $(WORKLOAD_DIR)/workload_main.c $(WORKLOAD_DIR)/workload.h src/gpu_memory.h
 	@mkdir -p $(BUILD)
 	$(CC) $(WORKLOAD_CFLAGS) -c $< -o $@
 
@@ -402,7 +402,7 @@ test-auto-adaptive-native: all workloads workloads-cuda
 test-workloads-cuda: workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload-cuda --cpu-reference $(BUILD)/idr-workload --backend cuda --smoke
 
-test: test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
+test: test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \
@@ -620,3 +620,16 @@ SOAK_SRCS = \
 
 $(BUILD)/soak_load: $(SOAK_SRCS)
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+
+
+.PHONY: test-gpu-memory test-gpu-memory-native
+test-gpu-memory:
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Werror tests/gpu_memory_test.c src/scheduler.c src/task_queue.c \
+	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+	    src/worker_registration.c src/task_metrics.c src/log.c -o $(BUILD)/gpu_memory_test
+	$(BUILD)/gpu_memory_test
+
+test-gpu-memory-native: all workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/gpu_memory_experiment.py --build $(BUILD) --output $(BUILD)/phase4d-native
+	python3 $(WORKLOAD_DIR)/verify_gpu_memory_evidence.py $(BUILD)/phase4d-native

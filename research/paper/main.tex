@@ -9,7 +9,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. A follow-up 9,000-run synthetic study compares a heuristic confidence-aware placement policy with static EFT, ordinary adaptive EFT and two component ablations under stationary and shifting service times. The combined policy improves mean paired P95 in 36 of 60 cells relative to ordinary adaptive EFT and regresses in 24. These mixed results do not establish physical speedup or novelty. A subsequent native CPU pilot executes 270 verified measurements for three named numerical workloads and confirms their execution through the existing coordinator--worker path. A subsequent same-host Tesla T4 pilot verified 270 paired CPU/CUDA outputs and found a median paired 16.90-fold total-time speedup for 256-by-256 matrix multiplication, while the CPU was faster for every tested vector-add and reduction case. These isolated pilot results motivated capability-aware routing and a physical calibrated-placement pilot. Phase 4B verifies all 27 held-out authenticated runtime tasks and 306 repeat records on one Tesla T4 host; static idle-only automatic placement selects CPU for the two smaller cells and CUDA for the larger repeated matrix multiply. Coarse completion polling and the small sample preclude fine-grained performance or scalability claims. Phase 4C implements a completion-only, per-key online estimator and queue-aware placement. On the same GPU type, a revised 12-burst pilot verifies 144 jobs and 4,704 output records, with positive CPU/CUDA occupied-slot overlap in every burst. Static earliest finish has the lowest median per-burst P95; adaptation and a residual margin do not establish a speedup.
+Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. A follow-up 9,000-run synthetic study compares a heuristic confidence-aware placement policy with static EFT, ordinary adaptive EFT and two component ablations under stationary and shifting service times. The combined policy improves mean paired P95 in 36 of 60 cells relative to ordinary adaptive EFT and regresses in 24. These mixed results do not establish physical speedup or novelty. A subsequent native CPU pilot executes 270 verified measurements for three named numerical workloads and confirms their execution through the existing coordinator--worker path. A subsequent same-host Tesla T4 pilot verified 270 paired CPU/CUDA outputs and found a median paired 16.90-fold total-time speedup for 256-by-256 matrix multiplication, while the CPU was faster for every tested vector-add and reduction case. These isolated pilot results motivated capability-aware routing and a physical calibrated-placement pilot. Phase 4B verifies all 27 held-out authenticated runtime tasks and 306 repeat records on one Tesla T4 host; static idle-only automatic placement selects CPU for the two smaller cells and CUDA for the larger repeated matrix multiply. Coarse completion polling and the small sample preclude fine-grained performance or scalability claims. Phase 4C implements a completion-only, per-key online estimator and queue-aware placement. On the same GPU type, a revised 12-burst pilot verifies 144 jobs and 4,704 output records, with positive CPU/CUDA occupied-slot overlap in every burst. Static earliest finish has the lowest median per-burst P95; adaptation and a residual margin do not establish a speedup. Phase 4D adds guarded per-worker GPU payload admission; a three-trial physical Tesla T4 pilot verifies 18 jobs, 15 CUDA reservations and releases, three CPU fallbacks, and three deferred-to-fit transitions. It establishes functional behavior, not memory-pressure resilience or performance.
 \end{abstract}
 
 \section{Introduction}
@@ -238,6 +238,38 @@ because each burst contains 12 jobs. Overlap is occupied-slot overlap,
 not hardware utilization.}
 \label{tab:physical4c}
 \end{table}
+
+\section{Phase 4D: memory-feasible CPU--CUDA placement}
+To separate feasibility from predicted latency, Phase 4D introduces an
+opt-in one-slot worker capability, \texttt{CUDA\_MEM\_V1}. For a
+configured payload limit $L$ and the free device memory $F$ observed
+after context initialization, the worker advertises
+\[
+ B=\min(L,F-64\,\mathrm{MiB}),
+\]
+provided $L>0$ and $F>64\,\mathrm{MiB}$. The exact native payload
+requirement $R(k,n)$ is $12n$ bytes for vector addition, $12n^2$
+for square matrix multiplication, and
+$4n+8+8\min(1024,\lceil n/256\rceil)$ for reduction, including
+scratch buffers. Repetitions reuse allocations. The scheduler excludes
+memory-infeasible workers before cost ranking and reserves payload bytes
+together with the single slot. An explicit CUDA job may remain queued;
+an automatic job may select CPU. The CUDA executable checks current
+free memory again before allocation. The guard is heuristic; a
+registration snapshot is neither device-wide resource accounting nor a
+guarantee against external allocations or allocator failure.
+
+The fixed functional pilot uses three fresh authenticated loopback
+trials, with a low CUDA limit of 12,288 bytes raised by re-registration
+to 65,536 bytes. A deliberately GPU-favoring synthetic profile isolates
+memory feasibility from timing. The acceptance criteria are a verified
+CPU fallback per trial, exact-fit GPU scheduling, explicit CUDA queueing
+until the higher limit, balanced reserve/release events, and independent
+CPU digest agreement. Separate native invocations test each of the three
+kernel families one byte below and exactly at its payload threshold.
+On Google Colab (Tesla T4, driver 580.82.07, CUDA 13.0), all three trials passed: 18 tasks (15 CUDA, three CPU), 36 checked repeat records, 15 balanced reservation pairs, three pending-to-fit transitions, and all six direct boundary cases. The observed free memory was approximately 15.53 GB at the probes; the low limits are logical, not physical exhaustion. This pilot does not create artificial VRAM exhaustion or establish
+throughput, memory-pressure resilience, multi-worker GPU isolation or
+physical adaptation under service drift.
 
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.

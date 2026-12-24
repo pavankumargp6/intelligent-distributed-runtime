@@ -121,7 +121,7 @@ static int pick_task_by_priority(struct TaskManager *manager,
 
             if (idr_worker_task_compatible(worker, candidate) &&
                 task_fits_worker(candidate, &worker->resources) &&
-                worker_reserve_slot(registry, worker->id))
+                worker_reserve_task(registry, worker->id,candidate))
             {
                 /*
                  * Found a viable worker. Check if this task
@@ -157,7 +157,7 @@ static int pick_task_by_priority(struct TaskManager *manager,
 
     task->assigned_worker_id = best_worker->id;
 
-    if (!worker_reserve_slot(registry, best_worker->id))
+    if (!worker_reserve_task(registry, best_worker->id,task))
     {
         submit_task(manager, task);
         return 0;
@@ -297,7 +297,8 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         }
     }
 
-    if (best_index == -1 || !worker_reserve_slot(scheduler->registry,asking->id)) return 0;
+    if (best_index == -1 || !worker_reserve_task(scheduler->registry,asking->id,
+        &queue->tasks[(queue->front+best_index)%(int)queue->capacity])) return 0;
 
     /* Stable removal keeps the remaining equal-priority tasks in FIFO order. */
     if (!task_queue_remove_at(queue, best_index, task))

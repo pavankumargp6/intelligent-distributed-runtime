@@ -63,6 +63,7 @@ struct WorkerRegistryEntry
      * dispatch and decremented on result, timeout, or reap.
      */
     int running_tasks;
+    uint64_t gpu_reserved_bytes; /* coupled to the existing dedicated slot */
 
     /*
      * Maximum number of tasks this worker may
@@ -205,6 +206,9 @@ int worker_reserve_slot(
  * 0 otherwise. Decrements the running count without going
  * below zero.
  */
+int worker_reserve_task(struct WorkerRegistry *registry,int worker_id,const struct Task *task);
+uint64_t worker_gpu_reserved_bytes(struct WorkerRegistry *registry,int worker_id);
+
 int worker_release_slot(
     struct WorkerRegistry *registry,
     int worker_id

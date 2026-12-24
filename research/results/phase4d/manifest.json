@@ -1,0 +1,27 @@
+{
+  "base_commit": "f3d072062e21dc244b3f9da4176d6df1a118f631",
+  "base_tree": "e60a62f59fa29568462192201bd2a45cf6f17f34",
+  "code_diff_sha256": "a6481cc88ecdf3607698c42999a870711af6c957a3dfd7bf8a203afde78604c4",
+  "source_file_hashes": {
+    "Makefile": "6195cf7222f9c24f61919cf27d0e205ec5e5ee12c8ed2720cf8748872fc42236",
+    "research/workloads/benchmark.py": "3a5d4164c859d3e1ad2ddab83e105c0637f5f352ce27a7fa01127b37baa97308",
+    "research/workloads/gpu_memory_experiment.py": "b9c49d1e86d243f3c49d291845fa48a38e9df2ef1c880031b7ff7468a28eb268",
+    "research/workloads/verify_gpu_memory_evidence.py": "a1897e2afa6de0e8205f50827ab9038a4a353ab3e2cf0e157a5aa6b6dac4a2ae",
+    "research/workloads/workload.h": "7818a4285f431997f5109f78c3a1bc1b69510d72fee0e4c090279b1bb98a794f",
+    "research/workloads/workload_cuda.cu": "6eac2bef05732ac6df43ac1dee97c3e68ed9c97eb4be011b642e99d99d5e155e",
+    "research/workloads/workload_cuda_stub.c": "aeeb36982c7c3d0b927504f752a02ccbcace0ecbcbad12c8c033d1a88c5cc6ae",
+    "research/workloads/workload_main.c": "236a6d7ced886fcec37b8dc9b23c8123488b36ef1191be9c99f448f1fbe0e6b8",
+    "src/coordinator_handlers.c": "af23c5ca25e8710af42bde77d7faf981ec28890284f89122679f8f798451930a",
+    "src/gpu_memory.h": "cdcbfaca84acc6a08b0294666b70a90e76a7725152a6e319bb18b70c6940f380",
+    "src/runtime_server.c": "8901e594c6f069bbd5480a2f034db68e15b934d3beb2b479b05d62bdec4bd997",
+    "src/scheduler.c": "0966f462b93c58b88a3b4667e8b489ac9a9b081be90568d6f7ad63ecacc9a8a1",
+    "src/worker.c": "7f378a56e7c4f1ad790b3be00ad17b9c5bdd1aaee26b07697bbe90f89ffc940a",
+    "src/worker.h": "e210471e6be702bc8ddfedd62d590a827dd65df19fd82fb0541d97ccc53c3c7a",
+    "src/worker_agent.c": "2cfe58e389124d6c0802c575be7723a88be782b3f9cb5a1f7ee0902c246eb321",
+    "src/worker_registration.c": "c087354478a1ed67c1f00b109409bdc9e459699810e1512b40ae336247c43793",
+    "src/worker_registry.c": "2acb3ac749ec7f271cd437bf5e27e17aab5e9dce5d027320466ed8a2331fc29e",
+    "src/worker_registry.h": "1fc9ed57628049d83f15769a1844cf1dd05372ba6db80d67d090f6adba703ff5",
+    "src/workload_routing.h": "1ada406233a8dfd7d67a7d8e033c3ba64eec1bb7bf397a98a4ce2a68155cddf2",
+    "tests/gpu_memory_test.c": "a05a1fc1b15ef77c46c77e9f363e68c869e901357fff422909af915be343bd70"
+  }
+}

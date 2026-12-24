@@ -48,9 +48,12 @@ def validate(rows,backend,workload,size,seed,repeats,device):
     inputs=elements*4*(1 if workload=='reduce' else 2)
     outputs=8 if workload=='reduce' else elements*4
     for i,r in enumerate(rows):
-        checked(set(r)==required and (r['contract'],r['mode'],r['backend'],r['workload'],r['size'],
+        checked(set(r) in (required,required|{'device_payload_bytes'}) and (r['contract'],r['mode'],r['backend'],r['workload'],r['size'],
                  r['seed'],r['repeat'],r['device'])==(1,'native',backend,workload,size,seed,i,
                                                      device if backend=='cuda' else -1),'identity')
+        if 'device_payload_bytes' in r:
+            payload=inputs+outputs+(8*min(1024,(size+255)//256) if workload=='reduce' else 0)
+            checked(type(r['device_payload_bytes']) is int and r['device_payload_bytes']==(payload if backend=='cuda' else 0),'device payload accounting')
         checked(r['verified'] is True and r['input_bytes']==inputs and r['output_bytes']==outputs,'output metadata')
         checked(isinstance(r['digest'],str) and len(r['digest'])==16 and
                 all(c in '0123456789abcdef' for c in r['digest']),'digest')

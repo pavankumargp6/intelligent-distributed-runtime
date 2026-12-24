@@ -1,6 +1,7 @@
 #ifndef WORKER_H
 #define WORKER_H
 
+#include <stdint.h>
 #include "worker_resources.h"
 
 /*
@@ -18,6 +19,8 @@ struct Worker
     char cuda_workload_path[TASK_COMMAND_SIZE];
     /* Opt-in dedicated native CPU workload capability, also one slot. */
     char cpu_workload_path[TASK_COMMAND_SIZE];
+    /* Nonzero only for negotiated CUDA_MEM_V1; registration-time budget. */
+    uint64_t gpu_memory_budget_bytes;
 };
 
 /*

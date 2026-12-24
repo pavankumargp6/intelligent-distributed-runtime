@@ -219,6 +219,58 @@ static int probe_workload_worker(const char *path, int cuda)
     return 0;
 }
 
+/* The trusted native probe emits a bounded decimal-only result. On error,
+ * timeout, malformed output or unsupported executable, refuse registration. */
+static int probe_gpu_memory(const char *path,uint64_t configured,uint64_t *budget)
+{
+    if (!idr_cuda_path_valid(path) || access(path,X_OK)!=0) return 0;
+    int fds[2];
+    if (pipe(fds)!=0) return 0;
+    pid_t pid=fork();
+    if (pid<0) { close(fds[0]); close(fds[1]); return 0; }
+    if (pid==0) {
+        close(fds[0]);
+        if (dup2(fds[1],STDOUT_FILENO)<0) _exit(127);
+        close(fds[1]);
+        execl(path,path,"--memory-probe","cuda","0",(char *)NULL);
+        _exit(127);
+    }
+    close(fds[1]);
+    int ok=0;
+    for (unsigned i=0;i<200;i++) {
+        int status;
+        pid_t done=waitpid(pid,&status,WNOHANG);
+        if (done==pid) {
+            if (WIFEXITED(status) && WEXITSTATUS(status)==0) {
+                char buf[128];
+                ssize_t n=read(fds[0],buf,sizeof(buf)-1);
+                if (n>0 && buf[n-1]=='\n' && n<(ssize_t)sizeof(buf)-1) {
+                    buf[n-1]='\0';
+                    char *a=strchr(buf,'|'), *b=a?strchr(a+1,'|'):NULL, *c=b?strchr(b+1,'|'):NULL;
+                    if (a && b && c) {
+                        *a=*b=*c='\0';
+                        uint64_t total,free_bytes,reported,expected;
+                        ok=!strcmp(buf,"CUDA_MEM_V1") && idr_gpu_u64(a+1,&total) &&
+                            idr_gpu_u64(b+1,&free_bytes) && idr_gpu_u64(c+1,&reported) &&
+                            idr_gpu_effective_budget(configured,total,free_bytes,&expected) && reported==expected;
+                        if (ok) {
+                            *budget=reported;
+                            log_info("gpu_memory_probe","total_bytes=%llu free_bytes=%llu budget_bytes=%llu",
+                                (unsigned long long)total,(unsigned long long)free_bytes,(unsigned long long)reported);
+                        }
+                    }
+                }
+            }
+            close(fds[0]); return ok;
+        }
+        if (done<0 && errno!=EINTR) { close(fds[0]); return 0; }
+        sleep_seconds(0.05);
+    }
+    (void)kill(pid,SIGKILL);
+    while (waitpid(pid,NULL,0)<0 && errno==EINTR) {}
+    close(fds[0]); return 0;
+}
+
 int main(int argc, char *argv[])
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -276,6 +328,12 @@ int main(int argc, char *argv[])
 
     const char *cuda_path = getenv("IDR_CUDA_WORKLOAD_BINARY");
     const char *cpu_path = getenv("IDR_CPU_WORKLOAD_BINARY");
+    const char *memory_cap=getenv(IDR_GPU_MEMORY_ENV);
+    uint64_t configured=0;
+    if (memory_cap && (!(cuda_path && *cuda_path) || !idr_gpu_u64(memory_cap,&configured) || !configured)) {
+        log_error("gpu_memory_config_invalid","A positive byte budget requires a dedicated CUDA worker.");
+        return 1;
+    }
     if (cuda_path && *cuda_path && cpu_path && *cpu_path) {
         log_error("workload_capability_conflict","Choose one dedicated backend.");
         return 1;
@@ -288,7 +346,7 @@ int main(int argc, char *argv[])
         strcpy(worker.cpu_workload_path,cpu_path);
     }
     if (cuda_path != NULL && *cuda_path) {
-        if (!probe_workload_worker(cuda_path,1)) {
+        if (memory_cap ? !probe_gpu_memory(cuda_path,configured,&worker.gpu_memory_budget_bytes) : !probe_workload_worker(cuda_path,1)) {
             log_error("cuda_capability_unavailable",
                       "Configured CUDA v1 workload probe failed; refusing to register.");
             return 1;
@@ -339,7 +397,7 @@ int main(int argc, char *argv[])
 
     if (idr_dedicated_worker(&worker)) {
         max_running_tasks = 1;
-        log_info("workload_capability_ready", "Dedicated %s worker, one slot.", worker.cuda_workload_path[0]?"CUDA_V1":"CPU_V1");
+        log_info("workload_capability_ready", "Dedicated %s worker, one slot.", worker.gpu_memory_budget_bytes?"CUDA_MEM_V1":worker.cuda_workload_path[0]?"CUDA_V1":"CPU_V1");
     }
     double agent_interval = parse_agent_interval();
 

@@ -129,3 +129,16 @@ latexmk -pdf -outdir=build main.tex
 6. **M5 — manuscript:** complete literature review, review methods with a faculty mentor, write only evidence-supported results, release reproducible artifact, choose target venue after evaluation.
 
 Not part of M0: a release tag, CUDA integration, novel scheduling claims, benchmark performance claims, HA correctness proof, or production readiness.
+
+## Milestone 4D: GPU payload memory admission
+
+- An optional `CUDA_MEM_V1` capability negotiates a guarded per-worker
+  device-payload budget. Oversized jobs cannot reserve the CUDA slot;
+  automatic jobs may fall back to CPU, while explicit CUDA intent remains
+  pending until a compatible device becomes available.
+- The native executable independently checks current free device memory
+  before allocation. Existing CPU and legacy CUDA registrations remain
+  supported. No global GPU memory isolation or dynamic budget refresh is
+  implied.
+- [Contract and fixed physical pilot](workloads/gpu-memory.md).
+- [Physical evidence](results/phase4d/README.md): 18 native tasks, 36 checked repeat records, 15 balanced GPU reservations, three CPU fallbacks, three deferred-to-fit transitions, and six direct boundary checks on Tesla T4.

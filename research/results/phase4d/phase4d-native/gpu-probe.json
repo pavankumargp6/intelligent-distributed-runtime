@@ -1,0 +1,10 @@
+{
+  "backend": "cuda",
+  "mode": "native",
+  "device": 0,
+  "name": "Tesla T4",
+  "memory_bytes": 15637086208,
+  "compute_capability": "7.5",
+  "driver_version": 13000,
+  "runtime_version": 13000
+}
