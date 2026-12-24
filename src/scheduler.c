@@ -3,6 +3,30 @@
 
 #include "scheduler.h"
 #include "workload_routing.h"
+#include "device_cost.h"
+
+/* Select only currently live and free dedicated workers. Idle-only
+ * makes this work-conserving when the faster backend is busy, and avoids
+ * inventing remaining-service predictions. Ties use worker ID. */
+static struct Worker *best_auto_worker(struct WorkerPool *pool,struct WorkerRegistry *registry,
+                                       const struct IdrAutoProfile *profile,const struct Task *task)
+{
+    struct Worker *best=NULL;
+    uint64_t best_us=0;
+    for (int i=0;i<pool->count;i++) {
+        struct Worker *w=&pool->workers[i];
+        if (!is_worker_live(registry,w->id) || worker_running_tasks(registry,w->id)!=0 ||
+            !idr_worker_task_compatible(w,task) || !task_fits_worker(task,&w->resources)) continue;
+        const struct IdrAutoRow *r=idr_auto_lookup(profile,task,w->cuda_workload_path[0]!=0);
+        if (!r) continue;
+        struct IdrDeviceCandidate c={.eligible=1,.queue_us=0,
+            .compute_us=r->overhead_us+r->compute_us,.transfer_us=r->transfer_us};
+        uint64_t us;
+        if (!idr_device_score(&c,&us)) continue;
+        if (!best || us<best_us || (us==best_us && w->id<best->id)) {best=w;best_us=us;}
+    }
+    return best;
+}
 
 /*
  * Priority scheduling helper.
@@ -16,6 +40,7 @@
 static int pick_task_by_priority(struct TaskManager *manager,
                                  struct WorkerPool *worker_pool,
                                  struct WorkerRegistry *registry,
+                                 const struct IdrAutoProfile *profile,
                                  struct Task *task,
                                  struct Worker **selected_worker)
 {
@@ -41,6 +66,13 @@ static int pick_task_by_priority(struct TaskManager *manager,
     {
         int actual_index = (queue->front + i) % (int)queue->capacity;
         struct Task *candidate = &queue->tasks[actual_index];
+        if (idr_auto_command(candidate->command)) {
+            struct Worker *w=best_auto_worker(worker_pool,registry,profile,candidate);
+            if (w && (best_index==-1 || candidate->priority>best_priority)) {
+                best_index=i; best_priority=candidate->priority; best_worker=w;
+            }
+            continue;
+        }
 
         /*
          * Find a worker that can run this task and has available slots.
@@ -122,6 +154,7 @@ void initialize_scheduler(struct Scheduler *scheduler,
     scheduler->manager = manager;
     scheduler->worker_pool = worker_pool;
     scheduler->registry = NULL;
+    memset(&scheduler->auto_profile,0,sizeof(scheduler->auto_profile));
 }
 
 int schedule_next_task(struct Scheduler *scheduler,
@@ -145,6 +178,7 @@ int schedule_next_task(struct Scheduler *scheduler,
     if (!pick_task_by_priority(scheduler->manager,
                                scheduler->worker_pool,
                                scheduler->registry,
+                               &scheduler->auto_profile,
                                task,
                                selected_worker))
     {
@@ -195,7 +229,7 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         return 0;
     }
 
-    if (!worker_reserve_slot(scheduler->registry, asking->id))
+    if (worker_running_tasks(scheduler->registry, asking->id)>=worker_max_running_tasks(scheduler->registry,asking->id))
     {
         return 0;
     }
@@ -213,7 +247,9 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         int actual_index = (queue->front + i) % (int)queue->capacity;
         struct Task *candidate = &queue->tasks[actual_index];
 
-        if (idr_worker_task_compatible(asking, candidate) &&
+        if ((idr_auto_command(candidate->command) ?
+             best_auto_worker(scheduler->worker_pool,scheduler->registry,&scheduler->auto_profile,candidate)==asking :
+             idr_worker_task_compatible(asking,candidate)) &&
             task_fits_worker(candidate, &asking->resources))
         {
             if (best_index == -1 || candidate->priority > best_priority)
@@ -224,11 +260,7 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         }
     }
 
-    if (best_index == -1)
-    {
-        worker_release_slot(scheduler->registry, asking->id);
-        return 0;
-    }
+    if (best_index == -1 || !worker_reserve_slot(scheduler->registry,asking->id)) return 0;
 
     /* Stable removal keeps the remaining equal-priority tasks in FIFO order. */
     if (!task_queue_remove_at(queue, best_index, task))

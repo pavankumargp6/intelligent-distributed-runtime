@@ -89,6 +89,19 @@ latexmk -pdf -outdir=build main.tex
 - Next: per-workload/device calibration, measured end-to-end latency,
   estimated versus observed costs, and CUDA-specific fault/retry tests.
 
+## Milestone 4B: calibrated automatic placement
+
+- An opt-in virtual named workload uses a paired, machine-specific cold-process
+  profile to select the least estimated cost among live, idle, compatible
+  dedicated CPU and CUDA workers. The WAL persists the original auto intent.
+- [Contract, reproduction and fixed physical pilot protocol](workloads/auto-placement.md).
+  This is a static calibrated policy, not the simulator's adaptive method.
+- Unit and authenticated CPU-only tests cover strict profile/capability
+  validation, transfer-sensitive choice, busy and stale fallback, exact
+  executable paths, and rejection of uncalibrated requests.
+
+- [Physical T4 evidence](results/phase4b/README.md): 18 paired calibration launches, 27 verified held-out jobs and 306 checked repeat records. Automatic selection chose CPU for both small cells and CUDA for repeated matrix multiplication. Client query polling is coarse, so these are descriptive results rather than scheduler speedup claims.
+
 ## Roadmap / exit criteria
 
 1. **M0 — foundation:** focused tests pass; maintain compatibility with existing CPU runtime; document assumptions.

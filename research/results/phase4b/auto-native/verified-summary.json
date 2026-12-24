@@ -1,0 +1,76 @@
+{
+  "calibration_processes": 18,
+  "cells": [
+    {
+      "kind": "vadd",
+      "median_client_ms": {
+        "auto": 1057.153036,
+        "cpu": 1057.130329,
+        "cuda": 2106.885466
+      },
+      "median_paired_auto_over_baseline": {
+        "cpu": 1.000221239238643,
+        "cuda": 0.5017519348349099
+      },
+      "repeats": 1,
+      "score_us": {
+        "cpu": 1071,
+        "cuda": 279521
+      },
+      "selected": "cpu",
+      "size": 1024
+    },
+    {
+      "kind": "matmul",
+      "median_client_ms": {
+        "auto": 1057.097639,
+        "cpu": 1057.174743,
+        "cuda": 2109.023902
+      },
+      "median_paired_auto_over_baseline": {
+        "cpu": 0.9999270659836412,
+        "cuda": 0.5012260117097526
+      },
+      "repeats": 1,
+      "score_us": {
+        "cpu": 35010,
+        "cuda": 303041
+      },
+      "selected": "cpu",
+      "size": 256
+    },
+    {
+      "kind": "matmul",
+      "median_client_ms": {
+        "auto": 2108.684735,
+        "cpu": 3157.556882,
+        "cuda": 2106.986434
+      },
+      "median_paired_auto_over_baseline": {
+        "cpu": 0.6678428853156889,
+        "cuda": 1.0008028920657372
+      },
+      "repeats": 32,
+      "score_us": {
+        "cpu": 1620597,
+        "cuda": 760843
+      },
+      "selected": "cuda",
+      "size": 512
+    }
+  ],
+  "evaluation_tasks": 27,
+  "gpu": "Tesla T4",
+  "matched_calibration_pairs": 9,
+  "matched_evaluation_triplets": 9,
+  "sha256": {
+    "calibration.jsonl": "9edb6b204c0db920dd990a439cca10782ebbff094dfd87bc340842eb3965bed0",
+    "dispatch.log": "8f0d3d6f4bf209ff2c096decde6eba741b8b133abb3c74db665942f4ba8412f3",
+    "evaluation.jsonl": "8f782555b05ed0d897f750562a6decafdb4132f52170da417bb030259c86bbec",
+    "gpu-probe.json": "6052b15897ecec665c9c84fb24763a5c56802749442e64fe28ccb8b4f4dfb540",
+    "profile.txt": "f062ca20f6856332dafa87c410ef85db073d02d17efee85795d7bb2e004c43c8",
+    "status.json": "0dd08b82fc377679c8fee752aeae946a5826ccd2ae07085c6811f675f86450bc",
+    "summary.json": "ef9658dbe005f13941c0e899e31ee917e6e9983202e7864e6be0f4d00fb99295",
+    "worker_records.jsonl": "188eefae1f719d6ebb564afc3e2c73e9537cba0cecee01bbcd8fbbef27bc8cbc"
+  }
+}

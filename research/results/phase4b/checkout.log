@@ -1,0 +1,2 @@
+$ git checkout --detach e597f25a60b4d603fc68b2e2101da0053686ca65
+HEAD is now at e597f25 Validate Tesla T4 workloads and add dedicated CUDA worker routing

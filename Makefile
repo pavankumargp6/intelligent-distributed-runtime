@@ -320,7 +320,14 @@ test-cuda-routing:
 	    src/worker_registration.c src/log.c -o $(BUILD)/cuda_routing_test
 	$(BUILD)/cuda_routing_test
 
-.PHONY: test-cuda-routing
+test-auto-placement:
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Werror tests/auto_placement_test.c src/scheduler.c src/task_queue.c \
+	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+	    src/worker_registration.c src/log.c -o $(BUILD)/auto_placement_test
+	$(BUILD)/auto_placement_test
+
+.PHONY: test-cuda-routing test-auto-placement
 .PHONY: test-connection-pool test-scheduler-order
 
 .PHONY: test-simulator test-confidence
@@ -368,12 +375,17 @@ test-cuda-routing-runtime: all workloads
 test-cuda-routing-native: all workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/cuda_routing_smoke.py --build $(BUILD) --cuda
 
-.PHONY: test-cuda-routing-runtime test-cuda-routing-native
+.PHONY: test-cuda-routing-runtime test-cuda-routing-native test-auto-placement-runtime test-auto-placement-native
+test-auto-placement-runtime: all workloads
+	python3 $(WORKLOAD_DIR)/auto_placement_experiment.py --build $(BUILD) --output $(BUILD)/auto-cpu-test --cpu-only-test
+
+test-auto-placement-native: all workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/auto_placement_experiment.py --build $(BUILD) --output $(BUILD)/auto-native
 
 test-workloads-cuda: workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload-cuda --cpu-reference $(BUILD)/idr-workload --backend cuda --smoke
 
-test: test-connection-pool test-scheduler-order test-cuda-routing test-device test-simulator test-confidence test-workloads
+test: test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \

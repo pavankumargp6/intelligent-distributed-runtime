@@ -38,3 +38,15 @@ The next physical placement evaluation must measure client-observed latency
 (including process startup, durable submission and queueing), compare
 compatible CPU/GPU implementations, and stress worker loss, backpressure and
 resource reservations. Explicit routing alone is not a cost-aware scheduler.
+
+## Phase 4B calibrated placement pilot
+
+The [fixed physical protocol](workloads/auto-placement.md) separates
+calibration seeds from evaluation inputs. Cold-process costs include a
+residual overhead component in addition to compute and explicit transfers.
+The implementation selects from eligible idle devices only. Client-observed
+latencies are reported separately from isolated native process costs.
+This tests functional automatic selection with explicit baselines, not
+the adaptive confidence policy, saturation behavior or cluster scalability.
+
+The complete T4 pilot and offline verification are archived in [Phase 4B results](results/phase4b/README.md). All 27 jobs and all 306 per-repeat worker records passed. The 1.05-second authenticated query spacing limits client latency resolution. A prior incomplete attempt is disclosed in the results; no data from it enter the aggregates.

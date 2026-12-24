@@ -16,7 +16,7 @@ int build_worker_registration(
 {
     if (worker == NULL ||
         buffer == NULL ||
-        buffer_size <= 0 || worker->cuda_workload_path[0])
+        buffer_size <= 0 || idr_dedicated_worker(worker))
     {
         return 0;
     }
@@ -54,14 +54,15 @@ int build_worker_registration_with_load(
     }
 
     int written;
-    if (worker->cuda_workload_path[0]) {
-        if (!idr_cuda_path_valid(worker->cuda_workload_path) ||
-            running_tasks != 0 || max_running_tasks != 1)
-            return 0;
+    if (idr_dedicated_worker(worker)) {
+        int cuda=worker->cuda_workload_path[0]!=0;
+        if ((cuda && worker->cpu_workload_path[0]) ||
+            !(cuda ? idr_cuda_path_valid(worker->cuda_workload_path) : idr_cpu_path_valid(worker->cpu_workload_path)) ||
+            running_tasks != 0 || max_running_tasks != 1) return 0;
         written = snprintf(buffer, buffer_size,
-            "REGISTER|%d|%.2f|%ld|0|1|CUDA_V1|%s", worker->id,
+            "REGISTER|%d|%.2f|%ld|0|1|%s|%s", worker->id,
             worker->resources.total_cpu_percent, worker->resources.total_memory_mb,
-            worker->cuda_workload_path);
+            cuda?"CUDA_V1":"CPU_V1",cuda?worker->cuda_workload_path:worker->cpu_workload_path);
     } else {
         written = snprintf(buffer, buffer_size, "REGISTER|%d|%.2f|%ld|%d|%d",
             worker->id, worker->resources.total_cpu_percent, worker->resources.total_memory_mb,
@@ -125,9 +126,12 @@ static int parse_registration(const char *message, struct Worker *worker,
     tmp.resources.total_cpu_percent = tmp.resources.available_cpu_percent = cpu;
     tmp.resources.total_memory_mb = tmp.resources.available_memory_mb = mem;
     if (count == 8) {
-        if (strcmp(fields[6], "CUDA_V1") || running != 0 || max != 1 ||
-            !idr_cuda_path_valid(fields[7])) return 0;
-        strcpy(tmp.cuda_workload_path, fields[7]);
+        if (running != 0 || max != 1) return 0;
+        if (!strcmp(fields[6],"CUDA_V1") && idr_cuda_path_valid(fields[7]))
+            strcpy(tmp.cuda_workload_path,fields[7]);
+        else if (!strcmp(fields[6],"CPU_V1") && idr_cpu_path_valid(fields[7]))
+            strcpy(tmp.cpu_workload_path,fields[7]);
+        else return 0;
     }
     *worker = tmp;
     if (running_tasks) *running_tasks = running >= 0 ? (int)running : 0;

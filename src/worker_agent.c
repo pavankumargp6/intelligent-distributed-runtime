@@ -197,13 +197,14 @@ static void run_task_in_child(const struct Worker *worker,
 /* Run the trusted, explicitly configured workload executable with its
  * native CUDA probe. No shell, no CPU fallback, bounded startup wait.
  * Called before installing the task-child reaper. */
-static int probe_cuda_worker(const char *path)
+static int probe_workload_worker(const char *path, int cuda)
 {
-    if (!idr_cuda_path_valid(path) || access(path, X_OK) != 0) return 0;
+    if (!(cuda ? idr_cuda_path_valid(path) : idr_cpu_path_valid(path)) || access(path, X_OK) != 0) return 0;
     pid_t pid = fork();
     if (pid < 0) return 0;
     if (pid == 0) {
-        execl(path, path, "--probe", "cuda", "0", (char *)NULL);
+        if (cuda) execl(path, path, "--probe", "cuda", "0", (char *)NULL);
+        else execl(path, path, "--probe", "cpu", (char *)NULL);
         _exit(127);
     }
     for (unsigned i = 0; i < 200; ++i) {
@@ -274,8 +275,20 @@ int main(int argc, char *argv[])
     }
 
     const char *cuda_path = getenv("IDR_CUDA_WORKLOAD_BINARY");
+    const char *cpu_path = getenv("IDR_CPU_WORKLOAD_BINARY");
+    if (cuda_path && *cuda_path && cpu_path && *cpu_path) {
+        log_error("workload_capability_conflict","Choose one dedicated backend.");
+        return 1;
+    }
+    if (cpu_path && *cpu_path) {
+        if (!probe_workload_worker(cpu_path,0)) {
+            log_error("cpu_capability_unavailable","Native CPU probe failed; refusing registration.");
+            return 1;
+        }
+        strcpy(worker.cpu_workload_path,cpu_path);
+    }
     if (cuda_path != NULL && *cuda_path) {
-        if (!probe_cuda_worker(cuda_path)) {
+        if (!probe_workload_worker(cuda_path,1)) {
             log_error("cuda_capability_unavailable",
                       "Configured CUDA v1 workload probe failed; refusing to register.");
             return 1;
@@ -324,9 +337,9 @@ int main(int argc, char *argv[])
         }
     }
 
-    if (worker.cuda_workload_path[0]) {
+    if (idr_dedicated_worker(&worker)) {
         max_running_tasks = 1;
-        log_info("cuda_capability_ready", "Dedicated CUDA v1 worker, visible device 0, one slot.");
+        log_info("workload_capability_ready", "Dedicated %s worker, one slot.", worker.cuda_workload_path[0]?"CUDA_V1":"CPU_V1");
     }
     double agent_interval = parse_agent_interval();
 
@@ -367,7 +380,7 @@ int main(int argc, char *argv[])
         {
             /* A dedicated GPU agent must not reset its leased slot while
              * a local task still runs, including after coordinator restart. */
-            if (worker.cuda_workload_path[0] && g_child_count > 0) {
+            if (idr_dedicated_worker(&worker) && g_child_count > 0) {
                 sleep_seconds(0.1);
                 continue;
             }
@@ -469,7 +482,7 @@ int main(int argc, char *argv[])
             continue;
         }
 
-        if (!idr_worker_task_compatible(&worker, &task)) {
+        if (idr_auto_command(task.command) || !idr_worker_task_compatible(&worker, &task)) {
             log_error("incompatible_task", "Refusing incompatible assignment %d.", task.id);
             worker_disconnect(&conn);
             continue; /* No ACCEPT or execution; coordinator reaps. */

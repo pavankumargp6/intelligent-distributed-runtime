@@ -1,0 +1,55 @@
+{
+  "binary_sha256": {
+    "cpu": "dddbe34a2f182a4ec6d7752f6c1212ed1f2d68a95005e23c94637e116fe28895",
+    "cuda": "0e7ae4c31ee0083a3b8e610f6a24fabaf021bcd9e645f28162e123bee8f8f844"
+  },
+  "cells": [
+    {
+      "auto_backend": "cpu",
+      "kind": "vadd",
+      "median_client_ms": {
+        "auto": 1057.153036,
+        "cpu": 1057.130329,
+        "cuda": 2106.885466
+      },
+      "repeats": 1,
+      "score_us": {
+        "cpu": 1071,
+        "cuda": 279521
+      },
+      "size": 1024
+    },
+    {
+      "auto_backend": "cpu",
+      "kind": "matmul",
+      "median_client_ms": {
+        "auto": 1057.097639,
+        "cpu": 1057.174743,
+        "cuda": 2109.023902
+      },
+      "repeats": 1,
+      "score_us": {
+        "cpu": 35010,
+        "cuda": 303041
+      },
+      "size": 256
+    },
+    {
+      "auto_backend": "cuda",
+      "kind": "matmul",
+      "median_client_ms": {
+        "auto": 2108.684735,
+        "cpu": 3157.556882,
+        "cuda": 2106.986434
+      },
+      "repeats": 32,
+      "score_us": {
+        "cpu": 1620597,
+        "cuda": 760843
+      },
+      "size": 512
+    }
+  ],
+  "mode": "physical_native_calibration",
+  "verified_tasks": 27
+}

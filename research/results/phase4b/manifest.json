@@ -1,0 +1,29 @@
+{
+  "base_commit": "e597f25a60b4d603fc68b2e2101da0053686ca65",
+  "code_diff_sha256": "8ae9cc05fe2179d0f0d9685178b08d59afacac49c7a8a10029453ab467328f5b",
+  "source_file_hashes": {
+    "Makefile": "bc612d3bcca9e66de74aeb06ca85d96695fa088df95aab3388269ce07b70f8cf",
+    "research/workloads/auto_placement_experiment.py": "9d7620c415e56fda34f1bcff04947c6abdedd3196a7b74b68739ed5cbb09d35e",
+    "research/workloads/verify_auto_evidence.py": "87abefa839f7b6afb787ca6a9a896ed3c23ac85379fba873ddf787c0df5a0c65",
+    "research/workloads/workload_main.c": "b5cd2da417924248a64ead11600109086ac9a2c01341678882454eb97fadaa41",
+    "src/auto_profile.h": "84a98f41edba376ac984451baccb0250677ad906a19a029658b27424a0d3ec25",
+    "src/coordinator_handlers.c": "2607de1eeac840ae93424b63cb5ead8898889ea28c5200600ae5861e3a5cd138",
+    "src/device_cost.c": "fa1ae23d024d2d512d95928420ec3a6733fc8bbf211a616f9d0c1175d12c2245",
+    "src/device_cost.h": "72680f4a74e1f467ed95eb1092824f9f19ed7f7cd8f53e3815c439a03a6c9984",
+    "src/runtime.c": "6242781e30cb4cec2a0b9a15e925a3c0ef2d096a98b6b1ab1419a80ff25aea42",
+    "src/runtime_server.c": "3d84ebbc92c5c224041339b27b995105939c7f33c5b077a3cb449f4ad3d58b25",
+    "src/runtime_server_main.c": "2df7e1a77b6b91454cd000af005b221a3e4d5e9599d03be1affcdf5683bf7e35",
+    "src/scheduler.c": "8921c9cbfc639894664233e5390e75b398fad4677fe5aa2345500d2e3ddaa568",
+    "src/scheduler.h": "fd0c503008e7d041fde5dbc6622ec1024bba9b13ee79c07a558ad0853250070d",
+    "src/worker.c": "4483f7dfdcdbe48a73cc3f28534498c66b76fdfe63560c0f45adb7a02eb2d260",
+    "src/worker.h": "2fd4c2fb1adf85a9b6764bcdd858ff0483df7d66da803e070bdd9fa8e5283c16",
+    "src/worker_agent.c": "61207a0d3b174f5e52e3f0318c9c9693010da54a8e7d09bccba98b1e3277e341",
+    "src/worker_connection.c": "9012af92ee8ccfeebe75e59f6e6dddcda2711c6a309756e2f815581df264f56e",
+    "src/worker_pool.c": "719d98ae264669f831a20d6a29dff4c449cf5e15cf316b19d73e9f04154b4245",
+    "src/worker_registration.c": "7e815c4623bf5e1521043ae4954c65cfbc6c8df185ac7b42cdb236cf949b607f",
+    "src/worker_registration_client.c": "2ab3130a396c43e4f36e1552f23fdb58ae35e2781c7a8e66109f50b4effb74a8",
+    "src/worker_registry.c": "b12b8acc5ad9bfde8be2f9f6b933a002d14e0a8ca4568f1b1dd7816b7241736a",
+    "src/workload_routing.h": "69c75aec9d1fba1ae4102f6bcb07ba42ac2a8221e3eef1981ed8713511db7961",
+    "tests/auto_placement_test.c": "b1c983c142f7c0c326a0a8b58a55443e7e797de8173c54b948cc6f078161d34c"
+  }
+}

@@ -1,0 +1,12 @@
+{"ts":"2026-12-24T04:57:47.634Z","level":"info","event":"worker_cpu_capability","corr":"c-000008","msg":"Worker 1 registered CPU_V1, one dedicated slot."}
+{"ts":"2026-12-24T04:57:47.660Z","level":"info","event":"auto_dispatched","corr":"c-000008","msg":"Task 1 backend=cpu worker=1"}
+{"ts":"2026-12-24T04:58:00.894Z","level":"info","event":"worker_cuda_capability","corr":"c-000019","msg":"Worker 2 registered CUDA_V1, one dedicated slot."}
+{"ts":"2026-12-24T04:58:01.330Z","level":"info","event":"auto_dispatched","corr":"c-00001c","msg":"Task 2 backend=cpu worker=1"}
+{"ts":"2026-12-24T04:58:04.497Z","level":"info","event":"auto_dispatched","corr":"c-00002e","msg":"Task 5 backend=cpu worker=1"}
+{"ts":"2026-12-24T04:58:09.777Z","level":"info","event":"auto_dispatched","corr":"c-000049","msg":"Task 9 backend=cpu worker=1"}
+{"ts":"2026-12-24T04:58:16.125Z","level":"info","event":"auto_dispatched","corr":"c-000067","msg":"Task 13 backend=cpu worker=1"}
+{"ts":"2026-12-24T04:58:18.240Z","level":"info","event":"auto_dispatched","corr":"c-000073","msg":"Task 15 backend=cpu worker=1"}
+{"ts":"2026-12-24T04:58:21.399Z","level":"info","event":"auto_dispatched","corr":"c-000082","msg":"Task 17 backend=cpu worker=1"}
+{"ts":"2026-12-24T04:58:26.220Z","level":"info","event":"auto_dispatched","corr":"c-000098","msg":"Task 20 backend=cuda worker=2"}
+{"ts":"2026-12-24T04:58:36.745Z","level":"info","event":"auto_dispatched","corr":"c-0000c2","msg":"Task 24 backend=cuda worker=2"}
+{"ts":"2026-12-24T04:58:39.915Z","level":"info","event":"auto_dispatched","corr":"c-0000cd","msg":"Task 26 backend=cuda worker=2"}

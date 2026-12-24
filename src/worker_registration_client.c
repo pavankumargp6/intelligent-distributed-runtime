@@ -8,6 +8,7 @@
 
 #include "worker.h"
 #include "worker_registration.h"
+#include "workload_routing.h"
 #include "network_protocol.h"
 #include "auth.h"
 #include "auth_config.h"
@@ -176,7 +177,7 @@ int register_worker_with_runtime(
         return 0;
     }
 
-    if (strcmp(verified, "REGISTER_ACK") == 0)
+    if (strcmp(verified, idr_registration_ack(worker)) == 0)
     {
         return 1;
     }
@@ -320,7 +321,7 @@ int register_worker_with_runtime_with_load(
         return 0;
     }
 
-    if (strcmp(verified, "REGISTER_ACK") == 0)
+    if (strcmp(verified, idr_registration_ack(worker)) == 0)
     {
         return 1;
     }

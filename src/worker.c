@@ -18,6 +18,7 @@ int initialize_worker(struct Worker *worker,
 
     worker->id = id;
     worker->cuda_workload_path[0] = '\0';
+    worker->cpu_workload_path[0] = '\0';
 
     /*
      * Collect the worker's current

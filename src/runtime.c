@@ -159,6 +159,13 @@ int runtime_run_next_task(
         return 0;
     }
 
+    if (idr_auto_command(task.command)) {
+        worker_release_slot(&runtime->registry,selected_worker->id);
+        task.assigned_worker_id=-1;
+        submit_task(runtime->task_manager,&task);
+        return 0; /* auto is only supported by the TCP coordinator */
+    }
+
     /*
      * Record when execution begins.
      */

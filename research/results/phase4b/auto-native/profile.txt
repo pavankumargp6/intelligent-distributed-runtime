@@ -1,0 +1,7 @@
+IDR_AUTO_PROFILE_V1
+vadd 1024 0 1 cpu 1071 0 0
+vadd 1024 0 1 cuda 279316 152 53
+matmul 256 0 1 cpu 25874 9136 0
+matmul 256 0 1 cuda 302371 218 452
+matmul 512 0 32 cpu 297400 1323197 0
+matmul 512 0 32 cuda 720759 13150 26934

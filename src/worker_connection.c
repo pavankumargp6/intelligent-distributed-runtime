@@ -7,6 +7,7 @@
 #include <arpa/inet.h>
 
 #include "worker_connection.h"
+#include "workload_routing.h"
 #include "network_protocol.h"
 #include "auth.h"
 #include "auth_config.h"
@@ -231,7 +232,7 @@ int worker_register(struct WorkerConnection *conn,
         return 0;
     }
 
-    return strcmp(verified, worker->cuda_workload_path[0] ? "REGISTER_ACK|CUDA_V1" : "REGISTER_ACK") == 0;
+    return strcmp(verified, idr_registration_ack(worker)) == 0;
 }
 
 int worker_heartbeat(struct WorkerConnection *conn,

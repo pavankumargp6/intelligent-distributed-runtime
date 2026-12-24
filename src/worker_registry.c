@@ -3,6 +3,7 @@
 #include <time.h>
 
 #include "worker_registry.h"
+#include "workload_routing.h"
 
 int initialize_worker_registry(
     struct WorkerRegistry *registry,
@@ -66,7 +67,7 @@ int register_worker(
              * process.
              */
             registry->workers[i].running_tasks = 0;
-            registry->workers[i].max_running_tasks = worker->cuda_workload_path[0] ? 1 : DEFAULT_WORKER_MAX_TASKS;
+            registry->workers[i].max_running_tasks = idr_dedicated_worker(worker) ? 1 : DEFAULT_WORKER_MAX_TASKS;
             return 1;
         }
     }
@@ -87,7 +88,7 @@ int register_worker(
     registry->workers[index].last_seen = time(NULL);
     registry->workers[index].status = WORKER_ACTIVE;
     registry->workers[index].running_tasks = 0;
-    registry->workers[index].max_running_tasks = worker->cuda_workload_path[0] ? 1 : DEFAULT_WORKER_MAX_TASKS;
+    registry->workers[index].max_running_tasks = idr_dedicated_worker(worker) ? 1 : DEFAULT_WORKER_MAX_TASKS;
     registry->workers[index].epoch = 0;
 
     registry->count++;
@@ -300,7 +301,7 @@ int worker_update_load(
             (void)running_tasks;
 
             registry->workers[i].max_running_tasks =
-                registry->workers[i].worker.cuda_workload_path[0] ? 1 :
+                idr_dedicated_worker(&registry->workers[i].worker) ? 1 :
                 (max_running_tasks > 0 ? max_running_tasks : DEFAULT_WORKER_MAX_TASKS);
             registry->workers[i].last_seen = time(NULL);
             return 1;

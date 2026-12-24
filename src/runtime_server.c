@@ -13,6 +13,7 @@
 #include <arpa/inet.h>
 
 #include "runtime_server.h"
+#include "workload_routing.h"
 #include "network_protocol.h"
 #include "worker_registration.h"
 #include "runtime_limits.h"
@@ -511,6 +512,8 @@ static int handle_worker_message(
                  max_running_tasks);
         if (worker.cuda_workload_path[0])
             log_info("worker_cuda_capability", "Worker %d registered CUDA_V1, one dedicated slot.", worker.id);
+        if (worker.cpu_workload_path[0])
+            log_info("worker_cpu_capability", "Worker %d registered CPU_V1, one dedicated slot.", worker.id);
         /* Milestone H.2: If this worker was already registered,
          * it means the old instance is gone (crashed or restarted).
          * Any tasks it was running are lost and must be failed
@@ -561,7 +564,7 @@ static int handle_worker_message(
         log_info("worker_registered",
                  "Worker registered with runtime. ✅");
 
-        if (!pool_send_message(conn, worker.cuda_workload_path[0] ? "REGISTER_ACK|CUDA_V1" : "REGISTER_ACK"))
+        if (!pool_send_message(conn, idr_registration_ack(&worker)))
         {
             log_warn("register_ack_failed",
                      "Failed to queue registration acknowledgement.");

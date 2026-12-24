@@ -119,6 +119,7 @@ int find_best_worker(struct WorkerPool *pool,
     }
 
     *selected_worker = NULL;
+    if (idr_auto_command(task->command)) return 0; /* requires calibrated scheduler */
 
     for (int i = 0; i < pool->count; i++) {
         struct Worker *worker = &pool->workers[i];

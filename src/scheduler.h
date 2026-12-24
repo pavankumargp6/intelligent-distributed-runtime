@@ -4,6 +4,7 @@
 #include "task_manager.h"
 #include "worker_pool.h"
 #include "worker_registry.h"
+#include "auto_profile.h"
 
 struct Scheduler
 {
@@ -11,6 +12,7 @@ struct Scheduler
 
     struct WorkerPool *worker_pool;
     struct WorkerRegistry *registry;
+    struct IdrAutoProfile auto_profile;
 };
 
 void initialize_scheduler(struct Scheduler *scheduler,

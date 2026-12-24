@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "runtime.h"
 #include "runtime_server.h"
@@ -89,6 +90,15 @@ int main(int argc, char **argv)
         &task_manager,
         &worker_pool
     );
+
+    const char *auto_profile=getenv("IDR_AUTO_PROFILE");
+    if (auto_profile && *auto_profile) {
+        if (!idr_auto_load(&scheduler.auto_profile,auto_profile)) {
+            log_error("auto_profile_invalid","Invalid or incomplete IDR_AUTO_PROFILE; refusing startup.");
+            return 1;
+        }
+        log_info("auto_profile_loaded","Loaded %zu paired calibration rows.",scheduler.auto_profile.count);
+    }
 
     initialize_runtime(
         &runtime,

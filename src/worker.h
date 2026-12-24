@@ -16,6 +16,8 @@ struct Worker
     /* Empty for legacy CPU workers; otherwise trusted, probed CUDA v1
      * executable path. This is a dedicated single-slot worker. */
     char cuda_workload_path[TASK_COMMAND_SIZE];
+    /* Opt-in dedicated native CPU workload capability, also one slot. */
+    char cpu_workload_path[TASK_COMMAND_SIZE];
 };
 
 /*

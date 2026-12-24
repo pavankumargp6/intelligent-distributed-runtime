@@ -38,6 +38,9 @@ static void probe_json(const struct IdrCudaInfo *info)
 
 int main(int argc,char **argv)
 {
+    /* Each JSON record is flushed as a complete line, including when
+     * multiple processes share a worker log. */
+    setvbuf(stdout,NULL,_IOLBF,0);
     static const char *names[]={"vadd","reduce","matmul"};
     unsigned size,seed,warmups,repeats,device=0;
     char err[256]={0};

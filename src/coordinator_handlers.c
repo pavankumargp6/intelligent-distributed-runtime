@@ -611,6 +611,26 @@ int coordinator_handle_submit(struct Runtime *runtime,
         return 0;
     }
 
+    /* Auto is a virtual workload, never executed by a worker. Both exact
+     * concrete commands and their wire argv must pass the existing policy. */
+    if (idr_auto_command(task.command)) {
+        struct Task cpu, gpu;
+        if (!runtime->scheduler ||
+            !idr_auto_resolve(&task,0,&cpu) || !idr_auto_resolve(&task,1,&gpu) ||
+            !idr_auto_lookup(&runtime->scheduler->auto_profile,&task,0) ||
+            !idr_auto_lookup(&runtime->scheduler->auto_profile,&task,1) ||
+            !policy_check_command(cpu.command) || !policy_check_command(gpu.command)) {
+            pool_send_message(conn,"SUBMIT_REJECT");
+            return 0;
+        }
+        const char *concrete[TASK_ARGUMENT_COUNT];
+        for (int i=0;i<gpu.argument_count;i++) concrete[i]=gpu.arguments[i];
+        if (!policy_check_command_args(gpu.argument_count,concrete)) {
+            pool_send_message(conn,"SUBMIT_REJECT");
+            return 0;
+        }
+    }
+
     /* Policy checks: command allowlist and argument limits */
     if (!policy_check_command(task.command))
     {
@@ -810,7 +830,18 @@ int coordinator_handle_task_request(struct Runtime *runtime,
         ha_get_leader_info(runtime->ha, &fence_leader_id, &fence_leader_term);
     }
 
-    if (!build_task_assign(&task,
+    struct Task wire_task=task;
+    int resolved_ok=1;
+    if (idr_auto_command(task.command)) {
+        resolved_ok=idr_auto_resolve(&task,selected->cuda_workload_path[0]!=0,&wire_task);
+        if (resolved_ok) {
+            const char *argv[TASK_ARGUMENT_COUNT];
+            for (int i=0;i<wire_task.argument_count;i++) argv[i]=wire_task.arguments[i];
+            resolved_ok=policy_check_command(task.command) && policy_check_command(wire_task.command) &&
+                        policy_check_command_args(wire_task.argument_count,argv);
+        }
+    }
+    if (!resolved_ok || !build_task_assign(&wire_task,
                            fence_leader_id,
                            fence_leader_term,
                            assign,
@@ -879,6 +910,8 @@ int coordinator_handle_task_request(struct Runtime *runtime,
         return 0;
     }
 
+    if (idr_auto_command(task.command))
+        log_info("auto_dispatched","Task %d backend=%s worker=%d",task.id,wire_task.arguments[0],selected->id);
     log_info("task_dispatched",
              "Dispatched task %d to worker %d.",
              task.id,
