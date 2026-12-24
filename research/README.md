@@ -142,3 +142,15 @@ Not part of M0: a release tag, CUDA integration, novel scheduling claims, benchm
   implied.
 - [Contract and fixed physical pilot](workloads/gpu-memory.md).
 - [Physical evidence](results/phase4d/README.md): 18 native tasks, 36 checked repeat records, 15 balanced GPU reservations, three CPU fallbacks, three deferred-to-fit transitions, and six direct boundary checks on Tesla T4.
+
+## Milestone 4E: bounded CUDA microbatch pipeline
+
+- Experimental process-local execution compares per-job allocation, serial
+  buffer reuse, pinned single-stream and pinned dual-stream execution on
+  the same kernel implementations.
+- Separate per-slot pinned staging and device buffers, stream-fenced reuse
+  and aggregate Phase 4D payload admission preserve fixed-shape safety.
+- [Contract, fixed comparison and independent replay](workloads/pipeline.md).
+  This is isolated microbatch execution, not a change to the coordinator's
+  single-slot worker or a distributed performance claim.
+- [Physical evidence](results/phase4e/README.md): 80 benchmark batches, 679 verified output records including smoke/boundary cases; dual-stream steady batch ratios 1.43--2.37, inclusive 0.76--1.01. Only the matrix multiply event traces showed cross-stream transfer/kernel overlap.

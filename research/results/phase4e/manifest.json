@@ -1,0 +1,13 @@
+{
+  "base_commit": "445586672ab0d9ee41c51a199cd61ae30250af34",
+  "base_tree": "db70580b827599505dcc869f9878d33ccd737ec7",
+  "code_diff_sha256": "2413beac14c613ce74253566e9aec7465d155607527afb31b04f6810a1650c4c",
+  "source_file_hashes": {
+    "Makefile": "cafb1ba69c410d574fbbfcbe37bb76ed5d81d6ae65f69c67f4e528e651e91f05",
+    "research/workloads/pipeline_experiment.py": "d2cda3de335f6a2d5b04958b749f8484c4953337fc0220358e1193bd96ed2b64",
+    "research/workloads/verify_pipeline_evidence.py": "359bde96648069063c4290740b6dbb70bcb8d2b9c0fad25ce1cbfaa756f38386",
+    "research/workloads/workload_cuda.cu": "746dc23cb85b3a539530f104bc78819cdb4aa14d47528f6525b172d862f5bffd",
+    "research/workloads/workload_kernels.cuh": "9cd8a250fef4070eecab37fe8adc4585a29d18008dc1c851f0ef21db999d34f6",
+    "research/workloads/workload_pipeline.cu": "c6a6a61f5e4af70e89a756860f7d6ea4e7d2c1ece7d0740c61b2a3564a84070d"
+  }
+}

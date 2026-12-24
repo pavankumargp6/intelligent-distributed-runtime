@@ -1,0 +1,6 @@
+{"args": ["unknown", "vadd", 1, 1, 0, 1], "exit": 2, "stdout": ""}
+{"args": ["pinned2", "vadd", 0, 1, 0, 1], "exit": 2, "stdout": ""}
+{"args": ["pinned2", "matmul", 513, 1, 0, 1], "exit": 2, "stdout": ""}
+{"args": ["pinned2", "vadd", 1, 1, 9, 1], "exit": 2, "stdout": ""}
+{"args": ["pinned2", "reduce", 1, 1, 0, 17], "exit": 2, "stdout": ""}
+{"args": ["pinned2", "reduce", 1, 4294967295, 0, 1], "exit": 2, "stdout": ""}

@@ -633,3 +633,13 @@ test-gpu-memory:
 test-gpu-memory-native: all workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/gpu_memory_experiment.py --build $(BUILD) --output $(BUILD)/phase4d-native
 	python3 $(WORKLOAD_DIR)/verify_gpu_memory_evidence.py $(BUILD)/phase4d-native
+
+# Phase 4E experimental microbatch executable, deliberately separate from the
+# coordinator's versioned one-slot worker contract.
+.PHONY: workloads-pipeline test-workloads-pipeline
+workloads-pipeline: $(BUILD)/workload_cpu.o
+	$(NVCC) -std=c++14 -O3 $(CUDA_ARCH) -I$(WORKLOAD_DIR) $(WORKLOAD_DIR)/workload_pipeline.cu $(WORKLOAD_DIR)/workload_cuda.cu $^ -o $(BUILD)/idr-workload-pipeline
+
+test-workloads-pipeline: workloads workloads-cuda workloads-pipeline
+	python3 $(WORKLOAD_DIR)/pipeline_experiment.py --build $(BUILD) --output $(BUILD)/phase4e-native
+	python3 $(WORKLOAD_DIR)/verify_pipeline_evidence.py $(BUILD)/phase4e-native

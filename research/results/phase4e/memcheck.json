@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "vadd",
+    "size": 257,
+    "exit": 0,
+    "stdout": "========= COMPUTE-SANITIZER\n{\"record\":\"batch\",\"mode\":\"native\",\"backend\":\"cuda\",\"policy\":\"pinned2\",\"kind\":\"vadd\",\"size\":257,\"seed\":8801,\"warmups\":1,\"jobs\":3,\"lanes\":2,\"payload_bytes\":3084,\"reserved_bytes\":6168,\"pinned_bytes\":6168,\"budget_bytes\":15409676288,\"setup_ns\":2064704,\"wall_ns\":464413,\"close_ns\":732315}\n{\"record\":\"job\",\"index\":0,\"seed\":8802,\"lane\":0,\"verified\":true,\"digest\":\"4a9d692e9ac1cef3\",\"allocation_ns\":0,\"events_ns\":[15648,29184,136576,144864]}\n{\"record\":\"job\",\"index\":1,\"seed\":8803,\"lane\":1,\"verified\":true,\"digest\":\"027672b5a4101b08\",\"allocation_ns\":0,\"events_ns\":[133120,143712,214336,225152]}\n{\"record\":\"job\",\"index\":2,\"seed\":8804,\"lane\":0,\"verified\":true,\"digest\":\"c32e681fa8fcc0e6\",\"allocation_ns\":0,\"events_ns\":[252992,263168,385024,394592]}\n========= LEAK SUMMARY: 0 bytes leaked in 0 allocations\n========= ERROR SUMMARY: 0 errors\n",
+    "stderr": ""
+  },
+  {
+    "kind": "reduce",
+    "size": 65537,
+    "exit": 0,
+    "stdout": "========= COMPUTE-SANITIZER\n{\"record\":\"batch\",\"mode\":\"native\",\"backend\":\"cuda\",\"policy\":\"pinned2\",\"kind\":\"reduce\",\"size\":65537,\"seed\":8801,\"warmups\":1,\"jobs\":3,\"lanes\":2,\"payload_bytes\":264212,\"reserved_bytes\":528424,\"pinned_bytes\":524312,\"budget_bytes\":15409676288,\"setup_ns\":1615028,\"wall_ns\":2217631,\"close_ns\":710152}\n{\"record\":\"job\",\"index\":0,\"seed\":8802,\"lane\":0,\"verified\":true,\"digest\":\"229fd39b32d5b8f5\",\"allocation_ns\":0,\"events_ns\":[36224,68928,1175456,1182912]}\n{\"record\":\"job\",\"index\":1,\"seed\":8803,\"lane\":1,\"verified\":true,\"digest\":\"1062c458b92b8ac4\",\"allocation_ns\":0,\"events_ns\":[194880,230784,1271712,1278688]}\n{\"record\":\"job\",\"index\":2,\"seed\":8804,\"lane\":0,\"verified\":true,\"digest\":\"f35a2d6f8982ead2\",\"allocation_ns\":0,\"events_ns\":[1342080,1375520,2086816,2094272]}\n========= LEAK SUMMARY: 0 bytes leaked in 0 allocations\n========= ERROR SUMMARY: 0 errors\n",
+    "stderr": ""
+  },
+  {
+    "kind": "matmul",
+    "size": 33,
+    "exit": 0,
+    "stdout": "========= COMPUTE-SANITIZER\n{\"record\":\"batch\",\"mode\":\"native\",\"backend\":\"cuda\",\"policy\":\"pinned2\",\"kind\":\"matmul\",\"size\":33,\"seed\":8801,\"warmups\":1,\"jobs\":3,\"lanes\":2,\"payload_bytes\":13068,\"reserved_bytes\":26136,\"pinned_bytes\":26136,\"budget_bytes\":15409676288,\"setup_ns\":1929475,\"wall_ns\":699678,\"close_ns\":628235}\n{\"record\":\"job\",\"index\":0,\"seed\":8802,\"lane\":0,\"verified\":true,\"digest\":\"f7e036a115a256e3\",\"allocation_ns\":0,\"events_ns\":[12032,22304,248032,255648]}\n{\"record\":\"job\",\"index\":1,\"seed\":8803,\"lane\":1,\"verified\":true,\"digest\":\"eba56299cb9bb44a\",\"allocation_ns\":0,\"events_ns\":[93632,102496,319008,327552]}\n{\"record\":\"job\",\"index\":2,\"seed\":8804,\"lane\":0,\"verified\":true,\"digest\":\"268683d804e45342\",\"allocation_ns\":0,\"events_ns\":[353376,363936,573664,577856]}\n========= LEAK SUMMARY: 0 bytes leaked in 0 allocations\n========= ERROR SUMMARY: 0 errors\n",
+    "stderr": ""
+  }
+]

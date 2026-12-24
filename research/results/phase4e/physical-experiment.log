@@ -1,0 +1,325 @@
+$ make -j2 test-workloads-pipeline CUDA_ARCH=-arch=native
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu build/workload_main.o build/workload_cpu.o -o build/idr-workload-cuda
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_pipeline.cu research/workloads/workload_cuda.cu build/workload_cpu.o -o build/idr-workload-pipeline
+python3 research/workloads/pipeline_experiment.py --build build --output build/phase4e-native
+PASS smoke fresh vadd 257 8001
+PASS smoke serial vadd 257 8001
+PASS smoke pinned1 vadd 257 8001
+PASS smoke pinned2 vadd 257 8001
+PASS smoke fresh reduce 65537 8001
+PASS smoke serial reduce 65537 8001
+PASS smoke pinned1 reduce 65537 8001
+PASS smoke pinned2 reduce 65537 8001
+PASS smoke fresh matmul 33 8001
+PASS smoke serial matmul 33 8001
+PASS smoke pinned1 matmul 33 8001
+PASS smoke pinned2 matmul 33 8001
+PASS benchmark serial vadd 262144 810100
+PASS benchmark pinned2 vadd 262144 810100
+PASS benchmark pinned1 vadd 262144 810100
+PASS benchmark fresh vadd 262144 810100
+PASS benchmark serial vadd 262144 810200
+PASS benchmark pinned2 vadd 262144 810200
+PASS benchmark pinned1 vadd 262144 810200
+PASS benchmark fresh vadd 262144 810200
+PASS benchmark fresh vadd 262144 810300
+PASS benchmark pinned1 vadd 262144 810300
+PASS benchmark pinned2 vadd 262144 810300
+PASS benchmark serial vadd 262144 810300
+PASS benchmark pinned1 vadd 262144 810400
+PASS benchmark serial vadd 262144 810400
+PASS benchmark pinned2 vadd 262144 810400
+PASS benchmark fresh vadd 262144 810400
+PASS benchmark pinned1 vadd 262144 810500
+PASS benchmark serial vadd 262144 810500
+PASS benchmark pinned2 vadd 262144 810500
+PASS benchmark fresh vadd 262144 810500
+PASS benchmark pinned1 vadd 1048576 810100
+PASS benchmark pinned2 vadd 1048576 810100
+PASS benchmark serial vadd 1048576 810100
+PASS benchmark fresh vadd 1048576 810100
+PASS benchmark serial vadd 1048576 810200
+PASS benchmark fresh vadd 1048576 810200
+PASS benchmark pinned2 vadd 1048576 810200
+PASS benchmark pinned1 vadd 1048576 810200
+PASS benchmark fresh vadd 1048576 810300
+PASS benchmark pinned1 vadd 1048576 810300
+PASS benchmark pinned2 vadd 1048576 810300
+PASS benchmark serial vadd 1048576 810300
+PASS benchmark pinned2 vadd 1048576 810400
+PASS benchmark fresh vadd 1048576 810400
+PASS benchmark pinned1 vadd 1048576 810400
+PASS benchmark serial vadd 1048576 810400
+PASS benchmark pinned1 vadd 1048576 810500
+PASS benchmark pinned2 vadd 1048576 810500
+PASS benchmark serial vadd 1048576 810500
+PASS benchmark fresh vadd 1048576 810500
+PASS benchmark pinned1 reduce 1048576 810100
+PASS benchmark pinned2 reduce 1048576 810100
+PASS benchmark serial reduce 1048576 810100
+PASS benchmark fresh reduce 1048576 810100
+PASS benchmark serial reduce 1048576 810200
+PASS benchmark fresh reduce 1048576 810200
+PASS benchmark pinned2 reduce 1048576 810200
+PASS benchmark pinned1 reduce 1048576 810200
+PASS benchmark fresh reduce 1048576 810300
+PASS benchmark pinned1 reduce 1048576 810300
+PASS benchmark pinned2 reduce 1048576 810300
+PASS benchmark serial reduce 1048576 810300
+PASS benchmark pinned2 reduce 1048576 810400
+PASS benchmark fresh reduce 1048576 810400
+PASS benchmark pinned1 reduce 1048576 810400
+PASS benchmark serial reduce 1048576 810400
+PASS benchmark pinned1 reduce 1048576 810500
+PASS benchmark pinned2 reduce 1048576 810500
+PASS benchmark serial reduce 1048576 810500
+PASS benchmark fresh reduce 1048576 810500
+PASS benchmark pinned2 matmul 256 810100
+PASS benchmark fresh matmul 256 810100
+PASS benchmark serial matmul 256 810100
+PASS benchmark pinned1 matmul 256 810100
+PASS benchmark pinned1 matmul 256 810200
+PASS benchmark fresh matmul 256 810200
+PASS benchmark serial matmul 256 810200
+PASS benchmark pinned2 matmul 256 810200
+PASS benchmark fresh matmul 256 810300
+PASS benchmark serial matmul 256 810300
+PASS benchmark pinned2 matmul 256 810300
+PASS benchmark pinned1 matmul 256 810300
+PASS benchmark serial matmul 256 810400
+PASS benchmark pinned1 matmul 256 810400
+PASS benchmark fresh matmul 256 810400
+PASS benchmark pinned2 matmul 256 810400
+PASS benchmark pinned2 matmul 256 810500
+PASS benchmark serial matmul 256 810500
+PASS benchmark fresh matmul 256 810500
+PASS benchmark pinned1 matmul 256 810500
+python3 research/workloads/verify_pipeline_evidence.py build/phase4e-native
+{
+  "aggregates": [
+    {
+      "kind": "vadd",
+      "max_paired_speedup": 0.76865,
+      "median_batch_ms": 10.71664,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.75757,
+      "median_paired_speedup": 0.70695,
+      "min_paired_speedup": 0.57661,
+      "policy": "fresh",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 262144
+    },
+    {
+      "kind": "vadd",
+      "max_paired_speedup": 1.0,
+      "median_batch_ms": 7.57616,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 1.0,
+      "median_paired_speedup": 1.0,
+      "min_paired_speedup": 1.0,
+      "policy": "serial",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 262144
+    },
+    {
+      "kind": "vadd",
+      "max_paired_speedup": 1.49392,
+      "median_batch_ms": 5.13357,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.92878,
+      "median_paired_speedup": 1.45619,
+      "min_paired_speedup": 1.40583,
+      "policy": "pinned1",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 262144
+    },
+    {
+      "kind": "vadd",
+      "max_paired_speedup": 2.46412,
+      "median_batch_ms": 3.24923,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.99939,
+      "median_paired_speedup": 2.24355,
+      "min_paired_speedup": 1.43866,
+      "policy": "pinned2",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 262144
+    },
+    {
+      "kind": "vadd",
+      "max_paired_speedup": 1.04909,
+      "median_batch_ms": 28.44879,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.86391,
+      "median_paired_speedup": 0.83457,
+      "min_paired_speedup": 0.82504,
+      "policy": "fresh",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 1048576
+    },
+    {
+      "kind": "vadd",
+      "max_paired_speedup": 1.0,
+      "median_batch_ms": 23.63652,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 1.0,
+      "median_paired_speedup": 1.0,
+      "min_paired_speedup": 1.0,
+      "policy": "serial",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 1048576
+    },
+    {
+      "kind": "vadd",
+      "max_paired_speedup": 1.24324,
+      "median_batch_ms": 22.24232,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.81289,
+      "median_paired_speedup": 1.06902,
+      "min_paired_speedup": 1.05428,
+      "policy": "pinned1",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 1048576
+    },
+    {
+      "kind": "vadd",
+      "max_paired_speedup": 1.7424,
+      "median_batch_ms": 16.7518,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.76394,
+      "median_paired_speedup": 1.43137,
+      "min_paired_speedup": 1.39168,
+      "policy": "pinned2",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 1048576
+    },
+    {
+      "kind": "reduce",
+      "max_paired_speedup": 0.74227,
+      "median_batch_ms": 10.7177,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.78698,
+      "median_paired_speedup": 0.73212,
+      "min_paired_speedup": 0.68995,
+      "policy": "fresh",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 1048576
+    },
+    {
+      "kind": "reduce",
+      "max_paired_speedup": 1.0,
+      "median_batch_ms": 7.70606,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 1.0,
+      "median_paired_speedup": 1.0,
+      "min_paired_speedup": 1.0,
+      "policy": "serial",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 1048576
+    },
+    {
+      "kind": "reduce",
+      "max_paired_speedup": 1.24703,
+      "median_batch_ms": 6.35684,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.78611,
+      "median_paired_speedup": 1.22086,
+      "min_paired_speedup": 1.09771,
+      "policy": "pinned1",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 1048576
+    },
+    {
+      "kind": "reduce",
+      "max_paired_speedup": 1.9711,
+      "median_batch_ms": 3.98833,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.77634,
+      "median_paired_speedup": 1.93072,
+      "min_paired_speedup": 1.86318,
+      "policy": "pinned2",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 1048576
+    },
+    {
+      "kind": "matmul",
+      "max_paired_speedup": 0.63381,
+      "median_batch_ms": 3.99131,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.70999,
+      "median_paired_speedup": 0.61943,
+      "min_paired_speedup": 0.59964,
+      "policy": "fresh",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 256
+    },
+    {
+      "kind": "matmul",
+      "max_paired_speedup": 1.0,
+      "median_batch_ms": 2.46264,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 1.0,
+      "median_paired_speedup": 1.0,
+      "min_paired_speedup": 1.0,
+      "policy": "serial",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 256
+    },
+    {
+      "kind": "matmul",
+      "max_paired_speedup": 1.46417,
+      "median_batch_ms": 1.74666,
+      "median_event_overlap_us": 0.0,
+      "median_paired_inclusive_speedup": 0.81738,
+      "median_paired_speedup": 1.43075,
+      "min_paired_speedup": 1.40753,
+      "policy": "pinned1",
+      "positive_event_overlap_batches": 0,
+      "replicas": 5,
+      "size": 256
+    },
+    {
+      "kind": "matmul",
+      "max_paired_speedup": 2.46653,
+      "median_batch_ms": 1.04858,
+      "median_event_overlap_us": 123.584,
+      "median_paired_inclusive_speedup": 1.0128,
+      "median_paired_speedup": 2.36965,
+      "min_paired_speedup": 2.19405,
+      "policy": "pinned2",
+      "positive_event_overlap_batches": 5,
+      "replicas": 5,
+      "size": 256
+    }
+  ],
+  "benchmark_batches": 80,
+  "benchmark_jobs": 640,
+  "boundary_cases": 2,
+  "cpu_reference_records": 172,
+  "gpu": "Tesla T4",
+  "invalid_cases": 6,
+  "sha256": {
+    "batches.jsonl": "f7baef60b8561c230d82df8526c8c9f527f8b1f3432a674314dad56e47d8e8ec",
+    "boundary.jsonl": "35940565b6c4352908fbc0917941ac20793ddf414317a19ef5a64c0eb54c3ee2",
+    "gpu-probe.json": "6052b15897ecec665c9c84fb24763a5c56802749442e64fe28ccb8b4f4dfb540",
+    "invalid.jsonl": "238d4ddccd0fb5d7bd79deda2023f5ac82250af7ace9dc11523bea5f8609c053",
+    "references.jsonl": "35d81ebfb585ae56b6d92e0111504f3dd037236164bd4921d2df41bae4bc9285",
+    "status.json": "ca76f844465d80fe73a3263c150668fd579bbcca777e1509d741c20a24d17e8d"
+  },
+  "smoke_batches": 12,
+  "verified_job_records": 679
+}

@@ -84,3 +84,17 @@ family. No physical memory exhaustion, bandwidth/performance comparison,
 or multi-worker GPU isolation is claimed.
 
 [Verified physical results](results/phase4d/README.md) passed every gate on Tesla T4; the raw records and replayable verifier accompany the source.
+
+## Phase 4E isolated CUDA microbatch pilot
+
+The [fixed protocol](workloads/pipeline.md) separates repeated buffer
+allocation from pinned/streamed execution. The primary metric is matched
+host-observed batch wall time including host staging and synchronization;
+a secondary ratio includes reusable setup and teardown, excluding warmup
+and initial CUDA context creation. Five paired process replicas per cell,
+not individual tasks, are the unit of analysis. Record all regressions,
+memory limits and event-delimited cross-stream overlap without treating
+the latter as hardware occupancy. No coordinator integration or GPU-wide
+admission is implied.
+
+[Verified physical results](results/phase4e/README.md) include every paired ratio and negative result; no end-to-end distributed speedup is claimed.

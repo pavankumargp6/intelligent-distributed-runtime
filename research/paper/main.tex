@@ -9,7 +9,31 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-Heterogeneous computing exposes task-dependent differences in execution time, data movement, and waiting time. This work proposes to investigate online CPU--GPU placement within the Intelligent Distributed Runtime (IDR), a C-based coordinator--worker system with durable task submission. The proposed method compares compatible devices by estimated completion delay, combining execution, transfer, and queueing costs, and later incorporates observations from completed tasks. We plan to evaluate it against simpler placement policies using controlled synthetic traces and physical CPU/GPU workloads, measuring completion latency, throughput, decision overhead, and failure behavior. The current work implements preliminary correctness fixes, CPU inventory, an explicit synthetic device fixture, and an isolated cost selector. An exploratory synthetic sweep covers 10,800 runs across four lane configurations. Completion-driven adaptation improves mean paired P95 latency in 19 of 60 scenario cells and regresses in 41. A follow-up 9,000-run synthetic study compares a heuristic confidence-aware placement policy with static EFT, ordinary adaptive EFT and two component ablations under stationary and shifting service times. The combined policy improves mean paired P95 in 36 of 60 cells relative to ordinary adaptive EFT and regresses in 24. These mixed results do not establish physical speedup or novelty. A subsequent native CPU pilot executes 270 verified measurements for three named numerical workloads and confirms their execution through the existing coordinator--worker path. A subsequent same-host Tesla T4 pilot verified 270 paired CPU/CUDA outputs and found a median paired 16.90-fold total-time speedup for 256-by-256 matrix multiplication, while the CPU was faster for every tested vector-add and reduction case. These isolated pilot results motivated capability-aware routing and a physical calibrated-placement pilot. Phase 4B verifies all 27 held-out authenticated runtime tasks and 306 repeat records on one Tesla T4 host; static idle-only automatic placement selects CPU for the two smaller cells and CUDA for the larger repeated matrix multiply. Coarse completion polling and the small sample preclude fine-grained performance or scalability claims. Phase 4C implements a completion-only, per-key online estimator and queue-aware placement. On the same GPU type, a revised 12-burst pilot verifies 144 jobs and 4,704 output records, with positive CPU/CUDA occupied-slot overlap in every burst. Static earliest finish has the lowest median per-burst P95; adaptation and a residual margin do not establish a speedup. Phase 4D adds guarded per-worker GPU payload admission; a three-trial physical Tesla T4 pilot verifies 18 jobs, 15 CUDA reservations and releases, three CPU fallbacks, and three deferred-to-fit transitions. It establishes functional behavior, not memory-pressure resilience or performance.
+Intelligent Distributed Runtime (IDR) is a C-based coordinator--worker
+system with durable task submission. We investigate cost-aware
+heterogeneous CPU--GPU scheduling using execution, transfer and queueing
+estimates, completion-driven prediction and memory feasibility. An
+exploratory 10,800-run synthetic sweep and 9,000-run service-drift study
+show mixed adaptive-policy effects rather than general superiority.
+Physical Tesla T4 experiments validate deterministic numerical kernels,
+explicit backend routing, calibrated placement and completion-driven
+queue-aware scheduling. A revised concurrent pilot verifies 144 jobs
+and 4,704 output records; the static earliest-finish baseline has the
+lowest median per-burst P95. A subsequent memory-admission pilot verifies
+18 jobs, including three CPU fallbacks and three queued-to-fit CUDA
+transitions. Finally a process-local fixed-shape CUDA microbatch
+experiment compares per-job allocation, serial buffer reuse, one pinned
+stream, and two pinned streams. Across 80 benchmark batches and 640
+measured jobs, dual-stream execution achieves median paired batch-time
+speedups of 1.43--2.37 over serial reuse, excluding one-time reusable
+setup/teardown. When those costs are included, ratios range from 0.76
+to 1.01; amortization is a necessary consideration. All 679 measured
+benchmark, smoke and boundary records match separate CPU reference
+digests. Event-delimited transfer/kernel overlap appears in five matrix
+multiply batches but not the tested vector or reduction batches.
+These small single-host studies establish functional feasibility and
+motivate further controlled evaluations; they do not establish
+cluster scalability, robust online superiority, or novelty.
 \end{abstract}
 
 \section{Introduction}
@@ -271,12 +295,96 @@ On Google Colab (Tesla T4, driver 580.82.07, CUDA 13.0), all three trials passed
 throughput, memory-pressure resilience, multi-worker GPU isolation or
 physical adaptation under service drift.
 
+\section{Phase 4E: process-local CUDA microbatch execution}
+The one-slot coordinator path incurs process creation and per-process
+CUDA allocation overhead. To isolate execution effects without changing
+its wire or retry semantics, we implement a separate fixed-shape batch
+executable. Four variants share the same numerical kernels: per-job
+allocation in a warm CUDA process (fresh), synchronous one-slot buffer
+reuse (serial), and one- and two-slot pinned staging with nonblocking
+streams (pinned1 and pinned2). Each stream owns independent device and
+page-locked host buffers. The host collects the completed results before
+reusing that slot; copies into and out of pinned staging remain part of
+wall time. For $s\in\{1,2\}$ slots, the Phase 4D admission gate requires
+$sR(k,n)\le B$ before allocation. Pinned host bytes are accounted
+separately, and the host's pageable batch input/output/reference payload
+is capped at 512 MiB. This does not provide device-wide isolation.
+
+\subsection{Prespecified microbatch methodology}
+On a single native CUDA device, evaluate vector addition at 262,144 and
+1,048,576 elements, reduction at 1,048,576, and square matrix multiplication
+at dimension 256. Five paired seeds per cell, with shuffled deterministic
+mode order, give 80 fresh benchmark processes of eight measured distinct
+inputs after two warmups. The primary metric is host-observed batch wall
+time including submission, synchronization, staging and per-job allocation
+for fresh. Initial context creation, input/reference construction, warmup,
+one-time reusable setup/teardown, and verification are excluded. A
+secondary ratio adds reusable setup and teardown to the measured batch
+time, but still excludes process startup and warmups. Each output is
+checked elementwise (or scalar) and against a separately executed CPU
+digest. Odd-size and exact-fit two-slot checks exercise reuse boundaries.
+
+For every matched cell and seed, divide serial batch wall time by the
+candidate's wall time, then report the median and range of these five
+ratios. CUDA events delimit the transfer-in, compute and transfer-out
+intervals for each pinned job relative to a common synchronized origin.
+The union of intersections of a kernel interval with transfer intervals
+on the other stream measures event-delimited overlap, not exact hardware
+occupancy: event intervals can include waiting for shared resources.
+The experiment does not measure complete distributed task latency,
+cross-request persistence, artificial memory exhaustion, or multi-GPU
+effects, and no speedup is assumed in the acceptance criteria.
+
+\subsection{Physical microbatch pilot results}
+All acceptance gates passed on Google Colab using a Tesla T4, driver
+580.82.07 and CUDA 13.0. The independent replay validates 80 benchmark
+batches (640 jobs), 12 smoke batches (36 jobs), and three exact-fit jobs,
+for 679 output records checked against 172 distinct CPU references.
+A 6,167-byte cap rejects the two-slot 257-element vector job; 6,168
+bytes allows it. The six invalid CLI cases are rejected. Three additional
+Compute Sanitizer memcheck cases on odd-size dual-stream workloads
+reported zero errors; these instrumented runs are excluded from timing. The table
+reports all four modes, including fresh allocation regressions.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\hline
+Cell & Fresh & Serial & Pinned1 & Pinned2 & Pinned2 incl. \\
+\hline
+Vector 262,144 & 0.71 & 1.00 & 1.46 & 2.24 & 1.00 \\
+Vector 1,048,576 & 0.83 & 1.00 & 1.07 & 1.43 & 0.76 \\
+Reduce 1,048,576 & 0.73 & 1.00 & 1.22 & 1.93 & 0.78 \\
+Matrix 256 & 0.62 & 1.00 & 1.43 & 2.37 & 1.01 \\
+\hline
+\end{tabular}
+\caption{Phase 4E median paired serial/mode wall-time ratios (five
+replicas per cell; greater than one favors the mode). Last column also
+includes one-time reusable setup and close, excluding warmups and
+initial GPU context initialization for all modes.}
+\label{tab:phase4e}
+\end{table}
+
+Dual-stream matrix multiplication has a median 1.049-ms batch wall
+time versus 2.463 ms for serial. Its paired ratio ranges from 2.19 to
+2.47; all 5 of its batches exhibit positive event-delimited cross-stream
+transfer/kernel overlap (median 123.584 microseconds). No such overlap
+is observed for the other three cells despite improved batch wall
+time. The event intervals do not attribute causal speedup or measure
+true engine utilization. The inclusive ratios of the short batches
+are near parity or below parity, so we do not claim an end-to-end
+improvement. The observed cost of pinned allocation motivates future
+amortization and real worker integration experiments, not a change to
+the current one-slot coordinator protocol.
+
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 
 \section{Conclusion (provisional)}
 This research track provides an incremental path from a durable CPU task engine toward evaluating heterogeneous online placement. Whether the proposed cost terms or adaptive estimates improve performance, and whether the resulting work is novel, remain open empirical and literature-review questions.
 
+\clearpage
 \bibliographystyle{plain}
 \bibliography{references}
 \end{document}

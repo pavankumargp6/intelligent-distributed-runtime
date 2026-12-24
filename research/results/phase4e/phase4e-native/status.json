@@ -1,0 +1,13 @@
+{
+  "state": "passed",
+  "mode": "physical_native",
+  "benchmark_batches": 80,
+  "smoke_batches": 12,
+  "boundary_cases": 2,
+  "invalid_cases": 6,
+  "binary_sha256": {
+    "idr-workload-cuda": "b895745af205bdb9adf455821d0dbee2b8bbae28060dbcf7654a66d8e4c99d2b",
+    "idr-workload": "67cc661ea14599f78cdd25d0f6f1348a8181d06f874a149ad6a8bfd3cc8c52d0",
+    "idr-workload-pipeline": "731a4d19ff791ceb14e6bbac9ffbff767a19d5ef371db8d7d69757cc0eb7c8ae"
+  }
+}

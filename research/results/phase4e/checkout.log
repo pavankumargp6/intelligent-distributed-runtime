@@ -1,0 +1,2 @@
+$ git checkout --detach 445586672ab0d9ee41c51a199cd61ae30250af34
+HEAD is now at 4455866 Add GPU memory admission and verify native CUDA budget transitions
