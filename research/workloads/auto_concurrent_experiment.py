@@ -60,7 +60,7 @@ def wait_until(predicate, processes, timeout, message):
     raise RuntimeError(message)
 
 
-def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, first_pilot=False):
+def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, first_pilot=False, *, event_dispatch=False):
     cpu,cuda,auto = (build/name for name in ('idr-workload','idr-workload-cuda','idr-workload-auto'))
     with tempfile.TemporaryDirectory(prefix='idr-4c-') as tmp:
         tmp=Path(tmp)
@@ -73,6 +73,9 @@ def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, fir
                    IDR_ALLOWED_COMMANDS=f'{cpu},{cuda},{auto}',IDR_AUTO_PROFILE=str(profile),
                    IDR_AUTO_POLICY=policy,IDR_WORKER_SECRET=secrets.token_hex(32),
                    IDR_CLIENT_SECRET=secrets.token_hex(32),IDR_AGENT_INTERVAL_SECONDS='0.025' if first_pilot else '1.05')
+        if event_dispatch:
+            env.update(IDR_AGENT_EVENT_DISPATCH='1', IDR_LOG_LEVEL='debug',
+                       IDR_AUTO_SAMPLE_SEED=str(seed))
         processes=[]
         cl=tmp/'coordinator.log'
         def launch(name, argv, extra):
@@ -93,10 +96,16 @@ def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, fir
             wait_until(ready,processes,10,'coordinator startup')
             launch('cpu',[build/'worker_agent',1],{'IDR_CPU_WORKLOAD_BINARY':str(cpu)})
             if not cpu_only:
-                launch('cuda',[build/'worker_agent',2],{'IDR_CUDA_WORKLOAD_BINARY':str(cuda)})
+                launch('cuda',[build/'worker_agent',2],dict(IDR_CUDA_WORKLOAD_BINARY=str(cuda),
+                        **({'IDR_CUDA_MEMORY_BUDGET_BYTES':str(16*1024*1024)} if event_dispatch else {})))
             wait_until(lambda: 'Worker 1 registered CPU_V1' in cl.read_text() and
-                       (cpu_only or 'Worker 2 registered CUDA_V1' in cl.read_text()),
+                       (cpu_only or ('gpu_memory_capability' if event_dispatch else 'Worker 2 registered CUDA_V1') in cl.read_text()),
                        processes,30,'dedicated worker registration')
+            if event_dispatch:
+                def parked():
+                    seen={r['msg'] for r in log_rows(cl) if r.get('event')=='event_wait_parked'}
+                    return 'worker=1' in seen and (cpu_only or 'worker=2' in seen)
+                wait_until(parked,processes,10,'both workers park')
             # Burst: submit in fixed order without waiting for any result.
             for j in jobs:
                 p=client('client_submit','--timeout',90,auto,'auto',j['kind'],j['size'],j['seed'],0,j['repeats'])
@@ -147,6 +156,21 @@ def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, fir
                                  queue_us=o['queue_us'],service_us=o['service_us'],
                                  submitted_us=o['submitted_us'],finished_us=o['finished_us']))
             checked(len(worker_records)==sum(j['repeats'] for j in jobs),'extraneous workload outputs')
+            if event_dispatch:
+                # Coordinator dispatch and same-connection result path must
+                # be observed for every successfully verified task.
+                dispatch=[r['msg'] for r in log_rows(cl) if r.get('event')=='event_wait_dispatch']
+                reported=[]
+                for backend in ('cpu',) if cpu_only else ('cpu','cuda'):
+                    reported.extend(r['msg'] for r in log_rows(tmp/f'{backend}.log')
+                                    if r.get('event')=='event_oneshot_result')
+                from collections import Counter
+                checked(Counter(dispatch)==Counter('worker='+str(r['worker']) for r in rows),
+                        'event dispatch counts differ from results')
+                checked(len(reported)==len(rows),'one-shot result count mismatch')
+                write_jsonl(out/f'path-{seed}-{policy}.jsonl',
+                            [dict(event='dispatch',msg=m) for m in dispatch]+
+                            [dict(event='result',msg=m) for m in reported])
             return rows,events,worker_records
         except Exception:
             # Preserve useful diagnostics, never raw authentication messages.

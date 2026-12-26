@@ -216,3 +216,20 @@ physical placement-policy question and decision-overhead measurement
 remain open; see the [proposed next experiment](evaluation-next.md).
 This is a documentation-only revision: no new GPU measurements or
 runtime behavior are claimed.
+
+## Milestone 5A: symmetric event-driven placement feasibility
+
+- Authenticated one-slot CPU and budgeted one-shot CUDA agents now use
+  the same event-wait and correlated result contract, with pidfd process
+  completion and forecast-expiry wakeups. The existing persistent and
+  streaming GPU paths are retained.
+- First-fit, seeded sampled least-occupied and compute-only baselines
+  complement static and adaptive EFT; none of the three new baselines
+  learns from completions.
+- [Implementation and feasibility protocol](workloads/phase5a-placement.md).
+  The separate pre-holdout gate does not establish placement superiority.
+  The full physical study and decision-overhead measurement remain open.
+- [Phase 5A native feasibility console summary](results/phase5a/README.md):
+  60 passed tasks (42 CPU, 18 CUDA) on Tesla T4 across all five policies.
+  The temporary Colab raw archive was not recovered; no independent
+  replay or performance conclusions are claimed.

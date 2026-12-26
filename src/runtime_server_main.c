@@ -105,6 +105,14 @@ int main(int argc, char **argv)
         log_error("auto_policy_invalid","IDR_AUTO_POLICY requires a valid policy and profile; refusing startup.");
         return 1;
     }
+    const char *sample_seed=getenv("IDR_AUTO_SAMPLE_SEED");
+    if (sample_seed) {
+        if (!idr_positive_decimal(sample_seed,1,UINT64_MAX)) {
+            log_error("auto_sample_seed_invalid","Expected a positive uint64 IDR_AUTO_SAMPLE_SEED.");
+            return 1;
+        }
+        scheduler.auto_sample_seed=strtoull(sample_seed,NULL,10);
+    }
     if (scheduler.auto_profile.count)
         log_info("auto_policy_loaded","Policy: %s",idr_auto_policy_name(scheduler.auto_policy));
 

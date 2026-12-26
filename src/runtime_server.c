@@ -236,7 +236,8 @@ static int park_event_wait(struct Runtime *runtime,struct ConnectionPool *pool,
     }
     struct WorkerRegistryEntry *e=event_entry(runtime,(int)id);
     uint64_t now=idr_event_now_ms();
-    if (!e || !e->worker.gpu_memory_budget_bytes || !e->worker.cuda_workload_path[0] ||
+    if (!e || !(e->worker.cpu_workload_path[0] ||
+               (e->worker.gpu_memory_budget_bytes && e->worker.cuda_workload_path[0])) ||
         !is_worker_live(&runtime->registry,(int)id) || e->running_tasks!=0 || !now) {
         pool_send_message(conn,"EVENT_REJECT");
         return 0;
@@ -1211,6 +1212,23 @@ int start_runtime_server(
             if (c->fd<0 || !c->wait_worker_id) continue;
             uint64_t left=wait_now && c->wait_deadline_ms>wait_now?c->wait_deadline_ms-wait_now:0;
             if (left<(uint64_t)poll_timeout_ms) poll_timeout_ms=(int)left;
+        }
+        /* A busy-worker forecast may expire without socket traffic. If
+         * an event waiter is blocked by prospective placement, wake at
+         * the earliest live forecast expiry instead of the 500 ms tick. */
+        int parked=0;
+        for (size_t j=0;j<pool.capacity;j++)
+            if (pool.conns[j].fd>=0 && pool.conns[j].wait_worker_id) { parked=1; break; }
+        if (parked && runtime->scheduler->auto_profile.count && runtime->task_manager->queue.count) {
+            double now=get_monotonic_time();
+            for (size_t j=0;j<in_flight.capacity;j++) {
+                const struct InFlightEntry *e=&in_flight.entries[j];
+                uint64_t remaining=0;
+                if (e->in_use && idr_auto_remaining(e->task.auto_prediction_us,e->task.metrics.start_time,now,&remaining)) {
+                    uint64_t ms=(remaining+999)/1000;
+                    if (ms<(uint64_t)poll_timeout_ms) poll_timeout_ms=(int)ms;
+                }
+            }
         }
         int poll_result = poll(pollfds, nfds, poll_timeout_ms);
 

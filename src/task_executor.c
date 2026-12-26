@@ -56,7 +56,7 @@ static void terminate_and_reap(struct Task *task)
      * returns ESRCH and we fall back to killing the direct child
      * only. That is the pre-existing behavior and is safe.
      */
-    if (kill(-task->pid, SIGKILL) < 0 && errno != ESRCH)
+    if (kill(-task->pid, SIGKILL) < 0)
     {
         /* Best-effort fallback: kill the direct child. */
         (void)kill(task->pid, SIGKILL);
@@ -71,6 +71,14 @@ static void terminate_and_reap(struct Task *task)
     } while (result < 0 && errno == EINTR);
 
     task->pid = -1;
+}
+
+void abort_task(struct Task *task, enum TaskState state)
+{
+    if (!task) return;
+    terminate_and_reap(task);
+    task->state = state;
+    task->exit_status = -1;
 }
 
 int start_task(struct Task *task)

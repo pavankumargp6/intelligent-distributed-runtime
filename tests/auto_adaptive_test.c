@@ -76,6 +76,46 @@ int main(void)
     s.auto_policy=IDR_AUTO_STATIC_EFT;
     assert(scheduler_auto_service(&s,&t,1)==1000000);
     assert(!scheduler_auto_complete(&s,&t,5000000));
+    /* New baselines keep frozen full-service predictions and do not learn. */
+    s.auto_profile.rows[0].compute_us=300;
+    s.auto_profile.rows[1].compute_us=1;
+    s.auto_profile.rows[1].overhead_us=100000;
+    t=make_task(42);
+    for (int p=IDR_AUTO_FIRST_FIT;p<=IDR_AUTO_COMPUTE_ONLY;p++) {
+        assert(idr_auto_policy_parse(idr_auto_policy_name(p),&policy) && policy==(enum IdrAutoPolicy)p);
+        assert(!idr_auto_learns(policy));
+    }
+    s.auto_policy=IDR_AUTO_STATIC_EFT;
+    assert(submit_task(&mgr,&t) && schedule_next_task(&s,&out,&chosen) && chosen->id==1);
+    assert(worker_release_slot(&reg,1));
+    s.auto_policy=IDR_AUTO_COMPUTE_ONLY;
+    assert(submit_task(&mgr,&t) && schedule_next_task(&s,&out,&chosen) && chosen->id==2);
+    assert(worker_release_slot(&reg,2));
+    s.auto_profile.rows[0].compute_us=0;
+    s.auto_profile.rows[0].overhead_us=300;
+    assert(submit_task(&mgr,&t) && schedule_next_task(&s,&out,&chosen) && chosen->id==1);
+    assert(worker_release_slot(&reg,1));
+    s.auto_policy=IDR_AUTO_FIRST_FIT;
+    assert(submit_task(&mgr,&t) && schedule_next_task(&s,&out,&chosen) && chosen->id==1);
+    assert(worker_release_slot(&reg,1));
+    s.auto_policy=IDR_AUTO_SAMPLED_LEAST_OCCUPIED;
+    /* Fix a seed whose two draws both choose GPU. With a live busy
+     * forecast the CPU pull defers; expired forecasts remove GPU. */
+    for (s.auto_sample_seed=1;s.auto_sample_seed<1000;s.auto_sample_seed++) {
+        if (idr_auto_draw_rank(s.auto_sample_seed,t.id,2,0)<idr_auto_draw_rank(s.auto_sample_seed,t.id,1,0) &&
+            idr_auto_draw_rank(s.auto_sample_seed,t.id,2,1)<idr_auto_draw_rank(s.auto_sample_seed,t.id,1,1)) break;
+    }
+    assert(s.auto_sample_seed<1000);
+    entry.task.auto_prediction_us=2000000;
+    entry.task.metrics.start_time=get_monotonic_time();
+    assert(worker_reserve_slot(&reg,2) && submit_task(&mgr,&t));
+    assert(!schedule_next_task_for_worker(&s,&out,1,&chosen));
+    assert(!schedule_next_task_for_worker(&s,&out,1,&chosen));
+    entry.task.metrics.start_time=get_monotonic_time()-3;
+    assert(schedule_next_task_for_worker(&s,&out,1,&chosen) && out.id==t.id);
+    assert(worker_release_slot(&reg,1) && worker_release_slot(&reg,2));
+    assert(submit_task(&mgr,&t) && schedule_next_task(&s,&out,&chosen) && chosen->id==2);
+    assert(worker_release_slot(&reg,2));
     destroy_task_queue(&mgr.queue); destroy_worker_pool(&pool); destroy_worker_registry(&reg);
     puts("PASS: static/EWMA/confidence arithmetic, frozen residual queue delay, busy deferral, overrun fallback, successful first-attempt-only updates and backend isolation");
 }

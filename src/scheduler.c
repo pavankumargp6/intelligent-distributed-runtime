@@ -15,7 +15,7 @@ uint64_t scheduler_auto_service(const struct Scheduler *s,const struct Task *tas
 const struct IdrAutoEstimate *scheduler_auto_complete(struct Scheduler *s,const struct Task *task,
                                                       uint64_t elapsed_us)
 {
-    if (!s || s->auto_policy<IDR_AUTO_ADAPTIVE_EFT || task->attempt!=1 ||
+    if (!s || !idr_auto_learns(s->auto_policy) || task->attempt!=1 ||
         task->state!=TASK_COMPLETED || task->exit_status!=0 || !task->auto_prediction_us ||
         !task->metrics.start_time || !elapsed_us) return NULL;
     const struct IdrAutoRow *r=idr_auto_lookup(&s->auto_profile,task,task->auto_backend_cuda);
@@ -42,21 +42,41 @@ static int busy_delay(const struct Scheduler *s,int worker,double now,uint64_t *
  * queue. There is no speculative dispatch or per-worker queued assignment. */
 static struct Worker *best_auto_worker(const struct Scheduler *s,const struct Task *task,double now)
 {
-    struct Worker *best=NULL;
-    uint64_t best_us=0;
+    struct Worker *best=NULL, *draws[2]={NULL,NULL};
+    uint64_t best_us=0, ranks[2]={0,0};
+    int occupied[2]={0,0};
+    enum IdrAutoPolicy policy=s->auto_policy;
     for (int i=0;i<s->worker_pool->count;i++) {
         struct Worker *w=&s->worker_pool->workers[i];
         if (!is_worker_live(s->registry,w->id) ||
             !idr_worker_task_compatible(w,task) || !task_fits_worker(task,&w->resources)) continue;
         uint64_t wait=0;
-        if (worker_running_tasks(s->registry,w->id)!=0 &&
-            (s->auto_policy==IDR_AUTO_IDLE_STATIC || !busy_delay(s,w->id,now,&wait))) continue;
+        int busy=worker_running_tasks(s->registry,w->id)!=0;
+        if (busy && (policy==IDR_AUTO_IDLE_STATIC || policy==IDR_AUTO_FIRST_FIT ||
+                     !busy_delay(s,w->id,now,&wait))) continue;
+        const struct IdrAutoRow *r=idr_auto_lookup(&s->auto_profile,task,w->cuda_workload_path[0]!=0);
+        if (!r) continue;
+        if (policy==IDR_AUTO_SAMPLED_LEAST_OCCUPIED) {
+            for (unsigned d=0;d<2;d++) {
+                uint64_t rank=idr_auto_draw_rank(s->auto_sample_seed,task->id,w->id,d);
+                if (!draws[d] || rank<ranks[d] || (rank==ranks[d] && w->id<draws[d]->id)) {
+                    draws[d]=w; ranks[d]=rank; occupied[d]=busy;
+                }
+            }
+            continue;
+        }
         uint64_t service=scheduler_auto_service(s,task,w->cuda_workload_path[0]!=0);
         struct IdrDeviceCandidate c={.eligible=service!=0,.queue_us=wait,.compute_us=service};
+        if (policy==IDR_AUTO_FIRST_FIT) c.queue_us=c.compute_us=0;
+        /* Rank by compute alone; the frozen full service estimate still
+         * governs busy eligibility and forecast expiration for all variants. */
+        if (policy==IDR_AUTO_COMPUTE_ONLY) { c.queue_us=0; c.compute_us=r->compute_us; }
         uint64_t us;
         if (!idr_device_score(&c,&us)) continue;
         if (!best || us<best_us || (us==best_us && w->id<best->id)) {best=w;best_us=us;}
     }
+    if (policy==IDR_AUTO_SAMPLED_LEAST_OCCUPIED)
+        return draws[0] && occupied[0]<=occupied[1]?draws[0]:draws[1];
     return best;
 }
 
@@ -188,6 +208,7 @@ void initialize_scheduler(struct Scheduler *scheduler,
     memset(&scheduler->auto_profile,0,sizeof(scheduler->auto_profile));
     memset(scheduler->auto_estimates,0,sizeof(scheduler->auto_estimates));
     scheduler->auto_policy=IDR_AUTO_IDLE_STATIC;
+    scheduler->auto_sample_seed=1;
     scheduler->inflight=NULL;
 }
 

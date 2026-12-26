@@ -774,10 +774,13 @@ they do not establish independent hardware fault containment.
 The cost-aware placement question in Equation~\ref{eq:initial-cost}
 remains open on a physical event-driven runtime. Phases 4B/4C were
 paced by legacy polling; 4G/4H changed dispatch or explicitly routed
-CUDA execution, not automatic policy. Current event-driven dispatch
-is restricted to persistent CUDA workers, and automatic routing
-excludes stream-mode workers. A symmetric authenticated one-slot
-CPU/CUDA event path is a prerequisite, not an existing capability.
+CUDA execution, not automatic policy. Phase 5A adds a symmetric
+authenticated one-slot CPU/CUDA event path for one-shot processes;
+automatic routing still excludes stream-mode workers. A separate
+pre-holdout gate passed 60 tasks across five policies on a Tesla T4
+according to the retained console summary, but its raw archive could
+not be recovered. This is a feasibility increment, not a policy-quality
+measurement or independently replayed benchmark.
 Before another performance claim, we propose a matched physical
 policy study keeping task contract, service configuration, budget,
 durability and dispatch identical. Compare first-fit, sampled

@@ -9,4 +9,7 @@ int start_assigned_task(struct Task *task);
 
 int wait_for_task(struct Task *task);
 
+/* Cancel a started child and reap its process group. */
+void abort_task(struct Task *task, enum TaskState state);
+
 #endif

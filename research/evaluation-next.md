@@ -1,8 +1,10 @@
 # Next experiment: physical online placement on a symmetric event path
 
-Status: proposed protocol, not executed. Consolidation revision after
-Phase 4H; none of the cells below has a measured result. Freeze and
-version the exact implemented protocol before collecting holdout data.
+Status: proposed holdout protocol, not executed. Phase 5A implements
+a symmetric event path and separate pre-holdout feasibility gate; see
+[its contract](workloads/phase5a-placement.md). No holdout cells below
+have a measured result. Freeze and version the exact implemented
+protocol before collecting holdout data.
 
 ## Question and prerequisite
 
@@ -10,12 +12,12 @@ Does a cost-aware policy reduce end-to-end completion latency compared
 with low-information alternatives under identical, event-driven,
 durable CPU/CUDA execution? The earlier physical policy pilots used
 1.05-second polling; the later event-driven and streaming pilots used
-explicit CUDA routing. In the current code, authenticated event waits
-require persistent CUDA registration, and stream-mode workers are
-excluded from auto placement. This experiment first needs a symmetric
-authenticated event-wait and immediate-result path for CPU and CUDA
-single-slot workers. Do not quietly pace CPU workers by polling or
-compare persistent versus one-shot behavior across policies.
+explicit CUDA routing. Before Phase 5A, authenticated event waits
+required budgeted CUDA registration; stream-mode workers remain
+excluded from auto placement. Phase 5A adds the symmetric authenticated
+event-wait and immediate-result path for dedicated CPU and budgeted CUDA
+single-slot one-shot workers. Do not quietly pace CPU workers by polling
+or compare persistent versus one-shot behavior across policies.
 
 Verify registration, leases, retry/epoch fencing, memory bounds,
 response correlation, disconnects, task result and WAL compatibility
@@ -34,7 +36,7 @@ does not establish generality or cluster scalability.
 | Policy | Uses |
 |---|---|
 | First-fit | Earliest compatible feasible idle worker; stable worker-ID ties. |
-| Sampled least-occupied (power-of-2-inspired) | Sample two compatible candidates with replacement using an independent seeded RNG; prefer lower occupied-slot count, ties resolved by draw order. If sampled best is busy, leave queued under the same forecast-expiry/fallback rule fixed before testing; explicitly count deferrals. With two workers this is a tiny comparison, not a scalability demonstration. |
+| Sampled least-occupied (power-of-2-inspired) | Sample two compatible candidates with replacement using separate seeded pseudorandom hash ranks; prefer lower occupied-slot count, ties resolved by draw order. If sampled best is busy, leave queued under the same forecast-expiry/fallback rule fixed before testing; explicitly count deferrals. With two workers this is a tiny comparison, not a scalability demonstration. |
 | Compute-only | Static calibrated compute estimate, excluding non-compute components; same busy eligibility and forecast expiry as static EFT. |
 | Static EFT | Frozen dispatch-time remaining-service forecast plus static calibrated service (overhead, compute, transfer). |
 | Adaptive EFT | Same queue forecast, completion-driven update of total service only; initialize from static profile. |

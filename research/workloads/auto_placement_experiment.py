@@ -49,11 +49,11 @@ def invoke(exe, backend, case, seed):
                 setup_ns=rows[0]['setup_ns'])
 
 
-def calibrate(cpu, cuda, out, cases=CASES):
+def calibrate(cpu, cuda, out, cases=CASES, seeds=(4001,4002,4003)):
     rows=[]
     rng=random.Random(4001)
     for case in cases:
-        for seed in (4001,4002,4003):
+        for seed in seeds:
             order=['cpu','cuda']; rng.shuffle(order)
             pair=[invoke(cpu if b=='cpu' else cuda,b,case,seed) for b in order]
             checked(pair[0]['digest']==pair[1]['digest'],'calibration digest mismatch')

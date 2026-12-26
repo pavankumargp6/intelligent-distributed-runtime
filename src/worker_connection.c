@@ -20,7 +20,7 @@
 
 static int connect_to_runtime(const char *host, int port)
 {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0)
     {
         return -1;

@@ -7,6 +7,9 @@
 #include <time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <sys/syscall.h>
+#include <poll.h>
+#include <limits.h>
 
 #include "worker.h"
 #include "persistent_worker.h"
@@ -198,6 +201,74 @@ static void run_task_in_child(const struct Worker *worker,
     _exit(0);
 }
 
+/* One-shot event mode uses a pidfd readiness notification, not the legacy
+ * task wait polling cadence. The main agent owns the child, sends bounded
+ * active heartbeats, and reports the result over its correlated connection.
+ * No new lease is taken until the durable result ACK is received. */
+static int event_pidfd(pid_t pid)
+{
+#ifdef SYS_pidfd_open
+    return (int)syscall(SYS_pidfd_open,pid,0);
+#else
+    (void)pid;
+    errno=ENOSYS;
+    return -1;
+#endif
+}
+
+static int run_event_task(struct WorkerConnection *conn,struct Worker *worker,
+                          struct Task *task)
+{
+    uint64_t start=idr_event_now_ms();
+    if (!start || !start_task(task)) {
+        abort_task(task,TASK_FAILED);
+        return worker_send_result(conn,worker,task);
+    }
+    int fd=event_pidfd(task->pid);
+    if (fd<0) {
+        abort_task(task,TASK_FAILED);
+        return worker_send_result(conn,worker,task);
+    }
+    uint64_t deadline=task->timeout_seconds>0
+        ? start+(uint64_t)task->timeout_seconds*1000 : UINT64_MAX;
+    uint64_t heartbeat=start+1000;
+    for (;;) {
+        uint64_t now=idr_event_now_ms();
+        if (!now) { abort_task(task,TASK_FAILED); break; }
+        uint64_t next=deadline<heartbeat?deadline:heartbeat;
+        int wait=next>now?(int)(next-now):0; /* at most one second */
+        struct pollfd pfd={.fd=fd,.events=POLLIN};
+        int rc=poll(&pfd,1,wait);
+        if (rc<0 && errno==EINTR) continue;
+        if (rc<0 || (rc>0 && !(pfd.revents&POLLIN))) {
+            abort_task(task,TASK_FAILED); break;
+        }
+        if (rc>0) {
+            /* The child has exited and SIGCHLD is not auto-reaped. The
+             * existing executor collects status without a polling delay. */
+            if (!wait_for_task(task)) abort_task(task,TASK_FAILED);
+            break;
+        }
+        now=idr_event_now_ms();
+        if (!now) { abort_task(task,TASK_FAILED); break; }
+        if (now>=deadline) { abort_task(task,TASK_TIMED_OUT); break; }
+        if (now>=heartbeat) {
+            if (worker_heartbeat(conn,worker,1,1)<=0) {
+                abort_task(task,TASK_FAILED);
+                close(fd);
+                /* Coordinator state is uncertain; stop instead of claiming
+                 * another lease or re-registering while the child is alive. */
+                return 0;
+            }
+            heartbeat=idr_event_now_ms()+1000;
+        }
+    }
+    close(fd);
+    log_info("event_oneshot_result","task_id=%d epoch=%d state=%d exit=%d",
+             task->id,task->epoch,task->state,task->exit_status);
+    return worker_send_result(conn,worker,task);
+}
+
 /* Like the baseline task child, report on a fresh connection with a
  * child-local replay cache. Only this reporting child is forked; it never
  * owns CUDA and must not inherit the service/control sockets. The agent
@@ -362,10 +433,12 @@ int main(int argc, char *argv[])
     /* Current event protocol deliberately uses the existing shared-worker
      * secret model. Do not silently fall back to an insecure or legacy peer. */
     if ((event_env && strcmp(event_env,"0") && !event_dispatch) ||
-        (event_dispatch && (!persistent || !auth_config_init() || !auth_config_is_secure() ||
+        (event_dispatch && (!(persistent || (cpu_path && *cpu_path) ||
+                            (cuda_path && *cuda_path && memory_cap)) ||
+                            !auth_config_init() || !auth_config_is_secure() ||
                             !auth_config_worker_secret(worker.id) || !auth_config_worker_secret(0) ||
                             strcmp(auth_config_worker_secret(worker.id),auth_config_worker_secret(0))))) {
-        log_error("event_config_invalid","Event dispatch requires authenticated persistent CUDA with shared worker secret.");
+        log_error("event_config_invalid","Event dispatch requires a dedicated CPU or budgeted CUDA worker with shared-secret authentication.");
         return 1;
     }
     if ((persistent_env && strcmp(persistent_env,"0") && !persistent) ||
@@ -383,7 +456,7 @@ int main(int argc, char *argv[])
     const char *stream_env=getenv(IDR_STREAM_SLOTS_ENV);
     uint64_t slots=0;
     if (stream_env && (!idr_gpu_u64(stream_env,&slots) || !slots || slots>IDR_STREAM_MAX_SLOTS ||
-        !event_dispatch || configured<8 || configured>IDR_STREAM_MAX_BUDGET || !cuda_path || !*cuda_path)) {
+        !persistent || !event_dispatch || configured<8 || configured>IDR_STREAM_MAX_BUDGET || !cuda_path || !*cuda_path)) {
         log_error("stream_config_invalid","Stream mode requires authenticated event dispatch, 1 or 2 slots and 8..64MiB byte budget.");
         return 1;
     }
@@ -424,7 +497,15 @@ int main(int argc, char *argv[])
     sigemptyset(&child_action.sa_mask);
     child_action.sa_flags = SA_RESTART | SA_NOCLDSTOP;
 
-    if (persistent) child_action.sa_handler=SIG_DFL;
+    if (persistent || event_dispatch) child_action.sa_handler=SIG_DFL;
+    if (event_dispatch && !persistent) {
+        int pidfd=event_pidfd(getpid());
+        if (pidfd<0) {
+            log_error("event_pidfd_unavailable","One-shot event dispatch requires Linux pidfd_open.");
+            return 1;
+        }
+        close(pidfd);
+    }
     if (sigaction(SIGCHLD, &child_action, NULL) != 0)
     {
         perror("sigaction");
@@ -673,6 +754,15 @@ int main(int argc, char *argv[])
                 idr_persistent_stop(&service);
                 if (!(event_dispatch?worker_send_result(&conn,&worker,&task):
                       report_persistent_result(&worker,&task,conn.fd,service.fd))) return 1;
+            }
+            continue;
+        }
+
+        if (event_dispatch) {
+            if (!run_event_task(&conn,&worker,&task)) {
+                worker_disconnect(&conn);
+                log_error("event_oneshot_result_failed","Task completion or lease state uncertain; stopping.");
+                return 1;
             }
             continue;
         }

@@ -5,7 +5,9 @@
 /* Volatile, per exact key/backend completion model. No wall-clock or
  * future completion information, and no learning from failed/retried tasks. */
 enum IdrAutoPolicy { IDR_AUTO_IDLE_STATIC, IDR_AUTO_STATIC_EFT,
-                     IDR_AUTO_ADAPTIVE_EFT, IDR_AUTO_CONFIDENCE_EFT };
+                     IDR_AUTO_ADAPTIVE_EFT, IDR_AUTO_CONFIDENCE_EFT,
+                     IDR_AUTO_FIRST_FIT, IDR_AUTO_SAMPLED_LEAST_OCCUPIED,
+                     IDR_AUTO_COMPUTE_ONLY };
 #define IDR_AUTO_SERVICE_MAX (3ULL * IDR_AUTO_MAX_US)
 
 struct IdrAutoEstimate {
@@ -19,17 +21,42 @@ static inline const char *idr_auto_policy_name(enum IdrAutoPolicy p)
     case IDR_AUTO_STATIC_EFT: return "static-eft";
     case IDR_AUTO_ADAPTIVE_EFT: return "adaptive-eft";
     case IDR_AUTO_CONFIDENCE_EFT: return "confidence-eft";
+    case IDR_AUTO_FIRST_FIT: return "first-fit";
+    case IDR_AUTO_SAMPLED_LEAST_OCCUPIED: return "sampled-least-occupied";
+    case IDR_AUTO_COMPUTE_ONLY: return "compute-only";
     default: return "invalid";
     }
 }
 
 static inline int idr_auto_policy_parse(const char *name,enum IdrAutoPolicy *out)
 {
-    for (int i=IDR_AUTO_IDLE_STATIC;i<=IDR_AUTO_CONFIDENCE_EFT;i++)
+    for (int i=IDR_AUTO_IDLE_STATIC;i<=IDR_AUTO_COMPUTE_ONLY;i++)
         if (!strcmp(name,idr_auto_policy_name((enum IdrAutoPolicy)i))) {
             *out=(enum IdrAutoPolicy)i; return 1;
         }
     return 0;
+}
+
+static inline int idr_auto_learns(enum IdrAutoPolicy p)
+{
+    return p==IDR_AUTO_ADAPTIVE_EFT || p==IDR_AUTO_CONFIDENCE_EFT;
+}
+
+/* Domain-separated deterministic per-task hash ranks implement two
+ * pseudorandom draws with replacement over the eligible set. Taking the
+ * minimum hash for each draw is order-independent, and retains the same
+ * choice across worker pull requests until eligibility changes. */
+static inline uint64_t idr_auto_mix(uint64_t x)
+{
+    x ^= x >> 30; x *= UINT64_C(0xbf58476d1ce4e5b9);
+    x ^= x >> 27; x *= UINT64_C(0x94d049bb133111eb);
+    return x ^ (x >> 31);
+}
+static inline uint64_t idr_auto_draw_rank(uint64_t seed,int task,int worker,unsigned draw)
+{
+    uint64_t key=idr_auto_mix(seed ^ (uint64_t)(unsigned)task);
+    uint64_t domain=draw?UINT64_C(0x243f6a8885a308d3):UINT64_C(0x9e3779b97f4a7c15);
+    return idr_auto_mix(key ^ idr_auto_mix((uint64_t)(unsigned)worker ^ domain));
 }
 
 static inline uint64_t idr_auto_prior(const struct IdrAutoRow *r)
@@ -53,7 +80,7 @@ static inline int idr_auto_observe(struct IdrAutoEstimate *e,uint64_t prior,uint
 static inline uint64_t idr_auto_service(enum IdrAutoPolicy p,const struct IdrAutoRow *r,
                                         const struct IdrAutoEstimate *e)
 {
-    uint64_t mean=(p>=IDR_AUTO_ADAPTIVE_EFT && e->observations)?e->mean_us:idr_auto_prior(r);
+    uint64_t mean=(idr_auto_learns(p) && e->observations)?e->mean_us:idr_auto_prior(r);
     /* Heuristic error margin; not a probabilistic confidence interval. */
     return mean+((p==IDR_AUTO_CONFIDENCE_EFT && e->observations>=3)?e->residual_us:0);
 }

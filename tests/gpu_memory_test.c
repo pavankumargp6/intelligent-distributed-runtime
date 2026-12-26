@@ -75,7 +75,7 @@ int main(void)
         assert(!worker_reserve_task(&reg,2,&small) && worker_gpu_reserved_bytes(&reg,2)==12288);
         assert(worker_release_slot(&reg,2) && worker_release_slot(&reg,2) && !worker_gpu_reserved_bytes(&reg,2));
         assert(submit_task(&mgr,&a));
-        for (int p=0;p<4;p++) {
+        for (int p=0;p<=IDR_AUTO_COMPUTE_ONLY;p++) {
             s.auto_policy=(enum IdrAutoPolicy)p;
             assert(!schedule_next_task_for_worker(&s,&out,2,&selected));
         }
@@ -83,6 +83,7 @@ int main(void)
         assert(worker_release_slot(&reg,1) && !worker_gpu_reserved_bytes(&reg,1));
         struct Worker upgraded=gpu; upgraded.gpu_memory_budget_bytes=24576;
         assert(add_worker(&pool,&upgraded) && register_worker(&reg,&upgraded));
+        s.auto_policy=IDR_AUTO_STATIC_EFT;
         assert(schedule_next_task_for_worker(&s,&out,2,&selected) && out.id==1);
         assert(worker_gpu_reserved_bytes(&reg,2)==24576);
         reg.workers[1].status=WORKER_UNAVAILABLE;
