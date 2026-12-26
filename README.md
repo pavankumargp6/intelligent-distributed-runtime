@@ -37,14 +37,44 @@ endpoint feeds an optional dashboard.
 
 ## Heterogeneous-runtime research (experimental)
 
-The [research track](research/README.md) investigates cost-aware online CPU/GPU
-placement. It includes a standalone CPU inventory, an explicitly simulated
-CPU/GPU fixture, an isolated cost selector, and a working paper proposal.
-The research track also includes three verified native CPU workloads and
-an optional CUDA implementation (not yet compiled or hardware-tested).
-The confidence-aware simulation and workload APIs are not connected to the
-production device scheduler.
-No new release is tagged; the CPU-only execution model remains unchanged.
+The [research track](research/README.md) extends the durable C runtime
+with cost-aware CPU/CUDA task placement, authenticated event-driven
+dispatch, GPU memory-budget admission, bounded reusable buffers,
+persistent GPU workers, and concurrent CUDA streams. Native vector
+addition, reduction, and matrix multiplication have been validated on a
+physical NVIDIA Tesla T4 (CUDA 13.0). Synthetic simulation and physical
+measurements are reported separately. The research branch is not a
+tagged v0.9 release or a production GPU scheduler.
+
+**Current milestone: Phase 5B — native placement validation and partial
+held-out study (2026-12-26).**
+
+| Evidence | Result |
+|---|---:|
+| Native placement pilot | 14/14 cells passed |
+| Held-out physical study | 14/280 cells passed; 266 unattempted |
+| Held-out tasks verified | 840 (581 CPU, 259 CUDA) |
+| Native repeat checks (held-out) | 10,080 |
+| Candidate-ranking scans replayed (held-out) | 87,467 |
+| Local regression suite | Passed |
+
+Seven placement policies, including forced CPU and CUDA controls, are
+compared on shared arrival traces. For the single completed held-out
+seed, static EFT reduced mean coordinator arrival-to-terminal latency
+relative to first-fit by 33.0% under burst arrivals and 31.9% under paced
+arrivals. The paced forced-CPU control was faster than static EFT.
+These are descriptive measurements from one seed, not statistically
+established improvement or a claim of GPU superiority.
+
+- [Research roadmap and milestones](research/README.md)
+- [Phase 5B protocol and reproduction](research/workloads/phase5b-placement.md)
+- [Physical results, raw archive, and verification](research/results/phase5b/README.md)
+- [Working manuscript (LaTeX)](research/paper/main.tex)
+- [Next evaluation protocol and limitations](research/evaluation-next.md)
+
+CPU-only execution remains supported; CUDA is optional. Existing v0.8.0
+release documentation below describes the released core, not the
+experimental heterogeneous research branch.
 
 ## Architecture
 
