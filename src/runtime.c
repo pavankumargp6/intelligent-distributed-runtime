@@ -160,7 +160,7 @@ int runtime_run_next_task(
     }
 
     if (idr_auto_command(task.command)) {
-        worker_release_slot(&runtime->registry,selected_worker->id);
+        worker_release_task(&runtime->registry,selected_worker->id,task.id);
         task.assigned_worker_id=-1;
         submit_task(runtime->task_manager,&task);
         return 0; /* auto is only supported by the TCP coordinator */

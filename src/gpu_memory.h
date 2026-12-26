@@ -7,6 +7,12 @@
  * Keep context/driver and allocator overhead separate from these bytes.
  * Bounds match workload_main.c. Repeats reuse the allocation. */
 #define IDR_GPU_MEMORY_ENV "IDR_CUDA_MEMORY_BUDGET_BYTES"
+#define IDR_STREAM_SLOTS_ENV "IDR_CUDA_STREAM_SLOTS"
+#define IDR_STREAM_MAX_SLOTS 2
+#define IDR_STREAM_MAX_BUDGET (64ULL * 1024 * 1024)
+/* Two arena segments grow inward from opposite aligned ends. */
+static inline uint64_t idr_stream_aligned_bytes(uint64_t bytes)
+{ return (bytes + 7u) & ~UINT64_C(7); }
 #define IDR_GPU_GUARD_BYTES (64ULL * 1024 * 1024)
 #define IDR_GPU_REDUCE_BLOCK 256u
 #define IDR_GPU_REDUCE_MAX_BLOCKS 1024u

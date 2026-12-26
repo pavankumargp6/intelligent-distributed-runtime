@@ -380,6 +380,15 @@ int main(int argc, char *argv[])
         log_error("gpu_memory_config_invalid","A positive byte budget requires a dedicated CUDA worker.");
         return 1;
     }
+    const char *stream_env=getenv(IDR_STREAM_SLOTS_ENV);
+    uint64_t slots=0;
+    if (stream_env && (!idr_gpu_u64(stream_env,&slots) || !slots || slots>IDR_STREAM_MAX_SLOTS ||
+        !event_dispatch || configured<8 || configured>IDR_STREAM_MAX_BUDGET || !cuda_path || !*cuda_path)) {
+        log_error("stream_config_invalid","Stream mode requires authenticated event dispatch, 1 or 2 slots and 8..64MiB byte budget.");
+        return 1;
+    }
+    service.stream_slots=(int)slots;
+    worker.cuda_stream_slots=(int)slots;
     if (cuda_path && *cuda_path && cpu_path && *cpu_path) {
         log_error("workload_capability_conflict","Choose one dedicated backend.");
         return 1;
@@ -444,8 +453,8 @@ int main(int argc, char *argv[])
     }
 
     if (idr_dedicated_worker(&worker)) {
-        max_running_tasks = 1;
-        log_info("workload_capability_ready", "Dedicated %s worker, one slot.", worker.gpu_memory_budget_bytes?"CUDA_MEM_V1":worker.cuda_workload_path[0]?"CUDA_V1":"CPU_V1");
+        max_running_tasks = idr_dedicated_capacity(&worker);
+        log_info("workload_capability_ready", "Dedicated %s worker, %d slot(s).", worker.cuda_stream_slots?"CUDA_STREAM_V1":worker.gpu_memory_budget_bytes?"CUDA_MEM_V1":worker.cuda_workload_path[0]?"CUDA_V1":"CPU_V1",max_running_tasks);
     }
     double agent_interval = parse_agent_interval();
     if (event_dispatch) {
@@ -483,15 +492,18 @@ int main(int argc, char *argv[])
     conn.fd = -1;
     conn.event_dispatch=event_dispatch;
 
-    int registered = 0;
+    int registered = 0, stream_empty=0;
 
     while (1)
     {
         double spent=0;
         if (persistent) {
-            spent=idr_persistent_wait(&service,agent_interval);
+            double wait=agent_interval;
+            if (service.stream_slots && service.active<service.stream_slots)
+                wait=stream_empty?0.02:0.0;
+            spent=idr_persistent_wait(&service,wait);
             struct Task result;
-            if (idr_persistent_poll(&service,&result)) {
+            while (idr_persistent_poll(&service,&result)) {
                 log_info("persistent_cuda_result","task_id=%d epoch=%d state=%d exit=%d",
                          result.id,result.epoch,result.state,result.exit_status);
                 if (!(event_dispatch?worker_send_result(&conn,&worker,&result):
@@ -500,7 +512,8 @@ int main(int argc, char *argv[])
                     idr_persistent_stop(&service);
                     return 1;
                 }
-                g_child_count=0;
+                g_child_count=service.active;
+                stream_empty=0;
             }
             if (service.pid<=0) {
                 uint64_t budget=0;
@@ -609,6 +622,7 @@ int main(int argc, char *argv[])
 
         log_debug("task_requesting", "Requesting task from runtime...");
 
+        conn.event_immediate=service.stream_slots && service.active>0;
         if (!worker_request_task(&conn, &worker, &task, &has_task))
         {
             worker_disconnect(&conn);
@@ -618,10 +632,12 @@ int main(int argc, char *argv[])
 
         if (!has_task)
         {
+            stream_empty=1;
             log_debug("no_task", "No task available.");
             continue;
         }
 
+        stream_empty=0;
         if (idr_auto_command(task.command) || !idr_worker_task_compatible(&worker, &task)) {
             log_error("incompatible_task", "Refusing incompatible assignment %d.", task.id);
             worker_disconnect(&conn);
@@ -649,7 +665,7 @@ int main(int argc, char *argv[])
 
         if (persistent) {
             if (idr_persistent_begin(&service,&worker,&task)) {
-                g_child_count=1;
+                g_child_count=service.active;
             } else {
                 task.state=TASK_FAILED;
                 task.exit_status=-1;

@@ -3,12 +3,16 @@
 #include <sys/types.h>
 #include "task.h"
 #include "worker.h"
+#include "gpu_memory.h"
 
 struct PersistentWorker {
     pid_t pid;
     int fd, active;
     uint64_t deadline_ns;
     struct Task task;
+    int stream_slots;
+    uint64_t budget;
+    struct { struct Task task; uint64_t deadline_ns, bytes; int occupied, timed_out; } stream[IDR_STREAM_MAX_SLOTS];
 };
 #define IDR_PERSISTENT_INIT { .pid=-1, .fd=-1 }
 

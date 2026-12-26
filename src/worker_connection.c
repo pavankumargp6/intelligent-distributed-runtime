@@ -458,7 +458,7 @@ int worker_request_task(struct WorkerConnection *conn,
     char plain[64];
     int n = snprintf(plain, sizeof(plain),
                      "%s|%d|%lu",
-                     conn->event_dispatch?"TASK_WAIT":"TASK_REQUEST", worker->id,
+                     conn->event_dispatch&&!conn->event_immediate?"TASK_WAIT":"TASK_REQUEST", worker->id,
                      conn->sequence++);
     if (n <= 0 || (size_t)n >= sizeof(plain))
     {

@@ -1,0 +1,3 @@
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu research/workloads/workload_stream.cu build/workload_main.o build/workload_cpu.o build/workload_service.o -o build/idr-workload-cuda
+python3 research/workloads/benchmark.py --binary build/idr-workload-cuda --cpu-reference build/idr-workload --backend cuda --smoke
+PASS: CLI bounds, exact verification, odd sizes, deterministic digests, unavailable/invalid rows

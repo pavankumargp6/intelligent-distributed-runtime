@@ -121,7 +121,7 @@ static int pick_task_by_priority(struct TaskManager *manager,
 
             if (idr_worker_task_compatible(worker, candidate) &&
                 task_fits_worker(candidate, &worker->resources) &&
-                worker_reserve_task(registry, worker->id,candidate))
+                worker_can_reserve_task(registry, worker->id,candidate))
             {
                 /*
                  * Found a viable worker. Check if this task
@@ -133,8 +133,6 @@ static int pick_task_by_priority(struct TaskManager *manager,
                     best_index = i;
                     best_worker = worker;
                 }
-                /* Release the slot reservation; we'll re-reserve for the chosen task */
-                worker_release_slot(registry, worker->id);
 
                 /* Since we iterate queue in FIFO order and only upgrade
                  * on strictly higher priority, the first task of a given
@@ -166,7 +164,7 @@ static int pick_task_by_priority(struct TaskManager *manager,
     task->epoch = worker_increment_epoch(registry, best_worker->id);
     if (task->epoch < 0)
     {
-        worker_release_slot(registry, best_worker->id);
+        worker_release_task(registry, best_worker->id,task->id);
         submit_task(manager, task);
         return 0;
     }
@@ -287,7 +285,8 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         if ((idr_auto_command(candidate->command) ?
              best_auto_worker(scheduler,candidate,now)==asking :
              idr_worker_task_compatible(asking,candidate)) &&
-            task_fits_worker(candidate, &asking->resources))
+            task_fits_worker(candidate, &asking->resources) &&
+            worker_can_reserve_task(scheduler->registry,asking->id,candidate))
         {
             if (best_index == -1 || candidate->priority > best_priority)
             {
@@ -297,13 +296,15 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
         }
     }
 
-    if (best_index == -1 || !worker_reserve_task(scheduler->registry,asking->id,
+    if (best_index == -1) return 0;
+    int reserved_id=queue->tasks[(queue->front+best_index)%(int)queue->capacity].id;
+    if (!worker_reserve_task(scheduler->registry,asking->id,
         &queue->tasks[(queue->front+best_index)%(int)queue->capacity])) return 0;
 
     /* Stable removal keeps the remaining equal-priority tasks in FIFO order. */
     if (!task_queue_remove_at(queue, best_index, task))
     {
-        worker_release_slot(scheduler->registry, asking->id);
+        worker_release_task(scheduler->registry, asking->id,reserved_id);
         return 0;
     }
 
@@ -312,7 +313,7 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
     task->epoch = worker_increment_epoch(scheduler->registry, asking->id);
     if (task->epoch < 0)
     {
-        worker_release_slot(scheduler->registry, asking->id);
+        worker_release_task(scheduler->registry, asking->id,reserved_id);
         submit_task(scheduler->manager, task);
         return 0;
     }

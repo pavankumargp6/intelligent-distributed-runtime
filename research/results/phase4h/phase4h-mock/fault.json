@@ -1,0 +1,662 @@
+{
+  "coordinator": [
+    {
+      "corr": "c-000002",
+      "event": "cuda_stream_capability",
+      "level": "info",
+      "msg": "worker=2 slots=2 arena_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.190Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_capability",
+      "level": "info",
+      "msg": "worker=2 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.190Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=1 worker=2 bytes=12582912 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.198Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 1 to worker 2.",
+      "ts": "2026-12-26T04:16:04.198Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:04.198Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=3 worker=2 bytes=4194304 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.266Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 3 to worker 2.",
+      "ts": "2026-12-26T04:16:04.266Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=1 worker=2 bytes=12582912",
+      "ts": "2026-12-26T04:16:04.313Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=1 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T04:16:04.313Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=1 worker_id=2 exit=-1 state=3 queue_wait_ms=0 dispatch_to_result_ms=115 end_to_end_ms=115",
+      "ts": "2026-12-26T04:16:04.313Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=3 worker=2 bytes=4194304",
+      "ts": "2026-12-26T04:16:04.315Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=3 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T04:16:04.315Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=3 worker_id=2 exit=-1 state=3 queue_wait_ms=8 dispatch_to_result_ms=49 end_to_end_ms=58",
+      "ts": "2026-12-26T04:16:04.315Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=2 worker=2 bytes=12582912 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.369Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 2 to worker 2.",
+      "ts": "2026-12-26T04:16:04.369Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:04.369Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=2 worker=2 bytes=12582912",
+      "ts": "2026-12-26T04:16:04.375Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=2 worker=2 exit=0 state=2",
+      "ts": "2026-12-26T04:16:04.375Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=2 worker_id=2 exit=0 state=2 queue_wait_ms=115 dispatch_to_result_ms=6 end_to_end_ms=121",
+      "ts": "2026-12-26T04:16:04.375Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=4 worker=2 bytes=3088 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.422Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 4 to worker 2.",
+      "ts": "2026-12-26T04:16:04.422Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:04.422Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=5 worker=2 bytes=1064 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.489Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 5 to worker 2.",
+      "ts": "2026-12-26T04:16:04.489Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=4 worker=2 bytes=3088",
+      "ts": "2026-12-26T04:16:06.429Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=4 worker=2 exit=-1 state=4",
+      "ts": "2026-12-26T04:16:06.429Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=4 worker_id=2 exit=-1 state=4 queue_wait_ms=0 dispatch_to_result_ms=2008 end_to_end_ms=2008",
+      "ts": "2026-12-26T04:16:06.429Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=5 worker=2 bytes=1064",
+      "ts": "2026-12-26T04:16:06.433Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=5 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T04:16:06.433Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=5 worker_id=2 exit=-1 state=3 queue_wait_ms=12 dispatch_to_result_ms=1944 end_to_end_ms=1956",
+      "ts": "2026-12-26T04:16:06.433Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=6 worker=2 bytes=1064 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:06.516Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 6 to worker 2.",
+      "ts": "2026-12-26T04:16:06.516Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:06.516Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=6 worker=2 bytes=1064",
+      "ts": "2026-12-26T04:16:06.522Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=6 worker=2 exit=0 state=2",
+      "ts": "2026-12-26T04:16:06.522Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=6 worker_id=2 exit=0 state=2 queue_wait_ms=0 dispatch_to_result_ms=7 end_to_end_ms=7",
+      "ts": "2026-12-26T04:16:06.522Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=7 worker=2 bytes=3088 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:06.574Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 7 to worker 2.",
+      "ts": "2026-12-26T04:16:06.574Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:06.574Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=8 worker=2 bytes=1064 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:06.641Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 8 to worker 2.",
+      "ts": "2026-12-26T04:16:06.641Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=7 worker=2 bytes=3088",
+      "ts": "2026-12-26T04:16:06.647Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=7 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T04:16:06.647Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=7 worker_id=2 exit=-1 state=3 queue_wait_ms=0 dispatch_to_result_ms=74 end_to_end_ms=74",
+      "ts": "2026-12-26T04:16:06.647Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=8 worker=2 bytes=1064",
+      "ts": "2026-12-26T04:16:06.650Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=8 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T04:16:06.650Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=8 worker_id=2 exit=-1 state=3 queue_wait_ms=12 dispatch_to_result_ms=9 end_to_end_ms=21",
+      "ts": "2026-12-26T04:16:06.650Z"
+    }
+  ],
+  "observations": [
+    {
+      "blocked": 2,
+      "blocked_result": [
+        2,
+        2,
+        0,
+        2
+      ],
+      "case": "death_with_exact_fit",
+      "dispatch": [
+        {
+          "active": 1,
+          "epoch": 1,
+          "pid": 11076,
+          "reserved_bytes": 12582912,
+          "slot": 0,
+          "task_id": 1
+        },
+        {
+          "active": 2,
+          "epoch": 2,
+          "pid": 11076,
+          "reserved_bytes": 16777216,
+          "slot": 1,
+          "task_id": 3
+        }
+      ],
+      "failed": [
+        1,
+        3
+      ],
+      "new_pid": 11084,
+      "old_pid": 11076,
+      "recovery_dispatch": {
+        "active": 1,
+        "epoch": 3,
+        "pid": 11084,
+        "reserved_bytes": 12582912,
+        "slot": 0,
+        "task_id": 2
+      },
+      "results": [
+        [
+          1,
+          2,
+          -1,
+          3
+        ],
+        [
+          3,
+          2,
+          -1,
+          3
+        ]
+      ]
+    },
+    {
+      "case": "deadline_collateral",
+      "dispatch": [
+        {
+          "active": 1,
+          "epoch": 4,
+          "pid": 11084,
+          "reserved_bytes": 3088,
+          "slot": 0,
+          "task_id": 4
+        },
+        {
+          "active": 2,
+          "epoch": 5,
+          "pid": 11084,
+          "reserved_bytes": 4152,
+          "slot": 1,
+          "task_id": 5
+        }
+      ],
+      "failed": [
+        4,
+        5
+      ],
+      "new_pid": 11101,
+      "old_pid": 11084,
+      "recovery": 6,
+      "recovery_dispatch": {
+        "active": 1,
+        "epoch": 6,
+        "pid": 11101,
+        "reserved_bytes": 1064,
+        "slot": 0,
+        "task_id": 6
+      },
+      "recovery_result": [
+        6,
+        2,
+        0,
+        2
+      ],
+      "results": [
+        [
+          4,
+          2,
+          -1,
+          4
+        ],
+        [
+          5,
+          2,
+          -1,
+          3
+        ]
+      ]
+    },
+    {
+      "case": "wrong_epoch_both_fail",
+      "failed": [
+        7,
+        8
+      ],
+      "new_pid": 11108,
+      "old_pid": 11101,
+      "results": [
+        [
+          7,
+          2,
+          -1,
+          3
+        ],
+        [
+          8,
+          2,
+          -1,
+          3
+        ]
+      ]
+    },
+    {
+      "case": "oversized_pending",
+      "task": 9
+    }
+  ],
+  "worker": [
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=11076 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.190Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=1 command=/tmp/idr4h-fki2k77d/idr-workload-cuda argc=7 epoch=1",
+      "ts": "2026-12-26T04:16:04.202Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=1 epoch=1 pid=11076 slot=0 active=1 reserved_bytes=12582912",
+      "ts": "2026-12-26T04:16:04.204Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=3 command=/tmp/idr4h-fki2k77d/idr-workload-cuda argc=7 epoch=2",
+      "ts": "2026-12-26T04:16:04.271Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=3 epoch=2 pid=11076 slot=1 active=2 reserved_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.273Z"
+    },
+    {
+      "event": "stream_reset",
+      "level": "warn",
+      "msg": "pid=11076 active=2 reason=protocol_or_exit",
+      "ts": "2026-12-26T04:16:04.312Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=1 epoch=1 state=3 exit=-1",
+      "ts": "2026-12-26T04:16:04.312Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=3 epoch=2 state=3 exit=-1",
+      "ts": "2026-12-26T04:16:04.315Z"
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=11084 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:04.369Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=2 command=/tmp/idr4h-fki2k77d/idr-workload-cuda argc=7 epoch=3",
+      "ts": "2026-12-26T04:16:04.372Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=2 epoch=3 pid=11084 slot=0 active=1 reserved_bytes=12582912",
+      "ts": "2026-12-26T04:16:04.374Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=2 epoch=3 state=2 exit=0",
+      "ts": "2026-12-26T04:16:04.375Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=4 command=/tmp/idr4h-fki2k77d/idr-workload-cuda argc=7 epoch=4",
+      "ts": "2026-12-26T04:16:04.425Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=4 epoch=4 pid=11084 slot=0 active=1 reserved_bytes=3088",
+      "ts": "2026-12-26T04:16:04.427Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=5 command=/tmp/idr4h-fki2k77d/idr-workload-cuda argc=7 epoch=5",
+      "ts": "2026-12-26T04:16:04.492Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=5 epoch=5 pid=11084 slot=1 active=2 reserved_bytes=4152",
+      "ts": "2026-12-26T04:16:04.494Z"
+    },
+    {
+      "event": "stream_reset",
+      "level": "warn",
+      "msg": "pid=11084 active=2 reason=deadline",
+      "ts": "2026-12-26T04:16:06.429Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=4 epoch=4 state=4 exit=-1",
+      "ts": "2026-12-26T04:16:06.429Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=5 epoch=5 state=3 exit=-1",
+      "ts": "2026-12-26T04:16:06.433Z"
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=11101 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:06.490Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=6 command=/tmp/idr4h-fki2k77d/idr-workload-cuda argc=7 epoch=6",
+      "ts": "2026-12-26T04:16:06.518Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=6 epoch=6 pid=11101 slot=0 active=1 reserved_bytes=1064",
+      "ts": "2026-12-26T04:16:06.522Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=6 epoch=6 state=2 exit=0",
+      "ts": "2026-12-26T04:16:06.522Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=7 command=/tmp/idr4h-fki2k77d/idr-workload-cuda argc=7 epoch=7",
+      "ts": "2026-12-26T04:16:06.577Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=7 epoch=7 pid=11101 slot=0 active=1 reserved_bytes=3088",
+      "ts": "2026-12-26T04:16:06.579Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=8 command=/tmp/idr4h-fki2k77d/idr-workload-cuda argc=7 epoch=8",
+      "ts": "2026-12-26T04:16:06.644Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=8 epoch=8 pid=11101 slot=1 active=2 reserved_bytes=4152",
+      "ts": "2026-12-26T04:16:06.647Z"
+    },
+    {
+      "event": "stream_reset",
+      "level": "warn",
+      "msg": "pid=11101 active=2 reason=protocol_or_exit",
+      "ts": "2026-12-26T04:16:06.647Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=7 epoch=7 state=3 exit=-1",
+      "ts": "2026-12-26T04:16:06.647Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=8 epoch=8 state=3 exit=-1",
+      "ts": "2026-12-26T04:16:06.650Z"
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=11108 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:06.703Z"
+    }
+  ]
+}

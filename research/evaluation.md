@@ -135,3 +135,24 @@ recovery, multi-slot execution or HA claim is implied.
 119.727 median queue-wait ratio and 81.188 nine-job P95 ratio;
 dispatch-to-result ratio was 0.917 (regression). The baseline's
 deliberate legacy polling delay dominates these results.
+
+## Phase 4H concurrent stream pilot
+
+The [fixed protocol](workloads/stream-execution.md) compares one and two
+slots of the same authenticated event-driven service and bounded memory
+arena. Five paired seeds alternate mode order; each six-job burst contains
+two jobs per workload shape and 12 measured repeats per job. Both modes
+use the same pinned allocation strategy. Report measured burst span,
+startup-inclusive span, empirical per-burst P95 and dispatch latency;
+report overlap of common-origin CUDA event intervals separately.
+The control and physical fault tests check task-specific reservations,
+aggregate exact fit, blocked-task progress, collateral failure and
+replacement service. Neither mock results nor event interval overlap
+alone establish physical speedup or SM concurrency.
+
+[Final physical T4 results](results/phase4h/README.md): all ten bursts
+and physical fault gates pass, with 722 matched native records.
+Median paired one-/two-slot span ratio 1.240 (1.032 including startup);
+P95 ratio 1.520 and dispatch-to-result ratio 0.773 (regression).
+Overlap occurred in all five dual-slot bursts. Only the final rerun
+after correcting a verifier parsing error is reported.

@@ -598,6 +598,13 @@ static int handle_worker_message(
             }
         }
 
+        if (worker.cuda_stream_slots && (runtime->ha || !conn->response_nonce[0])) {
+            pool_send_message(conn,"REGISTER_REJECT");
+            return 0;
+        }
+        if (worker.cuda_stream_slots)
+            log_info("cuda_stream_capability","worker=%d slots=%d arena_bytes=%llu",worker.id,
+                     worker.cuda_stream_slots,(unsigned long long)worker.gpu_memory_budget_bytes);
         log_info("worker_registration",
                  "Worker registration: id=%d cpu=%.2f%% mem_mb=%ld running=%d max=%d",
                  worker.id,

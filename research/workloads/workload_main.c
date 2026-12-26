@@ -44,6 +44,7 @@ int main(int argc,char **argv)
      * multiple processes share a worker log. */
     setvbuf(stdout,NULL,_IOLBF,0);
     if (argc==2 && !strcmp(argv[1],"--serve-v1")) return idr_workload_serve();
+    if (argc==2 && !strcmp(argv[1],"--serve-stream-v1")) return idr_workload_serve_stream();
     static const char *names[]={"vadd","reduce","matmul"};
     unsigned size,seed,warmups,repeats,device=0;
     char err[256]={0};

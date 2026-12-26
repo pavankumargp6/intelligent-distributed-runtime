@@ -4,6 +4,7 @@
 #include <time.h>
 
 #include "worker.h"
+#include "gpu_memory.h"
 
 /*
  * Default per-worker task cap. A worker that does not report a
@@ -64,7 +65,8 @@ struct WorkerRegistryEntry
      */
     int running_tasks;
     uint64_t registration_generation; /* cancel outstanding waits on re-registration */
-    uint64_t gpu_reserved_bytes; /* coupled to the existing dedicated slot */
+    uint64_t gpu_reserved_bytes;
+    struct { int task_id; uint64_t bytes; } gpu_leases[IDR_STREAM_MAX_SLOTS];
 
     /*
      * Maximum number of tasks this worker may
@@ -209,6 +211,9 @@ int worker_reserve_slot(
  */
 int worker_reserve_task(struct WorkerRegistry *registry,int worker_id,const struct Task *task);
 uint64_t worker_gpu_reserved_bytes(struct WorkerRegistry *registry,int worker_id);
+uint64_t worker_gpu_task_reserved_bytes(struct WorkerRegistry *registry,int worker_id,int task_id);
+int worker_can_reserve_task(struct WorkerRegistry *registry,int worker_id,const struct Task *task);
+int worker_release_task(struct WorkerRegistry *registry,int worker_id,int task_id);
 
 int worker_release_slot(
     struct WorkerRegistry *registry,

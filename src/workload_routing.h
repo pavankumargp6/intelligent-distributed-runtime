@@ -37,9 +37,12 @@ static inline int idr_dedicated_worker(const struct Worker *w)
 {
     return w->cuda_workload_path[0] || w->cpu_workload_path[0];
 }
+static inline int idr_dedicated_capacity(const struct Worker *w)
+{ return w->cuda_stream_slots ? w->cuda_stream_slots : 1; }
 static inline const char *idr_registration_ack(const struct Worker *w)
 {
-    return w->cuda_workload_path[0] ? (w->gpu_memory_budget_bytes ? "REGISTER_ACK|CUDA_MEM_V1" : "REGISTER_ACK|CUDA_V1") :
+    return w->cuda_stream_slots ? "REGISTER_ACK|CUDA_STREAM_V1" :
+           w->cuda_workload_path[0] ? (w->gpu_memory_budget_bytes ? "REGISTER_ACK|CUDA_MEM_V1" : "REGISTER_ACK|CUDA_V1") :
            w->cpu_workload_path[0] ? "REGISTER_ACK|CPU_V1" : "REGISTER_ACK";
 }
 
@@ -100,18 +103,24 @@ static inline int idr_gpu_task_bytes(const struct Task *t,uint64_t *bytes)
           idr_cuda_command(t->command)&&idr_cuda_task_valid(t))) return 0;
     return idr_gpu_u64(t->arguments[2],&size) && idr_gpu_payload_bytes(t->arguments[1],size,bytes);
 }
+static inline int idr_gpu_reservation_bytes(const struct Worker *w,const struct Task *t,uint64_t *bytes)
+{
+    if (!idr_gpu_task_bytes(t,bytes)) return 0;
+    if (w->cuda_stream_slots) *bytes=idr_stream_aligned_bytes(*bytes);
+    return 1;
+}
 static inline int idr_gpu_budget_fits(const struct Worker *w,const struct Task *t)
 {
     uint64_t bytes;
     return !w->gpu_memory_budget_bytes ||
-           (w->cuda_workload_path[0] && idr_gpu_task_bytes(t,&bytes) && bytes<=w->gpu_memory_budget_bytes);
+           (w->cuda_workload_path[0] && idr_gpu_reservation_bytes(w,t,&bytes) && bytes<=w->gpu_memory_budget_bytes);
 }
 static inline int idr_worker_task_compatible(const struct Worker *w, const struct Task *t)
 {
     if (!idr_gpu_budget_fits(w,t)) return 0;
     if (idr_auto_command(t->command)) {
         struct Task resolved;
-        if (!idr_dedicated_worker(w) || !idr_auto_resolve(t,w->cuda_workload_path[0]!=0,&resolved)) return 0;
+        if (w->cuda_stream_slots || !idr_dedicated_worker(w) || !idr_auto_resolve(t,w->cuda_workload_path[0]!=0,&resolved)) return 0;
         const char *path=w->cuda_workload_path[0]?w->cuda_workload_path:w->cpu_workload_path;
         return !strcmp(path,resolved.command);
     }

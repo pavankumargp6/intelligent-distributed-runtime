@@ -372,7 +372,7 @@ $(BUILD)/workload_service.o: $(WORKLOAD_DIR)/workload_service.c $(WORKLOAD_DIR)/
 	$(CC) $(WORKLOAD_CFLAGS) -c $< -o $@
 
 workloads-cuda: $(BUILD)/workload_main.o $(BUILD)/workload_cpu.o $(BUILD)/workload_service.o
-	$(NVCC) -std=c++14 -O3 $(CUDA_ARCH) -I$(WORKLOAD_DIR) $(WORKLOAD_DIR)/workload_cuda.cu $^ -o $(BUILD)/idr-workload-cuda
+	$(NVCC) -std=c++14 -O3 $(CUDA_ARCH) -I$(WORKLOAD_DIR) $(WORKLOAD_DIR)/workload_cuda.cu $(WORKLOAD_DIR)/workload_stream.cu $^ -o $(BUILD)/idr-workload-cuda
 
 test-workloads: workloads
 	$(CC) $(WORKLOAD_CFLAGS) tests/workload_test.c $(WORKLOAD_DIR)/workload_cpu.c -o $(BUILD)/workload-test
@@ -407,7 +407,7 @@ test-auto-adaptive-native: all workloads workloads-cuda
 test-workloads-cuda: workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload-cuda --cpu-reference $(BUILD)/idr-workload --backend cuda --smoke
 
-test: test-event-dispatch test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
+test: test-stream-admission test-stream-runtime test-event-dispatch test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \
@@ -669,3 +669,16 @@ test-event-dispatch: all workloads
 test-event-dispatch-native: all workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/event_dispatch_experiment.py --build $(BUILD) --output $(BUILD)/phase4g-native
 	python3 $(WORKLOAD_DIR)/verify_event_evidence.py $(BUILD)/phase4g-native
+
+.PHONY: test-stream-admission test-stream-runtime test-stream-native
+test-stream-admission:
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Werror tests/stream_admission_test.c src/scheduler.c src/task_queue.c src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c src/worker_registration.c src/task_metrics.c src/log.c -o $(BUILD)/stream_admission_test
+	$(BUILD)/stream_admission_test
+
+test-stream-runtime: all workloads
+	python3 $(WORKLOAD_DIR)/stream_experiment.py --build $(BUILD) --output $(BUILD)/phase4h-mock --mock
+
+test-stream-native: all workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/stream_experiment.py --build $(BUILD) --output $(BUILD)/phase4h-native
+	python3 $(WORKLOAD_DIR)/verify_stream_evidence.py $(BUILD)/phase4h-native

@@ -41,6 +41,12 @@ T4. Relative to the same persistent worker at its legacy cadence,
 the median paired burst span ratio is 45.59 (7.01 including startup);
 dispatch-to-result latency slightly regresses. This is removal of a
 control-plane delay, not a CUDA kernel speedup.
+A subsequent bounded two-stream task service verifies 60 benchmark
+tasks and 722 native repeat/recovery outputs against 32 CPU reference
+jobs. Relative to the same one-stream arena service, median paired
+burst span improves by 1.240 times (1.032 including startup),
+while median dispatch latency regresses. All five dual-stream bursts
+show CUDA event interval overlap, not proof of kernel concurrency.
 These small single-host studies establish functional feasibility and
 motivate further controlled evaluations; they do not establish
 cluster scalability, robust online superiority, or novelty.
@@ -568,6 +574,88 @@ ratio of 7.013. This is neither a CUDA kernel speedup nor a
 comparison against a tuned production scheduler. The five paired
 bursts cannot establish a population-tail estimate, multi-device
 scalability or a general speedup.
+
+
+\section{Bounded concurrent CUDA task execution}
+Phase 4H extends the dedicated event-driven CUDA worker from one
+outstanding task to a bounded one- or two-slot stream service. The
+coordinator checks both free slots and an aligned aggregate payload
+budget; per-task leases preserve completion identity and release
+capacity independently. Non-fitting tasks remain queued while smaller
+feasible tasks may run. Explicit CUDA routing is required; automatic
+placement retains its prior single-slot model.
+
+The service allocates one bounded device arena and pinned host staging
+for each slot at startup. With budget $B$, aligned payloads $a_i =
+8\lceil b_i/8\rceil$ fit if $\sum_i a_i \le B$ and a slot is free.
+The two slots allocate from opposite ends of the arena. Nonblocking
+streams issue transfer, kernel and return-copy operations, each
+recorded with events against a common CUDA origin. Host verification
+and event polling remain serialized. The cap excludes context and
+other driver allocations; it is not global memory isolation. On child
+death, protocol mismatch or task deadline expiry, the worker terminates
+the shared context and drains affected leases before restart. Other
+active tasks fail conservatively on timeout; this is not independent
+hardware fault containment.
+
+\subsection{Fixed paired protocol}
+Both configurations use the same event-driven control plane, arena
+strategy and 16-MiB payload cap. Five paired seeds (9401--9405)
+alternate one- and two-stream order. Each burst submits two vector
+additions (262,145 elements), two reductions (524,289 elements)
+and two $256\times256$ matrix multiplies, each with twelve measured
+repeats. Independent CPU digests, per-task epoch and service PID,
+aggregate memory accounting and full slot occupancy are acceptance
+gates. Separate fault experiments check exact fit, oversized pending
+work, peer admission, service replacement and deadline collateral
+failure. Median paired ratios compare burst span, startup-inclusive
+span, empirical per-burst P95 (the maximum of six tasks), and median
+dispatch latency. Event interval overlap is descriptive, not proof of
+simultaneous kernel execution or greater SM occupancy. The pair is the
+unit of analysis.
+
+
+\subsection{Physical concurrent-stream results}
+The final Colab Tesla T4 run (driver 580.82.07; toolkit 13.0.88)
+passes all focused checks, ten physical bursts, independent replay
+and the existing CUDA workload regression. All 720 benchmark repeat
+records and two recovery outputs match 32 independent CPU reference
+jobs. Both service and coordinator attain the configured slot count
+in every trial, with balanced leases and exact aggregate fit at 16 MiB
+in the separate fault fixture. The first native trial matrix completed,
+but the verifier rejected a textual reset reason as nonnumeric; only
+that reset-count parsing was corrected and the entire fixed matrix
+rerun. Table~\ref{tab:phase4h} reports the final run only.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\hline
+Metric (ms) & One & Two & Ratio & Range \\
+\hline
+Burst span & 236.893 & 191.090 & 1.240 & 1.208--1.293 \\
+Startup + span & 1554.453 & 1500.095 & 1.032 & 1.023--1.061 \\
+P95 end-to-end & 187 & 123 & 1.520 & 1.467--1.558 \\
+Median dispatch & 37.5 & 48.5 & 0.773 & 0.661--0.815 \\
+\hline
+\end{tabular}
+\caption{Phase 4H medians across five paired six-task bursts. Ratios
+are median within-pair one-stream/two-stream ratios; range is the
+minimum to maximum paired ratio.}
+\label{tab:phase4h}
+\end{table}
+
+Event interval overlap is observed in five of five dual-stream
+bursts (0.827--0.978 ms summed intersections per burst), with none
+in single-slot runs. Overall span and queue-inclusive latency improve,
+but dispatch-to-result latency regresses, and initialization costs
+reduce the improvement to near parity. Additional host-side
+verification, transfers, service polling and resource contention
+are possible contributors, not separately measured causal effects.
+Five pairs on one T4 cannot establish scalable throughput,
+population-tail behavior, other hardware performance, or
+general superiority.
 
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.

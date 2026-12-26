@@ -58,13 +58,16 @@ int build_worker_registration_with_load(
         int cuda=worker->cuda_workload_path[0]!=0;
         if ((cuda && worker->cpu_workload_path[0]) ||
             !(cuda ? idr_cuda_path_valid(worker->cuda_workload_path) : idr_cpu_path_valid(worker->cpu_workload_path)) ||
-            running_tasks != 0 || max_running_tasks != 1) return 0;
+            running_tasks != 0 || max_running_tasks != idr_dedicated_capacity(worker)) return 0;
+        if (worker->cuda_stream_slots && (!cuda || !worker->gpu_memory_budget_bytes ||
+            worker->cuda_stream_slots<1 || worker->cuda_stream_slots>IDR_STREAM_MAX_SLOTS ||
+            worker->gpu_memory_budget_bytes>IDR_STREAM_MAX_BUDGET || worker->gpu_memory_budget_bytes%8)) return 0;
         if (worker->gpu_memory_budget_bytes) {
             if (!cuda) return 0;
             written = snprintf(buffer, buffer_size,
-                "REGISTER|%d|%.2f|%ld|0|1|CUDA_MEM_V1|%s|%llu",worker->id,
+                "REGISTER|%d|%.2f|%ld|0|%d|%s|%s|%llu",worker->id,
                 worker->resources.total_cpu_percent,worker->resources.total_memory_mb,
-                worker->cuda_workload_path,(unsigned long long)worker->gpu_memory_budget_bytes);
+                max_running_tasks,worker->cuda_stream_slots?"CUDA_STREAM_V1":"CUDA_MEM_V1",worker->cuda_workload_path,(unsigned long long)worker->gpu_memory_budget_bytes);
         } else written = snprintf(buffer, buffer_size,
             "REGISTER|%d|%.2f|%ld|0|1|%s|%s", worker->id,
             worker->resources.total_cpu_percent, worker->resources.total_memory_mb,
@@ -132,9 +135,14 @@ static int parse_registration(const char *message, struct Worker *worker,
     tmp.resources.total_cpu_percent = tmp.resources.available_cpu_percent = cpu;
     tmp.resources.total_memory_mb = tmp.resources.available_memory_mb = mem;
     if (count == 9) {
-        if (running!=0 || max!=1 || strcmp(fields[6],"CUDA_MEM_V1") ||
+        int stream=!strcmp(fields[6],"CUDA_STREAM_V1");
+        if (running!=0 || (stream ? (max<1 || max>IDR_STREAM_MAX_SLOTS) : (max!=1 || strcmp(fields[6],"CUDA_MEM_V1"))) ||
             !idr_cuda_path_valid(fields[7]) || !idr_gpu_u64(fields[8],&tmp.gpu_memory_budget_bytes) ||
             !tmp.gpu_memory_budget_bytes) return 0;
+        if (stream) {
+            if (tmp.gpu_memory_budget_bytes>IDR_STREAM_MAX_BUDGET || tmp.gpu_memory_budget_bytes%8) return 0;
+            tmp.cuda_stream_slots=(int)max;
+        }
         strcpy(tmp.cuda_workload_path,fields[7]);
     } else if (count == 8) {
         if (running != 0 || max != 1) return 0;

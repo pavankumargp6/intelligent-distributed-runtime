@@ -1,0 +1,31 @@
+{
+  "base_commit": "4fa5aa7df68ce39fec39402133c8cfe758294060",
+  "base_tree": "f8ef6949baef71fc0d8788f8263f50288410545f",
+  "diff_sha256": "033c2fbbfaef306e3dc4114f8ace773d4aab35cb45f19442e6724ebf00a3a9ff",
+  "source_sha256": {
+    "Makefile": "a777be6596d63f78eb93893e1244b8108d7246c870283a600fcbe87775568959",
+    "research/workloads/stream_experiment.py": "d0b98ff57451afbddcd476daafa99d183610fdf59e142e59b2395cc031de98f1",
+    "research/workloads/verify_stream_evidence.py": "b61fdcdfbf9a4775987bdce5ec2c880f19469f4304ea305610be3f4bca0adb08",
+    "research/workloads/workload_cuda_stub.c": "722fe3a0348d54c92d252eb46ea2c2257a6d7c4e7197e040ff37362c2dc8e161",
+    "research/workloads/workload_main.c": "643687c5074ab34318729648ed74422addaaa60a8b7bbcf1ad0cdef6e33abfa1",
+    "research/workloads/workload_service.h": "5df1c05254f05e29321161118cba9c154a5c04418530e6b4c30fc2aa96d945f2",
+    "research/workloads/workload_stream.cu": "161dedeb2ab6d6e235a5182f83f8ce9989f672a4ac6454d32822a3375412ae7a",
+    "src/coordinator_handlers.c": "b374c1e7df655cdde5b757df32ad711fff9b650e38c000fd35b0dd1ea8967aef",
+    "src/gpu_memory.h": "c5626c6588899018109e2a6221c6450d8cfb1ef23e6419af7bcff237cfc5e454",
+    "src/persistent_worker.c": "3d8840ad0e2be0a20f523424df509669ef1bbaed6b907a2f4a2a0c8ef5dae768",
+    "src/persistent_worker.h": "e2234eb8b45836740ad0f7ca950a06c11e92e7afb798c0815a7296d5ea3d2315",
+    "src/runtime.c": "782f444586a60924d78e959f8d413660a5a8ab637dd19aec01236205cb447ecf",
+    "src/runtime_server.c": "7017d8e3d03450f6bcb3a8868bebedbbd0eb4167c9ad48eb1be4587fc90bf37e",
+    "src/scheduler.c": "677b47ba9655d473b59b2b750a1acf86bd29d3e75422d8ccf7fe3c8782ee2361",
+    "src/worker.c": "15a886c648f864386cb5cc643b3eb8e3d87a4e98e8ec36ebf2110c08511c3bd8",
+    "src/worker.h": "86b657169374d66163dab7c1d4a551fc7e0f3b40d2e7031d1dc5465884d354d4",
+    "src/worker_agent.c": "d6744d1e5701c6de152849051236eadcc8a04b9060946c31dc0f5393889e4868",
+    "src/worker_connection.c": "27d6249f1947f76c9a5fd990d4efb3d5748ebee3f455f5dfe24c0c9baeaab80f",
+    "src/worker_connection.h": "a6c8400a88413303ee92e7cfbc5bad08e8c0791d77b602eaf7f96af80d76c0f0",
+    "src/worker_registration.c": "97933a7d921ac267c0e3e06a9c9644e3f24f8b3e8f318a885f513945f2d47688",
+    "src/worker_registry.c": "08e7ed8d53b6867884318a430b86db888c29a50669661d9279d98342f2b04d2b",
+    "src/worker_registry.h": "293dc53044b7c714cca49fd551ff878efac6647197d8a7434836f22fd6cd497e",
+    "src/workload_routing.h": "229be2712d28ece9e9fb270f4ad0164d5888bcd83410f0f9108ba53639ee9acb",
+    "tests/stream_admission_test.c": "c8cd746b91798f2e8b7c0ddb9c7ffccf2b7656964bed351cd446c61f8e017881"
+  }
+}

@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <time.h>
+#include <string.h>
 
 #include "worker_registry.h"
 #include "workload_routing.h"
@@ -69,7 +70,8 @@ int register_worker(
              */
             registry->workers[i].running_tasks = 0;
             registry->workers[i].gpu_reserved_bytes = 0;
-            registry->workers[i].max_running_tasks = idr_dedicated_worker(worker) ? 1 : DEFAULT_WORKER_MAX_TASKS;
+            memset(registry->workers[i].gpu_leases,0,sizeof registry->workers[i].gpu_leases);
+            registry->workers[i].max_running_tasks = idr_dedicated_worker(worker) ? idr_dedicated_capacity(worker) : DEFAULT_WORKER_MAX_TASKS;
             return 1;
         }
     }
@@ -92,7 +94,7 @@ int register_worker(
     registry->workers[index].status = WORKER_ACTIVE;
     registry->workers[index].running_tasks = 0;
     registry->workers[index].gpu_reserved_bytes = 0;
-    registry->workers[index].max_running_tasks = idr_dedicated_worker(worker) ? 1 : DEFAULT_WORKER_MAX_TASKS;
+    registry->workers[index].max_running_tasks = idr_dedicated_worker(worker) ? idr_dedicated_capacity(worker) : DEFAULT_WORKER_MAX_TASKS;
     registry->workers[index].epoch = 0;
 
     registry->count++;
@@ -227,70 +229,91 @@ int worker_max_running_tasks(
     return DEFAULT_WORKER_MAX_TASKS;
 }
 
-static int reserve(struct WorkerRegistry *registry,int worker_id,const struct Task *task)
+static struct WorkerRegistryEntry *entry(struct WorkerRegistry *registry,int worker_id)
 {
-    if (registry == NULL || worker_id <= 0) {
-        return 0;
-    }
-
-    for (size_t i = 0; i < (size_t)registry->count; i++) {
-        if (registry->workers[i].worker.id == worker_id) {
-            if (registry->workers[i].status != WORKER_ACTIVE) {
-                return 0;
-            }
-
-            int cap = registry->workers[i].max_running_tasks;
-            if (cap <= 0) {
-                cap = DEFAULT_WORKER_MAX_TASKS;
-            }
-
-            if (registry->workers[i].running_tasks >= cap) {
-                return 0;
-            }
-
-            uint64_t bytes=0;
-            if (registry->workers[i].worker.gpu_memory_budget_bytes &&
-                (!task || !idr_gpu_budget_fits(&registry->workers[i].worker,task) ||
-                 !idr_gpu_task_bytes(task,&bytes) || registry->workers[i].gpu_reserved_bytes)) return 0;
-            registry->workers[i].running_tasks++;
-            registry->workers[i].gpu_reserved_bytes=bytes;
-            return 1;
-        }
-    }
-
-    return 0;
+    if (registry && worker_id>0) for (int i=0;i<registry->count;i++)
+        if (registry->workers[i].worker.id==worker_id) return &registry->workers[i];
+    return NULL;
 }
 
+/* Read-only feasibility, then a task-keyed commit on the coordinator thread. */
+static int admissible(struct WorkerRegistryEntry *e,const struct Task *task,uint64_t *bytes,int *slot)
+{
+    if (!e || e->status!=WORKER_ACTIVE ||
+        e->running_tasks >= (e->max_running_tasks>0?e->max_running_tasks:DEFAULT_WORKER_MAX_TASKS)) return 0;
+    *bytes=0; *slot=-1;
+    if (!e->worker.gpu_memory_budget_bytes) return 1;
+    if (!task || !idr_gpu_budget_fits(&e->worker,task) ||
+        !idr_gpu_reservation_bytes(&e->worker,task,bytes) ||
+        e->gpu_reserved_bytes>e->worker.gpu_memory_budget_bytes ||
+        *bytes>e->worker.gpu_memory_budget_bytes-e->gpu_reserved_bytes) return 0;
+    for (int i=0;i<IDR_STREAM_MAX_SLOTS;i++) {
+        if (e->gpu_leases[i].bytes && e->gpu_leases[i].task_id==task->id) return 0;
+        if (!e->gpu_leases[i].bytes && *slot<0) *slot=i;
+    }
+    return *slot>=0;
+}
+int worker_can_reserve_task(struct WorkerRegistry *registry,int worker_id,const struct Task *task)
+{
+    uint64_t bytes; int slot;
+    return admissible(entry(registry,worker_id),task,&bytes,&slot);
+}
+static int reserve(struct WorkerRegistry *registry,int worker_id,const struct Task *task)
+{
+    struct WorkerRegistryEntry *e=entry(registry,worker_id);
+    uint64_t bytes; int slot;
+    if (!admissible(e,task,&bytes,&slot)) return 0;
+    if (slot>=0) {
+        e->gpu_leases[slot].task_id=task->id;
+        e->gpu_leases[slot].bytes=bytes;
+        e->gpu_reserved_bytes+=bytes;
+    }
+    e->running_tasks++;
+    return 1;
+}
 int worker_reserve_slot(struct WorkerRegistry *registry,int worker_id)
 { return reserve(registry,worker_id,NULL); }
 int worker_reserve_task(struct WorkerRegistry *registry,int worker_id,const struct Task *task)
 { return reserve(registry,worker_id,task); }
 uint64_t worker_gpu_reserved_bytes(struct WorkerRegistry *registry,int worker_id)
 {
-    if (registry) for (int i=0;i<registry->count;i++)
-        if (registry->workers[i].worker.id==worker_id) return registry->workers[i].gpu_reserved_bytes;
+    struct WorkerRegistryEntry *e=entry(registry,worker_id);
+    return e?e->gpu_reserved_bytes:0;
+}
+uint64_t worker_gpu_task_reserved_bytes(struct WorkerRegistry *registry,int worker_id,int task_id)
+{
+    struct WorkerRegistryEntry *e=entry(registry,worker_id);
+    if (e) for (int i=0;i<IDR_STREAM_MAX_SLOTS;i++)
+        if (e->gpu_leases[i].bytes && e->gpu_leases[i].task_id==task_id) return e->gpu_leases[i].bytes;
     return 0;
 }
-
-int worker_release_slot(
-    struct WorkerRegistry *registry,
-    int worker_id)
+int worker_release_task(struct WorkerRegistry *registry,int worker_id,int task_id)
 {
-    if (registry == NULL || worker_id <= 0) {
-        return 0;
-    }
-
-    for (size_t i = 0; i < (size_t)registry->count; i++) {
-        if (registry->workers[i].worker.id == worker_id) {
-            if (registry->workers[i].running_tasks > 0) {
-                registry->workers[i].running_tasks--;
-                registry->workers[i].gpu_reserved_bytes=0;
-            }
+    struct WorkerRegistryEntry *e=entry(registry,worker_id);
+    if (!e) return 0;
+    if (e->worker.gpu_memory_budget_bytes) {
+        for (int i=0;i<IDR_STREAM_MAX_SLOTS;i++) if (e->gpu_leases[i].bytes && e->gpu_leases[i].task_id==task_id) {
+            e->gpu_reserved_bytes-=e->gpu_leases[i].bytes;
+            e->gpu_leases[i].bytes=0; e->gpu_leases[i].task_id=0;
+            if (e->running_tasks>0) e->running_tasks--;
             return 1;
         }
+        return 0; /* duplicate/stale release must not free another task */
     }
-
-    return 0;
+    if (e->running_tasks>0) e->running_tasks--;
+    return 1;
+}
+int worker_release_slot(struct WorkerRegistry *registry,int worker_id)
+{
+    struct WorkerRegistryEntry *e=entry(registry,worker_id);
+    if (!e) return 0;
+    if (e->worker.cuda_stream_slots) return 0; /* identity is mandatory */
+    if (e->worker.gpu_memory_budget_bytes) {
+        for (int i=0;i<IDR_STREAM_MAX_SLOTS;i++) if (e->gpu_leases[i].bytes)
+            return worker_release_task(registry,worker_id,e->gpu_leases[i].task_id);
+        return 1;
+    }
+    return worker_release_task(registry,worker_id,0);
 }
 
 int worker_update_load(
@@ -320,7 +343,7 @@ int worker_update_load(
             (void)running_tasks;
 
             registry->workers[i].max_running_tasks =
-                idr_dedicated_worker(&registry->workers[i].worker) ? 1 :
+                idr_dedicated_worker(&registry->workers[i].worker) ? idr_dedicated_capacity(&registry->workers[i].worker) :
                 (max_running_tasks > 0 ? max_running_tasks : DEFAULT_WORKER_MAX_TASKS);
             registry->workers[i].last_seen = time(NULL);
             return 1;

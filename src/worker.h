@@ -21,6 +21,7 @@ struct Worker
     char cpu_workload_path[TASK_COMMAND_SIZE];
     /* Nonzero only for negotiated CUDA_MEM_V1; registration-time budget. */
     uint64_t gpu_memory_budget_bytes;
+    int cuda_stream_slots; /* CUDA_STREAM_V1 only: 1 or 2 */
 };
 
 /*

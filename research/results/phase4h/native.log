@@ -1,0 +1,204 @@
+
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_main.c -o build/workload_main.o
+Build complete:
+  build/runtime_server
+  build/worker_agent
+  build/client_submit
+  build/client_persistent_submit
+  build/client_query
+  build/client_status
+  build/idrctl
+  build/idr-devices (experimental)
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_cpu.c -o build/workload_cpu.o
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_service.c -o build/workload_service.o
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu research/workloads/workload_stream.cu build/workload_main.o build/workload_cpu.o build/workload_service.o -o build/idr-workload-cuda
+python3 research/workloads/stream_experiment.py --build build --output build/phase4h-native
+PASS aggregate arena exact-fit, two-task service death/deadline, recovery and oversized pending
+PASS 9401 1 span seconds 0.231
+PASS 9401 2 span seconds 0.191
+PASS 9402 2 span seconds 0.191
+PASS 9402 1 span seconds 0.237
+PASS 9403 1 span seconds 0.252
+PASS 9403 2 span seconds 0.206
+PASS 9404 2 span seconds 0.189
+PASS 9404 1 span seconds 0.244
+PASS 9405 1 span seconds 0.231
+PASS 9405 2 span seconds 0.185
+python3 research/workloads/verify_stream_evidence.py build/phase4h-native
+{
+  "benchmark_repeat_records": 720,
+  "benchmark_tasks": 60,
+  "dual_stream_event_overlap_trials": 5,
+  "gpu": {
+    "backend": "cuda",
+    "compute_capability": "7.5",
+    "device": 0,
+    "driver_version": 13000,
+    "memory_bytes": 15637086208,
+    "mode": "native",
+    "name": "Tesla T4",
+    "runtime_version": 13000
+  },
+  "paired_trials": 5,
+  "pairs": {
+    "9401": {
+      "1": {
+        "event_overlap_ns": 0,
+        "median_dispatch_ms": 37.0,
+        "p95_ms": 187,
+        "peak_bytes": 3145744,
+        "peak_slots": 1,
+        "span_ns": 230863123,
+        "startup_ns": 1360041274
+      },
+      "2": {
+        "event_overlap_ns": 921120,
+        "median_dispatch_ms": 46.0,
+        "p95_ms": 120,
+        "peak_bytes": 6291488,
+        "peak_slots": 2,
+        "span_ns": 191090285,
+        "startup_ns": 1308559902
+      }
+    },
+    "9402": {
+      "1": {
+        "event_overlap_ns": 0,
+        "median_dispatch_ms": 37.5,
+        "p95_ms": 184,
+        "peak_bytes": 3145744,
+        "peak_slots": 1,
+        "span_ns": 236892966,
+        "startup_ns": 1309378035
+      },
+      "2": {
+        "event_overlap_ns": 829758,
+        "median_dispatch_ms": 48.5,
+        "p95_ms": 121,
+        "peak_bytes": 6291488,
+        "peak_slots": 2,
+        "span_ns": 191106843,
+        "startup_ns": 1308987771
+      }
+    },
+    "9403": {
+      "1": {
+        "event_overlap_ns": 0,
+        "median_dispatch_ms": 38.0,
+        "p95_ms": 198,
+        "peak_bytes": 3145744,
+        "peak_slots": 1,
+        "span_ns": 251747273,
+        "startup_ns": 1308427079
+      },
+      "2": {
+        "event_overlap_ns": 948845,
+        "median_dispatch_ms": 57.5,
+        "p95_ms": 135,
+        "peak_bytes": 6291488,
+        "peak_slots": 2,
+        "span_ns": 205505244,
+        "startup_ns": 1320286587
+      }
+    },
+    "9404": {
+      "1": {
+        "event_overlap_ns": 0,
+        "median_dispatch_ms": 38.0,
+        "p95_ms": 187,
+        "peak_bytes": 3145744,
+        "peak_slots": 1,
+        "span_ns": 243819419,
+        "startup_ns": 1310633671
+      },
+      "2": {
+        "event_overlap_ns": 977699,
+        "median_dispatch_ms": 53.0,
+        "p95_ms": 123,
+        "peak_bytes": 6291488,
+        "peak_slots": 2,
+        "span_ns": 188603247,
+        "startup_ns": 1313296582
+      }
+    },
+    "9405": {
+      "1": {
+        "event_overlap_ns": 0,
+        "median_dispatch_ms": 37.5,
+        "p95_ms": 188,
+        "peak_bytes": 3145744,
+        "peak_slots": 1,
+        "span_ns": 231399224,
+        "startup_ns": 1310922934
+      },
+      "2": {
+        "event_overlap_ns": 827270,
+        "median_dispatch_ms": 46.0,
+        "p95_ms": 126,
+        "peak_bytes": 6291488,
+        "peak_slots": 2,
+        "span_ns": 184889237,
+        "startup_ns": 1309904299
+      }
+    }
+  },
+  "ratios": {
+    "median_dispatch_ms": {
+      "max": 0.8152173913043478,
+      "median": 0.7731958762886598,
+      "min": 0.6608695652173913,
+      "paired": [
+        0.8043478260869565,
+        0.7731958762886598,
+        0.6608695652173913,
+        0.7169811320754716,
+        0.8152173913043478
+      ]
+    },
+    "p95_ms": {
+      "max": 1.5583333333333333,
+      "median": 1.5203252032520325,
+      "min": 1.4666666666666666,
+      "paired": [
+        1.5583333333333333,
+        1.5206611570247934,
+        1.4666666666666666,
+        1.5203252032520325,
+        1.492063492063492
+      ]
+    },
+    "span_ns": {
+      "max": 1.2927636341276776,
+      "median": 1.2395839012420922,
+      "min": 1.2081363686280546,
+      "paired": [
+        1.2081363686280546,
+        1.2395839012420922,
+        1.2250162969077325,
+        1.2927636341276776,
+        1.251555946439435
+      ]
+    },
+    "startup_plus_span_ns": {
+      "max": 1.0608503308245179,
+      "median": 1.031796111540049,
+      "min": 1.022534214891861,
+      "paired": [
+        1.0608503308245179,
+        1.0307823163746124,
+        1.022534214891861,
+        1.0349911891494064,
+        1.031796111540049
+      ]
+    }
+  },
+  "raw_sha256": {
+    "fault.json": "492aefe1b6aad698c19fc449457df018a07588b5c744af737f4ec098571fe0ac",
+    "gpu-probe.json": "5d63224c33fc6b28ec9514597660c4821db8a23ecfdc3e81700b2ecfc2dc402b",
+    "references.json": "ac07836e4d89295b2b2eaa476219177fd59effaf05e54574bf5a79e303f1c55a",
+    "status.json": "9aa6a60fe16f482ba84b6219bd0265025ba4845f3723cac4f75b1ae78f3dea88",
+    "trials.json": "bf4aa13904db5f7b31ec6e8bcb7659982e14810033b701bf67fcb9e576edb93d"
+  },
+  "reference_jobs": 32,
+  "verified_repeat_records": 722
+}

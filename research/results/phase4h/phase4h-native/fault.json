@@ -1,0 +1,616 @@
+{
+  "coordinator": [
+    {
+      "corr": "c-000002",
+      "event": "cuda_stream_capability",
+      "level": "info",
+      "msg": "worker=2 slots=2 arena_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.245Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_capability",
+      "level": "info",
+      "msg": "worker=2 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.245Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=1 worker=2 bytes=12582912 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.261Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 1 to worker 2.",
+      "ts": "2026-12-26T04:16:15.261Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:15.261Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=3 worker=2 bytes=4194304 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.329Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 3 to worker 2.",
+      "ts": "2026-12-26T04:16:15.329Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=1 worker=2 bytes=12582912",
+      "ts": "2026-12-26T04:16:15.497Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=1 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T04:16:15.497Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=1 worker_id=2 exit=-1 state=3 queue_wait_ms=0 dispatch_to_result_ms=237 end_to_end_ms=237",
+      "ts": "2026-12-26T04:16:15.497Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=3 worker=2 bytes=4194304",
+      "ts": "2026-12-26T04:16:15.500Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=3 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T04:16:15.500Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=3 worker_id=2 exit=-1 state=3 queue_wait_ms=8 dispatch_to_result_ms=171 end_to_end_ms=179",
+      "ts": "2026-12-26T04:16:15.500Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=2 worker=2 bytes=12582912 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.735Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 2 to worker 2.",
+      "ts": "2026-12-26T04:16:15.735Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:15.735Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=2 worker=2 bytes=12582912",
+      "ts": "2026-12-26T04:16:15.763Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=2 worker=2 exit=0 state=2",
+      "ts": "2026-12-26T04:16:15.763Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=2 worker_id=2 exit=0 state=2 queue_wait_ms=419 dispatch_to_result_ms=28 end_to_end_ms=447",
+      "ts": "2026-12-26T04:16:15.763Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=4 worker=2 bytes=3088 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.788Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 4 to worker 2.",
+      "ts": "2026-12-26T04:16:15.788Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:15.788Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=5 worker=2 bytes=1064 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.855Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 5 to worker 2.",
+      "ts": "2026-12-26T04:16:15.855Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=4 worker=2 bytes=3088",
+      "ts": "2026-12-26T04:16:17.919Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=4 worker=2 exit=-1 state=4",
+      "ts": "2026-12-26T04:16:17.919Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=4 worker_id=2 exit=-1 state=4 queue_wait_ms=0 dispatch_to_result_ms=2131 end_to_end_ms=2131",
+      "ts": "2026-12-26T04:16:17.919Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=5 worker=2 bytes=1064",
+      "ts": "2026-12-26T04:16:17.923Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=5 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T04:16:17.923Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=5 worker_id=2 exit=-1 state=3 queue_wait_ms=12 dispatch_to_result_ms=2067 end_to_end_ms=2080",
+      "ts": "2026-12-26T04:16:17.923Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=6 worker=2 bytes=1064 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:18.186Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 6 to worker 2.",
+      "ts": "2026-12-26T04:16:18.186Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T04:16:18.186Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=6 worker=2 bytes=1064",
+      "ts": "2026-12-26T04:16:18.193Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=6 worker=2 exit=0 state=2",
+      "ts": "2026-12-26T04:16:18.193Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=6 worker_id=2 exit=0 state=2 queue_wait_ms=0 dispatch_to_result_ms=7 end_to_end_ms=7",
+      "ts": "2026-12-26T04:16:18.193Z"
+    }
+  ],
+  "observations": [
+    {
+      "blocked": 2,
+      "blocked_result": [
+        2,
+        2,
+        0,
+        2
+      ],
+      "case": "death_with_exact_fit",
+      "dispatch": [
+        {
+          "active": 1,
+          "epoch": 1,
+          "pid": 11230,
+          "reserved_bytes": 12582912,
+          "slot": 0,
+          "task_id": 1
+        },
+        {
+          "active": 2,
+          "epoch": 2,
+          "pid": 11230,
+          "reserved_bytes": 16777216,
+          "slot": 1,
+          "task_id": 3
+        }
+      ],
+      "failed": [
+        1,
+        3
+      ],
+      "new_pid": 11240,
+      "old_pid": 11230,
+      "recovery_dispatch": {
+        "active": 1,
+        "epoch": 3,
+        "pid": 11240,
+        "reserved_bytes": 12582912,
+        "slot": 0,
+        "task_id": 2
+      },
+      "results": [
+        [
+          1,
+          2,
+          -1,
+          3
+        ],
+        [
+          3,
+          2,
+          -1,
+          3
+        ]
+      ]
+    },
+    {
+      "case": "deadline_collateral",
+      "dispatch": [
+        {
+          "active": 1,
+          "epoch": 4,
+          "pid": 11240,
+          "reserved_bytes": 3088,
+          "slot": 0,
+          "task_id": 4
+        },
+        {
+          "active": 2,
+          "epoch": 5,
+          "pid": 11240,
+          "reserved_bytes": 4152,
+          "slot": 1,
+          "task_id": 5
+        }
+      ],
+      "failed": [
+        4,
+        5
+      ],
+      "new_pid": 11260,
+      "old_pid": 11240,
+      "recovery": 6,
+      "recovery_dispatch": {
+        "active": 1,
+        "epoch": 6,
+        "pid": 11260,
+        "reserved_bytes": 1064,
+        "slot": 0,
+        "task_id": 6
+      },
+      "recovery_result": [
+        6,
+        2,
+        0,
+        2
+      ],
+      "results": [
+        [
+          4,
+          2,
+          -1,
+          4
+        ],
+        [
+          5,
+          2,
+          -1,
+          3
+        ]
+      ]
+    },
+    {
+      "case": "oversized_pending",
+      "task": 7
+    }
+  ],
+  "worker": [
+    {
+      "arena_bytes": 16777216,
+      "event": "stream_ready",
+      "pid": 11230,
+      "pinned_bytes": 33554432,
+      "slots": 2,
+      "stream_service": 1
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=11230 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.244Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=1 command=/content/idr-phase4h-p7tiu8cj/repo/build/idr-workload-cuda argc=7 epoch=1",
+      "ts": "2026-12-26T04:16:15.264Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=1 epoch=1 pid=11230 slot=0 active=1 reserved_bytes=12582912",
+      "ts": "2026-12-26T04:16:15.267Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=3 command=/content/idr-phase4h-p7tiu8cj/repo/build/idr-workload-cuda argc=7 epoch=2",
+      "ts": "2026-12-26T04:16:15.331Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=3 epoch=2 pid=11230 slot=1 active=2 reserved_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.334Z"
+    },
+    {
+      "event": "stream_reset",
+      "level": "warn",
+      "msg": "pid=11230 active=2 reason=protocol_or_exit",
+      "ts": "2026-12-26T04:16:15.417Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=1 epoch=1 state=3 exit=-1",
+      "ts": "2026-12-26T04:16:15.497Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=3 epoch=2 state=3 exit=-1",
+      "ts": "2026-12-26T04:16:15.500Z"
+    },
+    {
+      "arena_bytes": 16777216,
+      "event": "stream_ready",
+      "pid": 11240,
+      "pinned_bytes": 33554432,
+      "slots": 2,
+      "stream_service": 1
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=11240 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:15.735Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=2 command=/content/idr-phase4h-p7tiu8cj/repo/build/idr-workload-cuda argc=7 epoch=3",
+      "ts": "2026-12-26T04:16:15.738Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=2 epoch=3 pid=11240 slot=0 active=1 reserved_bytes=12582912",
+      "ts": "2026-12-26T04:16:15.741Z"
+    },
+    {
+      "active": 1,
+      "epoch": 3,
+      "event": "stream_enqueued",
+      "occupied_bytes": 12582912,
+      "pid": 11240,
+      "slot": 0,
+      "stream_service": 1,
+      "task_id": 2
+    },
+    {
+      "backend": "cuda",
+      "compute_ns": 89088,
+      "contract": 1,
+      "d2h_ns": 329440,
+      "device": 0,
+      "digest": "993e38c16def8619",
+      "epoch": 3,
+      "event_ns": [
+        17475584,
+        18189312,
+        18278400,
+        18607840
+      ],
+      "h2d_ns": 713728,
+      "mode": "native",
+      "payload_bytes": 12582912,
+      "pid": 11240,
+      "repeat": 0,
+      "reserved_bytes": 12582912,
+      "seed": 9802,
+      "size": 1048576,
+      "slot": 0,
+      "stream_service": 1,
+      "task_id": 2,
+      "total_ns": 4520566,
+      "verified": true,
+      "workload": "vadd"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=2 epoch=3 state=2 exit=0",
+      "ts": "2026-12-26T04:16:15.763Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=4 command=/content/idr-phase4h-p7tiu8cj/repo/build/idr-workload-cuda argc=7 epoch=4",
+      "ts": "2026-12-26T04:16:15.791Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=4 epoch=4 pid=11240 slot=0 active=1 reserved_bytes=3088",
+      "ts": "2026-12-26T04:16:15.793Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=5 command=/content/idr-phase4h-p7tiu8cj/repo/build/idr-workload-cuda argc=7 epoch=5",
+      "ts": "2026-12-26T04:16:15.858Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=5 epoch=5 pid=11240 slot=1 active=2 reserved_bytes=4152",
+      "ts": "2026-12-26T04:16:15.861Z"
+    },
+    {
+      "event": "stream_reset",
+      "level": "warn",
+      "msg": "pid=11240 active=2 reason=deadline",
+      "ts": "2026-12-26T04:16:17.794Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=4 epoch=4 state=4 exit=-1",
+      "ts": "2026-12-26T04:16:17.919Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=5 epoch=5 state=3 exit=-1",
+      "ts": "2026-12-26T04:16:17.922Z"
+    },
+    {
+      "arena_bytes": 16777216,
+      "event": "stream_ready",
+      "pid": 11260,
+      "pinned_bytes": 33554432,
+      "slots": 2,
+      "stream_service": 1
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=11260 budget_bytes=16777216",
+      "ts": "2026-12-26T04:16:18.150Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=6 command=/content/idr-phase4h-p7tiu8cj/repo/build/idr-workload-cuda argc=7 epoch=6",
+      "ts": "2026-12-26T04:16:18.189Z"
+    },
+    {
+      "event": "stream_dispatch",
+      "level": "info",
+      "msg": "task_id=6 epoch=6 pid=11260 slot=0 active=1 reserved_bytes=1064",
+      "ts": "2026-12-26T04:16:18.193Z"
+    },
+    {
+      "active": 1,
+      "epoch": 6,
+      "event": "stream_enqueued",
+      "occupied_bytes": 1064,
+      "pid": 11260,
+      "slot": 0,
+      "stream_service": 1,
+      "task_id": 6
+    },
+    {
+      "backend": "cuda",
+      "compute_ns": 200897,
+      "contract": 1,
+      "d2h_ns": 10430,
+      "device": 0,
+      "digest": "bd7408d281d42697",
+      "epoch": 6,
+      "event_ns": [
+        42928543,
+        42952736,
+        43153633,
+        43164063
+      ],
+      "h2d_ns": 24193,
+      "mode": "native",
+      "payload_bytes": 1060,
+      "pid": 11260,
+      "repeat": 0,
+      "reserved_bytes": 1064,
+      "seed": 9806,
+      "size": 259,
+      "slot": 0,
+      "stream_service": 1,
+      "task_id": 6,
+      "total_ns": 264996,
+      "verified": true,
+      "workload": "reduce"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=6 epoch=6 state=2 exit=0",
+      "ts": "2026-12-26T04:16:18.193Z"
+    }
+  ]
+}

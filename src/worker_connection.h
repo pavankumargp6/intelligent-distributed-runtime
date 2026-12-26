@@ -24,6 +24,7 @@ struct WorkerConnection
     int port;
     int worker_id;
     int event_dispatch;
+    int event_immediate; /* active stream: no parked RPC while a result may be ready */
 
     /*
      * Monotonic nonce for messages whose text would otherwise be

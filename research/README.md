@@ -185,3 +185,21 @@ Not part of M0: a release tag, CUDA integration, novel scheduling claims, benchm
   the legacy poll cycle; dispatch-to-result latency slightly regressed.
   These are small paired bursts, not CUDA kernel speedup or scalable
   throughput measurements.
+
+## Milestone 4H: bounded concurrent CUDA task execution
+
+- Opt-in one- or two-slot stream service with an aligned, fixed GPU
+  arena; separate pinned host slabs, asynchronous per-stream events,
+  task-keyed reservations and correlated completion.
+- Context-level failures conservatively terminate every affected lease
+  before service restart. Explicit dedicated CUDA routing only; no HA
+  or multi-GPU claim.
+- [Configuration, contract and fixed paired protocol](workloads/stream-execution.md).
+- `make test-stream-admission test-stream-runtime` validates CPU-only
+  admission and mock fault control; `make test-stream-native` separately
+  requires a physical CUDA device.
+- [Verified physical T4 results](results/phase4h/README.md): 60 benchmark
+  tasks, 722 independently verified native repeat/recovery outputs and
+  32 CPU reference jobs. Median paired burst span ratio 1.240 (1.032
+  including startup); dispatch-to-result ratio 0.773 (regression).
+  Event interval overlap appears in all five dual-stream bursts.

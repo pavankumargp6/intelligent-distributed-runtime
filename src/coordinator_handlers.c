@@ -441,8 +441,8 @@ static int append_accept_record(struct Runtime *runtime,
  */
 static void release_task_slot(struct Runtime *runtime,int worker_id,int task_id)
 {
-    uint64_t bytes=worker_gpu_reserved_bytes(&runtime->registry,worker_id);
-    worker_release_slot(&runtime->registry,worker_id);
+    uint64_t bytes=worker_gpu_task_reserved_bytes(&runtime->registry,worker_id,task_id);
+    worker_release_task(&runtime->registry,worker_id,task_id);
     if (bytes) log_info("gpu_memory_release","task=%d worker=%d bytes=%llu",task_id,worker_id,(unsigned long long)bytes);
 }
 
@@ -828,7 +828,7 @@ int coordinator_try_task_request(struct Runtime *runtime,
         return 1;
     }
 
-    uint64_t reserved=worker_gpu_reserved_bytes(&runtime->registry,selected->id);
+    uint64_t reserved=worker_gpu_task_reserved_bytes(&runtime->registry,selected->id,task.id);
     if (reserved) log_info("gpu_memory_reserve","task=%d worker=%d bytes=%llu budget_bytes=%llu",
                            task.id,selected->id,(unsigned long long)reserved,
                            (unsigned long long)selected->gpu_memory_budget_bytes);

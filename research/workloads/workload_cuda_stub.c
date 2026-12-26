@@ -15,3 +15,5 @@ int idr_cuda_open(const struct IdrWorkload *j,int device,void **context,char *er
 int idr_cuda_run(void *context,struct IdrWorkload *j,struct IdrWorkloadTiming *t,char *err,size_t cap)
 { (void)context; (void)j; (void)t; return unavailable(err,cap); }
 void idr_cuda_close(void *context) { (void)context; }
+
+int idr_workload_serve_stream(void) { return 3; }
