@@ -66,10 +66,11 @@ paired input/output evidence and cross-worker occupancy overlap.
 The [physical evidence and results](results/phase4c/README.md) record
 both the initially serialized pilot (failed overlap gate) and a revised,
 verified 12-burst pilot with positive occupied-slot overlap in each burst.
-Static EFT had the lowest median per-burst P95 (8.217 s);
-adaptive EFT and confidence EFT yielded 8.262 s and
-8.286 s, respectively. Three paired replicates per
-policy are insufficient for a general performance or novelty claim.
+Three paired replicates per policy and the paced worker dispatch
+do not resolve a reliable ranking or establish equivalence.
+The results include a long idle-static burst and broad observed
+occupied-slot overlap ranges; report those ranges with the medians.
+Neither a general speedup nor a novelty claim follows.
 
 ## Phase 4D memory admission pilot
 

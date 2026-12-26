@@ -1,10 +1,10 @@
 # IDR heterogeneous-runtime research track (work in progress)
 
-**Working title:** Cost-Aware Online Task Placement in a Durable Heterogeneous CPU–GPU Runtime
+**Working title:** Toward Cost-Aware Placement in a Durable CPU–GPU Runtime: Feasibility and Control-Path Measurements
 
 **Research question:** For a stream of independent, dual-implementation tasks, can an online policy that estimates queue delay, compute time, and transfer time reduce end-to-end completion time relative to simpler placement policies without weakening the existing durable task semantics?
 
-This is an engineering/research proposal, not a published paper or a validated production GPU scheduler. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty must be established with a much more comprehensive literature review and measured experiments. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
+This is a working research report on a validated experimental runtime path and proposed placement study, not a published paper or a validated production GPU scheduler. Physical event-driven placement superiority remains untested. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty must be established with a much more comprehensive literature review and measured experiments. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
 
 ## Milestone 0: correctness and experimental API
 
@@ -116,8 +116,9 @@ latexmk -pdf -outdir=build main.tex
 - [Physical Phase 4C evidence](results/phase4c/README.md): revised pilot
   passed 12 matched bursts, 144 authenticated jobs, 4,704 output repeat
   checks, 72 model updates, and positive occupied-slot overlap in every
-  burst. Initial failed concurrency check is retained. Static EFT had the
-  lowest median P95; adaptation does not establish a speedup.
+  burst. Initial failed concurrency check is retained. The three paired
+  bursts per policy and paced dispatch do not resolve a reliable
+  performance ranking; no equivalence or speedup is established.
 
 ## Roadmap / exit criteria
 

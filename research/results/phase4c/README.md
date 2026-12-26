@@ -30,9 +30,12 @@ Medians across three paired 12-job bursts; P95 and P99 are both the
 maximum per burst. Occupied-slot overlap was positive in every burst,
 ranging from 12.977 ms to 3459.580 ms. This is coordinator-observed
 dispatch-to-result overlap, **not** GPU kernel concurrency or GPU
-utilization. The static-EFT baseline had the lowest median span and
-P95; adaptive-EFT had the lowest median P50. Differences are small and
-do not establish improvement, especially with three paired bursts.
+utilization. Observed overlap ranges in milliseconds (min--max) are
+41.864--3459.580 (idle-static), 14.230--117.649 (static EFT),
+12.977--141.249 (adaptive EFT), and 47.692--195.479 (confidence EFT).
+The three paired bursts and paced dispatch do not establish a reliable
+performance ranking or equivalence. The idle-static burst at seed 6101
+had span 11.451 s, illustrating substantial within-policy variation.
 Paired P95 changes relative to static EFT (positive is worse):
 
 | Policy | Seed 6101 | Seed 6102 | Seed 6103 | Median paired change |

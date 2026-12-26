@@ -125,6 +125,24 @@ Verify independent CPU output digests, lease/epoch and terminal-state
 invariants, and no budget exceeded. Retain failures and missing cells
 explicitly; a positive timing effect is not an acceptance criterion.
 
+## Separate homogeneous sampled-dispatch study (proposed, not part of Phase 5A)
+
+The classical power-of-two result concerns a many-server homogeneous
+queueing model, not one CPU and one accelerator. Use a separate
+long-run experiment with identical single-server FIFO queues, uniform
+job eligibility, Poisson arrivals and exponential service at stable
+offered loads below capacity. Compare one random draw, two independent
+draws with replacement and a full shortest-queue scan at varying
+worker counts and loads. Prespecify warmup, observation duration,
+independent seeds and a convergence/steady-state check. Report
+queue-length tail probabilities, waiting-time distributions, throughput
+and policy overhead; test finite-size behavior before any asymptotic
+claim. A controlled simulator can match the idealized assumptions;
+a separate runtime experiment must disclose measured departures
+from them, including WAL, eligibility, dispatch deferrals and actual
+service distributions. This is not a claim that IDR reproduces the
+theoretical result or a change to the proposed 280-run physical matrix.
+
 ## Later external comparison
 
 StarPU eager and model-driven scheduling are meaningful external
