@@ -407,7 +407,7 @@ test-auto-adaptive-native: all workloads workloads-cuda
 test-workloads-cuda: workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload-cuda --cpu-reference $(BUILD)/idr-workload --backend cuda --smoke
 
-test: test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
+test: test-event-dispatch test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \
@@ -661,3 +661,11 @@ test-persistent-runtime: all workloads
 test-persistent-native: all workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/persistent_experiment.py --build $(BUILD) --output $(BUILD)/phase4f-native
 	python3 $(WORKLOAD_DIR)/verify_persistent_evidence.py $(BUILD)/phase4f-native
+
+.PHONY: test-event-dispatch test-event-dispatch-native
+test-event-dispatch: all workloads
+	python3 $(WORKLOAD_DIR)/event_dispatch_experiment.py --build $(BUILD) --output $(BUILD)/phase4g-mock --mock
+
+test-event-dispatch-native: all workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/event_dispatch_experiment.py --build $(BUILD) --output $(BUILD)/phase4g-native
+	python3 $(WORKLOAD_DIR)/verify_event_evidence.py $(BUILD)/phase4g-native

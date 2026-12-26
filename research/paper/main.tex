@@ -5,7 +5,7 @@
 \usepackage[hidelinks]{hyperref}
 \title{Cost-Aware Online Task Placement in a Durable Heterogeneous CPU--GPU Runtime\\\large Working research proposal}
 \author{Pavan Kumar G P \\ BMS Institute of Technology and Management, Bengaluru}
-\date{24 December 2026}
+\date{26 December 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -35,7 +35,12 @@ A subsequent persistent CUDA worker pilot verifies 90 coordinator jobs:
 median paired dispatch-to-result latency improves by 27.36 times,
 while burst span improves by only 1.027 times at a fixed 1.05-second
 poll cadence. Physical service-process death and timeout recovery pass;
-these are not hardware fault tests.
+these are not hardware fault tests. A bounded event-driven dispatch
+pilot then verifies 90 benchmark jobs and two recovery jobs on Tesla
+T4. Relative to the same persistent worker at its legacy cadence,
+the median paired burst span ratio is 45.59 (7.01 including startup);
+dispatch-to-result latency slightly regresses. This is removal of a
+control-plane delay, not a CUDA kernel speedup.
 These small single-host studies establish functional feasibility and
 motivate further controlled evaluations; they do not establish
 cluster scalability, robust online superiority, or novelty.
@@ -481,6 +486,88 @@ in this pilot; it is not evidence of a 27-fold system throughput
 or kernel speedup. Future work should address dispatch wake-up
 and response replay semantics before evaluating faster request
 rates, then integrate multi-slot streamed execution.
+
+
+\section{Bounded event-driven worker dispatch}
+Phase 4G addresses the polling bottleneck while retaining the Phase 4F
+persistent CUDA process. An opt-in worker issues an authenticated
+bounded wait of up to one second. The coordinator parks one wait per
+live, idle, budgeted CUDA registration generation, without owning a
+task lease or memory reservation. After handling ready sockets it
+rechecks waiters using the existing priority, device feasibility,
+memory admission, lease and WAL dispatch path before group commit.
+Disconnects, pipelined frames and registration changes invalidate
+pending waits. Existing unaccepted-lease expiry handles transport loss
+after grant. The coordinator retains a bounded maintenance poll.
+
+Each opted-in request includes a random 128-bit identifier within the
+existing V1 HMAC-protected payload; the authenticated response echoes
+the identifier and the worker checks exact equality. This enables
+distinct same-second heartbeats while preserving rejection of identical
+signed replays. The worker also waits on the CUDA service socket and
+reports the result immediately on its authenticated control connection.
+The protocol uses the existing shared worker secret and replay cache;
+it does not provide durable replay protection, per-worker identity
+isolation, HA compatibility, or multi-slot execution.
+
+\subsection{Fixed paired physical protocol}
+Compare two persistent-worker configurations with the same kernels,
+16-MiB payload budget, three shape groups of three tasks each, and
+five new paired seeds (9201--9205) in alternating order. The baseline
+retains the 1.05-second legacy cadence; the treatment replaces it with
+bounded waits and immediate same-connection result reporting.
+Measure queue and dispatch latency, nine-job P95 (the maximum),
+span after registration and startup-inclusive span. The pair, not
+the individual task, is the unit of analysis. Independent CPU
+references, matched epochs and service PIDs, balanced reservations,
+cache-hit counts, and separate service death/deadline recovery are
+acceptance gates. Separate control fixtures test replay, cancellation,
+wrong response nonce and memory admission, not GPU performance.
+The comparison combines two control-plane changes and does not isolate
+their individual contributions.
+
+
+\subsection{Physical event dispatch results}
+The Colab Tesla T4 experiment (driver 580.82.07; CUDA toolkit 13.0)
+passes the focused native tests and the five paired nine-task bursts.
+All 90 benchmark outputs and two recovery outputs match 47 independent
+CPU reference jobs; each mode has 30 allocation-cache hits and 15
+misses. The memory reservation lifecycle balances and service loss
+and deadline expiry recover on replacement PIDs. An oversized task
+remains pending. Separate fixture tests accept 12 same-second signed
+heartbeats, reject identical replays and mismatched response IDs,
+cancel invalid or disconnected waits, and wake a parked waiter after
+submission. The full local CPU regression suite also passes.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrrl}
+\hline
+Metric & Poll & Event & Ratio & Range \\
+\hline
+Burst span (s) & 9.558 & 0.210 & 45.593 & 34.032--46.261 \\
+Startup + span (s) & 10.867 & 1.549 & 7.013 & 6.858--7.154 \\
+Median queue (ms) & 5238 & 44 & 119.727 & 102.765--130.950 \\
+P95 end-to-end (ms) & 9499 & 117 & 81.188 & 51.435--89.500 \\
+Median dispatch (ms) & 12 & 13 & 0.917 & 0.706--1.000 \\
+\hline
+\end{tabular}
+\caption{Phase 4G medians of five nine-job bursts by mode and median
+paired poll/event ratios with minimum and maximum paired ratios.
+Ratios are calculated within each pair before aggregation.}
+\label{tab:phase4g}
+\end{table}
+
+Large queue-inclusive ratios reflect removal of the intentionally
+retained 1.05-second polling cadence in the small baseline burst.
+In contrast, median dispatch-to-result latency regresses modestly
+and the median setup time remains zero in both modes because most
+jobs are cache hits. Startup-inclusive span is a more conservative
+ratio of 7.013. This is neither a CUDA kernel speedup nor a
+comparison against a tuned production scheduler. The five paired
+bursts cannot establish a population-tail estimate, multi-device
+scalability or a general speedup.
 
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.

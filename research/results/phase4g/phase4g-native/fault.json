@@ -1,0 +1,521 @@
+{
+  "coordinator": [
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_capability",
+      "level": "info",
+      "msg": "worker=2 budget_bytes=16777216",
+      "ts": "2026-12-26T03:58:53.948Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=1 worker=2 bytes=3084 budget_bytes=16777216",
+      "ts": "2026-12-26T03:58:53.983Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 1 to worker 2.",
+      "ts": "2026-12-26T03:58:53.983Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=1 worker=2 bytes=3084",
+      "ts": "2026-12-26T03:58:54.155Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=1 worker=2 exit=-1 state=3",
+      "ts": "2026-12-26T03:58:54.155Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=1 worker_id=2 exit=-1 state=3 queue_wait_ms=0 dispatch_to_result_ms=173 end_to_end_ms=173",
+      "ts": "2026-12-26T03:58:54.155Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=2 worker=2 bytes=3084 budget_bytes=16777216",
+      "ts": "2026-12-26T03:58:54.394Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 2 to worker 2.",
+      "ts": "2026-12-26T03:58:54.394Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=2 worker=2 bytes=3084",
+      "ts": "2026-12-26T03:58:54.402Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=2 worker=2 exit=0 state=2",
+      "ts": "2026-12-26T03:58:54.402Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=2 worker_id=2 exit=0 state=2 queue_wait_ms=0 dispatch_to_result_ms=8 end_to_end_ms=8",
+      "ts": "2026-12-26T03:58:54.402Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=3 worker=2 bytes=3084 budget_bytes=16777216",
+      "ts": "2026-12-26T03:58:54.452Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 3 to worker 2.",
+      "ts": "2026-12-26T03:58:54.452Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=3 worker=2 bytes=3084",
+      "ts": "2026-12-26T03:58:56.579Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=3 worker=2 exit=-1 state=4",
+      "ts": "2026-12-26T03:58:56.579Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=3 worker_id=2 exit=-1 state=4 queue_wait_ms=0 dispatch_to_result_ms=2127 end_to_end_ms=2127",
+      "ts": "2026-12-26T03:58:56.579Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_reserve",
+      "level": "info",
+      "msg": "task=4 worker=2 bytes=3084 budget_bytes=16777216",
+      "ts": "2026-12-26T03:58:56.832Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_dispatched",
+      "level": "info",
+      "msg": "Dispatched task 4 to worker 2.",
+      "ts": "2026-12-26T03:58:56.832Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "gpu_memory_release",
+      "level": "info",
+      "msg": "task=4 worker=2 bytes=3084",
+      "ts": "2026-12-26T03:58:56.840Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_result",
+      "level": "info",
+      "msg": "Result: task=4 worker=2 exit=0 state=2",
+      "ts": "2026-12-26T03:58:56.840Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "task_latency",
+      "level": "info",
+      "msg": "task_id=4 worker_id=2 exit=0 state=2 queue_wait_ms=0 dispatch_to_result_ms=8 end_to_end_ms=8",
+      "ts": "2026-12-26T03:58:56.840Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_parked",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:53.949Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:53.983Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_parked",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:54.370Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:54.394Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_parked",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:54.405Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:54.452Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_parked",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:56.788Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_dispatch",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:56.832Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_parked",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:56.843Z"
+    },
+    {
+      "corr": "c-000002",
+      "event": "event_wait_parked",
+      "level": "debug",
+      "msg": "worker=2",
+      "ts": "2026-12-26T03:58:57.843Z"
+    }
+  ],
+  "observations": [
+    {
+      "case": "death",
+      "dispatch": {
+        "epoch": 1,
+        "pid": 4870,
+        "task_id": 1
+      },
+      "latency": {
+        "dispatch_to_result_ms": 173,
+        "end_to_end_ms": 173,
+        "exit": -1,
+        "queue_wait_ms": 0,
+        "state": 3,
+        "task_id": 1,
+        "worker_id": 2
+      },
+      "new_pid": 4874,
+      "old_pid": 4870,
+      "recovery_dispatch": {
+        "epoch": 2,
+        "pid": 4874,
+        "task_id": 2
+      },
+      "recovery_latency": {
+        "dispatch_to_result_ms": 8,
+        "end_to_end_ms": 8,
+        "exit": 0,
+        "queue_wait_ms": 0,
+        "state": 2,
+        "task_id": 2,
+        "worker_id": 2
+      },
+      "recovery_result": [
+        2,
+        2,
+        0,
+        2
+      ],
+      "recovery_task": 2,
+      "result": [
+        1,
+        2,
+        -1,
+        3
+      ],
+      "task": 1
+    },
+    {
+      "case": "timeout",
+      "dispatch": {
+        "epoch": 3,
+        "pid": 4874,
+        "task_id": 3
+      },
+      "latency": {
+        "dispatch_to_result_ms": 2127,
+        "end_to_end_ms": 2127,
+        "exit": -1,
+        "queue_wait_ms": 0,
+        "state": 4,
+        "task_id": 3,
+        "worker_id": 2
+      },
+      "new_pid": 4893,
+      "old_pid": 4874,
+      "recovery_dispatch": {
+        "epoch": 4,
+        "pid": 4893,
+        "task_id": 4
+      },
+      "recovery_latency": {
+        "dispatch_to_result_ms": 8,
+        "end_to_end_ms": 8,
+        "exit": 0,
+        "queue_wait_ms": 0,
+        "state": 2,
+        "task_id": 4,
+        "worker_id": 2
+      },
+      "recovery_result": [
+        4,
+        2,
+        0,
+        2
+      ],
+      "recovery_task": 4,
+      "result": [
+        3,
+        2,
+        -1,
+        4
+      ],
+      "task": 3
+    },
+    {
+      "case": "over_budget",
+      "pending": true,
+      "task": 5
+    }
+  ],
+  "worker": [
+    {
+      "budget_bytes": 16777216,
+      "event": "ready",
+      "persistent": 1,
+      "pid": 4870,
+      "startup_ns": 221722997
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=4870 budget_bytes=16777216",
+      "ts": "2026-12-26T03:58:53.948Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=1 command=/content/idr-phase4g-djn8b6n2/repo/build/idr-workload-cuda argc=7 epoch=1",
+      "ts": "2026-12-26T03:58:53.986Z"
+    },
+    {
+      "event": "persistent_cuda_dispatch",
+      "level": "info",
+      "msg": "task_id=1 epoch=1 pid=4870",
+      "ts": "2026-12-26T03:58:53.989Z"
+    },
+    {
+      "event": "persistent_cuda_reset",
+      "level": "warn",
+      "msg": "task_id=1 epoch=1 pid=4870 reason=protocol_or_exit",
+      "ts": "2026-12-26T03:58:54.079Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=1 epoch=1 state=3 exit=-1",
+      "ts": "2026-12-26T03:58:54.155Z"
+    },
+    {
+      "budget_bytes": 16777216,
+      "event": "ready",
+      "persistent": 1,
+      "pid": 4874,
+      "startup_ns": 209594622
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=4874 budget_bytes=16777216",
+      "ts": "2026-12-26T03:58:54.370Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=2 command=/content/idr-phase4g-djn8b6n2/repo/build/idr-workload-cuda argc=7 epoch=2",
+      "ts": "2026-12-26T03:58:54.398Z"
+    },
+    {
+      "event": "persistent_cuda_dispatch",
+      "level": "info",
+      "msg": "task_id=2 epoch=2 pid=4874",
+      "ts": "2026-12-26T03:58:54.401Z"
+    },
+    {
+      "backend": "cuda",
+      "cache_hit": false,
+      "compute_ns": 167936,
+      "contract": 1,
+      "d2h_ns": 16987,
+      "device": 0,
+      "device_payload_bytes": 3084,
+      "digest": "68b1ab1bacc164ca",
+      "epoch": 2,
+      "h2d_ns": 35288,
+      "input_bytes": 2056,
+      "mode": "native",
+      "output_bytes": 1028,
+      "persistent": 1,
+      "pid": 4874,
+      "repeat": 0,
+      "seed": 10001,
+      "setup_ns": 185901,
+      "size": 257,
+      "task_id": 2,
+      "total_ns": 235900,
+      "verified": true,
+      "workload": "vadd"
+    },
+    {
+      "code": 0,
+      "epoch": 2,
+      "event": "done",
+      "persistent": 1,
+      "pid": 4874,
+      "task_id": 2,
+      "wall_ns": 441745
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=2 epoch=2 state=2 exit=0",
+      "ts": "2026-12-26T03:58:54.402Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=3 command=/content/idr-phase4g-djn8b6n2/repo/build/idr-workload-cuda argc=7 epoch=3",
+      "ts": "2026-12-26T03:58:54.454Z"
+    },
+    {
+      "event": "persistent_cuda_dispatch",
+      "level": "info",
+      "msg": "task_id=3 epoch=3 pid=4874",
+      "ts": "2026-12-26T03:58:54.458Z"
+    },
+    {
+      "event": "persistent_cuda_reset",
+      "level": "warn",
+      "msg": "task_id=3 epoch=3 pid=4874 reason=timeout",
+      "ts": "2026-12-26T03:58:56.459Z"
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=3 epoch=3 state=4 exit=-1",
+      "ts": "2026-12-26T03:58:56.578Z"
+    },
+    {
+      "budget_bytes": 16777216,
+      "event": "ready",
+      "persistent": 1,
+      "pid": 4893,
+      "startup_ns": 203588395
+    },
+    {
+      "event": "persistent_cuda_ready",
+      "level": "info",
+      "msg": "pid=4893 budget_bytes=16777216",
+      "ts": "2026-12-26T03:58:56.787Z"
+    },
+    {
+      "event": "task_received",
+      "level": "info",
+      "msg": "Task received: id=4 command=/content/idr-phase4g-djn8b6n2/repo/build/idr-workload-cuda argc=7 epoch=4",
+      "ts": "2026-12-26T03:58:56.836Z"
+    },
+    {
+      "event": "persistent_cuda_dispatch",
+      "level": "info",
+      "msg": "task_id=4 epoch=4 pid=4893",
+      "ts": "2026-12-26T03:58:56.839Z"
+    },
+    {
+      "backend": "cuda",
+      "cache_hit": false,
+      "compute_ns": 126528,
+      "contract": 1,
+      "d2h_ns": 16425,
+      "device": 0,
+      "device_payload_bytes": 3084,
+      "digest": "8f3bae328ebdac27",
+      "epoch": 4,
+      "h2d_ns": 34639,
+      "input_bytes": 2056,
+      "mode": "native",
+      "output_bytes": 1028,
+      "persistent": 1,
+      "pid": 4893,
+      "repeat": 0,
+      "seed": 10002,
+      "setup_ns": 192797,
+      "size": 257,
+      "task_id": 4,
+      "total_ns": 190985,
+      "verified": true,
+      "workload": "vadd"
+    },
+    {
+      "code": 0,
+      "epoch": 4,
+      "event": "done",
+      "persistent": 1,
+      "pid": 4893,
+      "task_id": 4,
+      "wall_ns": 402089
+    },
+    {
+      "event": "persistent_cuda_result",
+      "level": "info",
+      "msg": "task_id=4 epoch=4 state=2 exit=0",
+      "ts": "2026-12-26T03:58:56.840Z"
+    },
+    {
+      "event": "event_dispatch_enabled",
+      "level": "info",
+      "msg": "Waiting for work on coordinator events.",
+      "ts": "2026-12-26T03:58:53.948Z"
+    }
+  ]
+}

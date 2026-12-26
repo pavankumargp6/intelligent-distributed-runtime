@@ -1,0 +1,19 @@
+{
+  "cases": [
+    "same_second_heartbeats",
+    "identical_signed_replay_rejected",
+    "idle_timeout",
+    "duplicate_wait_rejected",
+    "registration_generation_cancel",
+    "pipelining_cancel",
+    "disconnect_no_lease",
+    "fresh_wait_dispatch_and_wrong_epoch_rejection",
+    "submission_wakes_parked_waiter"
+  ],
+  "dispatch_count": 2,
+  "distinct_heartbeat_seconds": 1,
+  "heartbeat_requests": 12,
+  "idle_wait_ms": 1000.633367,
+  "mode": "control_only",
+  "submit_to_assignment_ms": 4.700064
+}

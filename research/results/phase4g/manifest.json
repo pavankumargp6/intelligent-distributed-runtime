@@ -1,0 +1,21 @@
+{
+  "base_commit": "cd1ec93a676f57fd0033d8d12a55aec764496d43",
+  "base_tree": "dd1a4335903923c48faf3be9857c19ce1c9ca855",
+  "diff_sha256": "9b265a2695f7fffb321c7d2080aed5bb3b43536d252361085f06a9c7e8be24b9",
+  "source_sha256": {
+    "Makefile": "3b5db7b458e1ec5190678983ca54c72ed3f27ceff8fc73d329a53481bae9886a",
+    "research/workloads/event_dispatch_experiment.py": "8bdb3961464eaf7b40e74f05225f6a0dff258b739208891a20b020def246b634",
+    "research/workloads/verify_event_evidence.py": "9e7ae4834a4a848728b16d201a2ad43a01667fb4b2798576a092c7906e480757",
+    "src/connection_pool.c": "ff90766f2f03e9ff347ab2065b03615f829616ba695631979ef7903ef33e334c",
+    "src/connection_pool.h": "c69d724d77bd37625d66527a86063c0a62f810d47ca40849cf72d00cdfcf0c45",
+    "src/coordinator_handlers.c": "28305c9f7b1d2581a7aebf7cbaafc3d3bf7258e57dbd0518266a8990571be47a",
+    "src/coordinator_handlers.h": "91061cd59bd5679202bd33ef6cabd875512d729dfb45f6d425c8d023ee74ce36",
+    "src/event_dispatch.h": "10842cfeff09326f45a92f79b0ec22192fcdd6cdf12c32a762515bda64993d17",
+    "src/runtime_server.c": "7d1af7d7b68345234082691b66202191793982b61e38957517ac56faf9c2a7ea",
+    "src/worker_agent.c": "90e4f9b34b0be411829a9a1bb34f2e81d0e738f5a476cc84348b8627a170509b",
+    "src/worker_connection.c": "695fc4e0d38dda29f09f6dcf6419afb56b16d96fafa3ff56ef2a11a7add567e8",
+    "src/worker_connection.h": "00d8e35c373c23ead54cfff622da53ca65008fbac8d035a152afb6aa1b7d250e",
+    "src/worker_registry.c": "d5ce9ebb535d212729e8ef71b3937221f6e190d15f9a5f9cb0127b22783fdd14",
+    "src/worker_registry.h": "b13535192d90e9d96f7021781b83d65556fba8911983187ecd1a6f0cb0dff911"
+  }
+}

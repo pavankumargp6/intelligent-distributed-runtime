@@ -139,6 +139,10 @@ void pool_remove(struct ConnectionPool *pool, int index)
     c->closing_after_flush = 0;
     c->peer_role = CONN_ROLE_UNSET;
     c->response_secret = NULL;
+    c->response_nonce[0]='\0';
+    c->wait_worker_id=0;
+    c->wait_deadline_ms=0;
+    c->wait_generation=0;
     c->response_direction = AUTH_DIR_WORKER_TO_COORD;
 
     if (pool->count > 0)
@@ -308,10 +312,16 @@ int pool_queue_message(struct Connection *conn, const char *message)
 
     if (conn->response_secret != NULL)
     {
+        char correlated[AUTH_MAX_SIGNED_SIZE];
+        if (conn->response_nonce[0]) {
+            if (!idr_event_wrap(message,conn->response_nonce,correlated,sizeof correlated))
+                return 0;
+            to_send=correlated;
+        }
         AuthResult r = auth_sign(conn->response_secret,
                                  conn->response_direction,
                                  AUTH_ROLE_COORDINATOR,
-                                 message,
+                                 to_send,
                                  signed_buf,
                                  sizeof(signed_buf));
 

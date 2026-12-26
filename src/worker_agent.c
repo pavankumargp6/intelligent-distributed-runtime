@@ -11,6 +11,8 @@
 #include "worker.h"
 #include "persistent_worker.h"
 #include "persistent_protocol.h"
+#include "event_dispatch.h"
+#include "auth_config.h"
 #include "workload_routing.h"
 #include "worker_connection.h"
 #include "worker_registration_client.h"
@@ -355,6 +357,17 @@ int main(int argc, char *argv[])
     const char *persistent_env=getenv(IDR_PERSISTENT_ENV);
     int persistent=persistent_env && !strcmp(persistent_env,"1");
     struct PersistentWorker service=IDR_PERSISTENT_INIT;
+    const char *event_env=getenv(IDR_EVENT_ENV);
+    int event_dispatch=event_env && !strcmp(event_env,"1");
+    /* Current event protocol deliberately uses the existing shared-worker
+     * secret model. Do not silently fall back to an insecure or legacy peer. */
+    if ((event_env && strcmp(event_env,"0") && !event_dispatch) ||
+        (event_dispatch && (!persistent || !auth_config_init() || !auth_config_is_secure() ||
+                            !auth_config_worker_secret(worker.id) || !auth_config_worker_secret(0) ||
+                            strcmp(auth_config_worker_secret(worker.id),auth_config_worker_secret(0))))) {
+        log_error("event_config_invalid","Event dispatch requires authenticated persistent CUDA with shared worker secret.");
+        return 1;
+    }
     if ((persistent_env && strcmp(persistent_env,"0") && !persistent) ||
         (persistent && (!(cuda_path && *cuda_path) || !memory_cap ||
          getenv("IDR_SANDBOX_DIR") || getenv("IDR_RLIMITS") ||
@@ -435,6 +448,10 @@ int main(int argc, char *argv[])
         log_info("workload_capability_ready", "Dedicated %s worker, one slot.", worker.gpu_memory_budget_bytes?"CUDA_MEM_V1":worker.cuda_workload_path[0]?"CUDA_V1":"CPU_V1");
     }
     double agent_interval = parse_agent_interval();
+    if (event_dispatch) {
+        agent_interval=1.0; /* active-service heartbeat bound; never idle sleep */
+        log_info("event_dispatch_enabled","Waiting for work on coordinator events.");
+    }
 
     printf("\n========================================\n");
     printf("             WORKER AGENT\n");
@@ -464,6 +481,7 @@ int main(int argc, char *argv[])
     struct WorkerConnection conn;
     memset(&conn, 0, sizeof(conn));
     conn.fd = -1;
+    conn.event_dispatch=event_dispatch;
 
     int registered = 0;
 
@@ -476,7 +494,8 @@ int main(int argc, char *argv[])
             if (idr_persistent_poll(&service,&result)) {
                 log_info("persistent_cuda_result","task_id=%d epoch=%d state=%d exit=%d",
                          result.id,result.epoch,result.state,result.exit_status);
-                if (!report_persistent_result(&worker,&result,conn.fd,service.fd)) {
+                if (!(event_dispatch?worker_send_result(&conn,&worker,&result):
+                      report_persistent_result(&worker,&result,conn.fd,service.fd))) {
                     /* Do not take another lease if completion is uncertain. */
                     idr_persistent_stop(&service);
                     return 1;
@@ -527,7 +546,8 @@ int main(int argc, char *argv[])
 
         /* While active, the socket wait replaces polling sleep. If it
          * completed early, preserve the configured idle cadence. */
-        sleep_seconds(persistent && service.active?0.0:agent_interval-spent);
+        if (!event_dispatch)
+            sleep_seconds(persistent && service.active?0.0:agent_interval-spent);
 
         log_debug("heartbeat_sending",
                   "Sending heartbeat for worker %d...",
@@ -635,7 +655,8 @@ int main(int argc, char *argv[])
                 task.exit_status=-1;
                 task.pid=-1;
                 idr_persistent_stop(&service);
-                if (!report_persistent_result(&worker,&task,conn.fd,service.fd)) return 1;
+                if (!(event_dispatch?worker_send_result(&conn,&worker,&task):
+                      report_persistent_result(&worker,&task,conn.fd,service.fd))) return 1;
             }
             continue;
         }

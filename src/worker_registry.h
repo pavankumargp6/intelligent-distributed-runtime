@@ -63,6 +63,7 @@ struct WorkerRegistryEntry
      * dispatch and decremented on result, timeout, or reap.
      */
     int running_tasks;
+    uint64_t registration_generation; /* cancel outstanding waits on re-registration */
     uint64_t gpu_reserved_bytes; /* coupled to the existing dedicated slot */
 
     /*

@@ -757,10 +757,10 @@ int coordinator_handle_submit(struct Runtime *runtime,
     return 1;
 }
 
-int coordinator_handle_task_request(struct Runtime *runtime,
+int coordinator_try_task_request(struct Runtime *runtime,
                                     struct InFlightTable *table,
                                     struct Connection *conn,
-                                    const char *message)
+                                    const char *message, int defer_empty)
 {
     if (runtime == NULL || table == NULL || conn == NULL ||
         message == NULL)
@@ -823,6 +823,7 @@ int coordinator_handle_task_request(struct Runtime *runtime,
                                        &selected) ||
         selected == NULL)
     {
+        if (defer_empty) return 2; /* no lease, no reply yet */
         pool_send_message(conn, "NO_TASK");
         return 1;
     }
@@ -937,6 +938,12 @@ int coordinator_handle_task_request(struct Runtime *runtime,
              selected->id);
 
     return 1;
+}
+
+int coordinator_handle_task_request(struct Runtime *runtime,struct InFlightTable *table,
+                                    struct Connection *conn,const char *message)
+{
+    return coordinator_try_task_request(runtime,table,conn,message,0);
 }
 
 int coordinator_handle_task_accept(struct Runtime *runtime,

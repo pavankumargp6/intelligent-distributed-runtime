@@ -68,3 +68,6 @@ reference executable to cross-check digests. Run CPU and CUDA on the same
 host to compare comparable wall times. CUDA event compute is not directly
 comparable to CPU total elapsed time, and per-call total excludes allocation
 and process startup. Keep every dataset, including negative results.
+
+For the opt-in persistent CUDA event wait and authenticated response
+correlation, see [Phase 4G event dispatch](event-dispatch.md).

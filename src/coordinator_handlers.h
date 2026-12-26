@@ -16,6 +16,10 @@ int coordinator_handle_task_request(struct Runtime *runtime,
                                     struct Connection *conn,
                                     const char *message);
 
+/* Returns 2 only when defer_empty is true and no compatible lease exists. */
+int coordinator_try_task_request(struct Runtime *runtime,struct InFlightTable *table,
+                                 struct Connection *conn,const char *message,int defer_empty);
+
 int coordinator_handle_task_accept(struct Runtime *runtime,
                                    struct InFlightTable *table,
                                    struct Connection *conn,

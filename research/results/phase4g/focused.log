@@ -1,0 +1,63 @@
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads tests/persistent_protocol_test.c -o build/persistent-protocol-test
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" -Werror tests/gpu_memory_test.c src/scheduler.c src/task_queue.c \
+    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+    src/worker_registration.c src/task_metrics.c src/log.c -o build/gpu_memory_test
+build/persistent-protocol-test
+PASS: bounded datagrams, strict fields, EOF, nonblocking receive, SIGPIPE suppression
+===== connection pool unit test =====
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  tests/connection_pool_test.c \
+    src/connection_pool.c src/network_protocol.c src/runtime_endpoint.c src/log.c \
+    src/runtime_limits.c \
+    src/sha256.c src/hmac.c src/auth.c src/auth_config.c \
+    -o build/connection_pool_test
+build/gpu_memory_test
+PASS: bounded payloads, strict capability, budget boundary, explicit pending, auto fallback across policies, single-slot reservation, heartbeat and release/re-registration
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads research/workloads/workload_main.c research/workloads/workload_service.c research/workloads/workload_cpu.c research/workloads/workload_cuda_stub.c -o build/idr-workload
+build/connection_pool_test
+PASS: EAGAIN on empty socket preserves state
+PASS: write pipelined frames
+PASS: first pipelined frame ready
+PASS: copy first payload
+PASS: reject insufficient payload capacity
+PASS: consume first frame
+PASS: buffered frame requests service without new input
+PASS: second frame ready without another recv
+PASS: copy second payload
+PASS: consume both frames
+PASS: EAGAIN after draining preserves state
+PASS: write valid frame then oversized header
+PASS: valid frame ready
+PASS: copy valid frame
+PASS: oversized following header is not overwritten
+PASS: removing unused slot does not decrement count
+PASS: pool_add accepted fd
+PASS: partial header returns 0
+PASS: received 2 bytes
+PASS: complete message returns 1
+PASS: expected total = 4 + 5
+PASS: payload NUL-terminated
+PASS: oversize length returns -1
+PASS: peer close returns -1
+PASS: pool_add for idle test
+PASS: count is 1 after add
+PASS: one connection expired
+PASS: count is 0 after expiry
+PASS: pool_flush on queued message succeeded
+PASS: send buffer fully drained
+PASS: peer received all bytes
+PASS: peer received correct length prefix
+PASS: peer received correct payload
+
+33 passed, 0 failed
+
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_main.c -o build/workload_main.o
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_cpu.c -o build/workload_cpu.o
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads -c research/workloads/workload_service.c -o build/workload_service.o
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu build/workload_main.o build/workload_cpu.o build/workload_service.o -o build/idr-workload-cuda
+cc -std=c11 -O3 -Wall -Wextra -Werror -Iresearch/workloads tests/workload_test.c research/workloads/workload_cpu.c -o build/workload-test
+build/workload-test
+PASS: exact known answers, corruption detection, odd sizes, bounds, deterministic digests
+python3 research/workloads/benchmark.py --binary build/idr-workload --smoke
+PASS: CLI bounds, exact verification, odd sizes, deterministic digests, unavailable/invalid rows
+python3 research/workloads/benchmark.py --binary build/idr-workload-cuda --cpu-reference build/idr-workload --backend cuda --smoke
+PASS: CLI bounds, exact verification, odd sizes, deterministic digests, unavailable/invalid rows

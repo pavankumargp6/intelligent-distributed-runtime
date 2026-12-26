@@ -1,0 +1,241 @@
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/log.c src/wal.c src/recovery.c src/metrics_json.c src/metrics_http.c src/config.c src/ha.c src/ha_config.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/runtime_server_main.c src/runtime_server.c src/runtime.c src/worker_registry.c src/task_manager.c src/task_queue.c src/scheduler.c src/worker_pool.c src/worker.c src/worker_resources.c src/process_info.c src/cpu_monitor.c src/task_executor.c src/task_metrics.c src/runtime_stats.c src/worker_registration.c src/coordinator_tasks.c src/coordinator_handlers.c src/connection_pool.c  -o build/runtime_server
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/log.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/worker_agent.c src/persistent_worker.c src/worker.c src/worker_resources.c src/process_info.c src/cpu_monitor.c src/worker_registration.c src/worker_registration_client.c src/worker_task_client.c src/worker_connection.c src/task_executor.c src/task_metrics.c  -o build/worker_agent
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_submit.c src/client_connection.c  -o build/client_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_persistent_submit.c src/client_connection.c  -o build/client_persistent_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_query.c  -o build/client_query
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c tests/client_status.c  -o build/client_status
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c src/log.c src/wal.c src/idrctl.c src/client_connection.c  -o build/idrctl
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" tests/raw_submit.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c  src/log.c -o build/raw_submit
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\"  tests/client_metrics.c src/network_protocol.c src/runtime_endpoint.c src/runtime_limits.c src/wire_fields.c src/sha256.c src/hmac.c src/auth.c src/auth_config.c src/policy.c src/ha_protocol.c  src/log.c  -o build/client_metrics
+cc -Wall -Wextra -Isrc -DIDR_VERSION=\"0.8.0\" src/idr_devices.c src/device_inventory.c -o build/idr-devices
+nvcc -std=c++14 -O3 -arch=native -Iresearch/workloads research/workloads/workload_cuda.cu build/workload_main.o build/workload_cpu.o build/workload_service.o -o build/idr-workload-cuda
+
+Build complete:
+  build/runtime_server
+  build/worker_agent
+  build/client_submit
+  build/client_persistent_submit
+  build/client_query
+  build/client_status
+  build/idrctl
+  build/idr-devices (experimental)
+python3 research/workloads/event_dispatch_experiment.py --build build --output build/phase4g-native
+PASS bounded wait, cancellation, replay and response nonce controls
+PASS event path daemon death, timeout, restart and memory admission
+PASS 9201 poll span seconds 9.519
+PASS 9201 event span seconds 0.28
+PASS 9202 event span seconds 0.231
+PASS 9202 poll span seconds 9.554
+PASS 9203 poll span seconds 9.572
+PASS 9203 event span seconds 0.207
+PASS 9204 event span seconds 0.208
+PASS 9204 poll span seconds 9.571
+PASS 9205 poll span seconds 9.558
+PASS 9205 event span seconds 0.21
+python3 research/workloads/verify_event_evidence.py build/phase4g-native
+{
+  "benchmark_tasks": 90,
+  "cache_hits": {
+    "event": 30,
+    "poll": 30
+  },
+  "controls": {
+    "cases": [
+      "same_second_heartbeats",
+      "identical_signed_replay_rejected",
+      "idle_timeout",
+      "duplicate_wait_rejected",
+      "registration_generation_cancel",
+      "pipelining_cancel",
+      "disconnect_no_lease",
+      "fresh_wait_dispatch_and_wrong_epoch_rejection",
+      "submission_wakes_parked_waiter"
+    ],
+    "dispatch_count": 2,
+    "distinct_heartbeat_seconds": 1,
+    "heartbeat_requests": 12,
+    "idle_wait_ms": 1000.633367,
+    "mode": "control_only",
+    "submit_to_assignment_ms": 4.700064
+  },
+  "faults": [
+    "daemon_death",
+    "task_timeout"
+  ],
+  "gpu": {
+    "backend": "cuda",
+    "compute_capability": "7.5",
+    "device": 0,
+    "driver_version": 13000,
+    "memory_bytes": 15637086208,
+    "mode": "native",
+    "name": "Tesla T4",
+    "runtime_version": 13000
+  },
+  "paired_trials": 5,
+  "pairs": {
+    "9201": {
+      "event": {
+        "median_dispatch_ms": 17,
+        "median_queue_ms": 50,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 184,
+        "span_ns": 279707501,
+        "startup_ns": 1311330530
+      },
+      "poll": {
+        "median_dispatch_ms": 12,
+        "median_queue_ms": 5228,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9464,
+        "span_ns": 9518954166,
+        "startup_ns": 1391935534
+      }
+    },
+    "9202": {
+      "event": {
+        "median_dispatch_ms": 17,
+        "median_queue_ms": 51,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 118,
+        "span_ns": 230806379,
+        "startup_ns": 1318299903
+      },
+      "poll": {
+        "median_dispatch_ms": 12,
+        "median_queue_ms": 5241,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9507,
+        "span_ns": 9554314354,
+        "startup_ns": 1310047282
+      }
+    },
+    "9203": {
+      "event": {
+        "median_dispatch_ms": 13,
+        "median_queue_ms": 43,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 117,
+        "span_ns": 206914143,
+        "startup_ns": 1315221204
+      },
+      "poll": {
+        "median_dispatch_ms": 12,
+        "median_queue_ms": 5235,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9499,
+        "span_ns": 9572066144,
+        "startup_ns": 1314619026
+      }
+    },
+    "9204": {
+      "event": {
+        "median_dispatch_ms": 12,
+        "median_queue_ms": 44,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 112,
+        "span_ns": 207548206,
+        "startup_ns": 1360463382
+      },
+      "poll": {
+        "median_dispatch_ms": 11,
+        "median_queue_ms": 5268,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9515,
+        "span_ns": 9570630908,
+        "startup_ns": 1262995553
+      }
+    },
+    "9205": {
+      "event": {
+        "median_dispatch_ms": 13,
+        "median_queue_ms": 40,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 106,
+        "span_ns": 209643379,
+        "startup_ns": 1309514610
+      },
+      "poll": {
+        "median_dispatch_ms": 13,
+        "median_queue_ms": 5238,
+        "median_setup_ns": 0,
+        "p95_end_to_end_ms": 9487,
+        "span_ns": 9558314583,
+        "startup_ns": 1308985660
+      }
+    }
+  },
+  "ratios": {
+    "median_dispatch_ms": {
+      "max": 1.0,
+      "median": 0.9166666666666666,
+      "min": 0.7058823529411765,
+      "paired": [
+        0.7058823529411765,
+        0.7058823529411765,
+        0.9230769230769231,
+        0.9166666666666666,
+        1.0
+      ]
+    },
+    "median_queue_ms": {
+      "max": 130.95,
+      "median": 119.72727272727273,
+      "min": 102.76470588235294,
+      "paired": [
+        104.56,
+        102.76470588235294,
+        121.74418604651163,
+        119.72727272727273,
+        130.95
+      ]
+    },
+    "p95_end_to_end_ms": {
+      "max": 89.5,
+      "median": 81.1880341880342,
+      "min": 51.43478260869565,
+      "paired": [
+        51.43478260869565,
+        80.5677966101695,
+        81.1880341880342,
+        84.95535714285714,
+        89.5
+      ]
+    },
+    "span_ns": {
+      "max": 46.26105303976249,
+      "median": 45.593209900513955,
+      "min": 34.03181585037292,
+      "paired": [
+        34.03181585037292,
+        41.395365220820004,
+        46.26105303976249,
+        46.112809609156535,
+        45.593209900513955
+      ]
+    },
+    "startup_plus_span_ns": {
+      "max": 7.153502349122689,
+      "median": 7.01330939151146,
+      "min": 6.857717721016563,
+      "paired": [
+        6.857717721016563,
+        7.01330939151146,
+        7.152245161021151,
+        6.909149488377378,
+        7.153502349122689
+      ]
+    }
+  },
+  "raw_sha256": {
+    "control.json": "a76c5e8ac36d0efa886f1320c47e763343e214473d8acff2f7a3f026ce33829c",
+    "fault.json": "4fcb12cd40f0660883cd6f608aae7fe0498b075223f5d1f7bd3181146268b7d2",
+    "gpu-probe.json": "5d63224c33fc6b28ec9514597660c4821db8a23ecfdc3e81700b2ecfc2dc402b",
+    "references.json": "71acade74f3a1f0560f6a7ebe9a29a1aba5c22ad37b1208897dd22afe150d646",
+    "status.json": "c085837e10854b6242df4d12a05ac7447b1f739980988d15afc0851d9be2ae10",
+    "trials.json": "f8580eb55d9d9ff7d98668360d18f31761d770535274cfebcde8c0fa6eba7568",
+    "wrong-echo.json": "fe945f862854f8909ecdbd4a1a2c87217c695c706ca35cb744d46bf033cf6a53"
+  },
+  "reference_jobs": 47,
+  "verified_job_records": 92
+}

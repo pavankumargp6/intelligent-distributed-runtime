@@ -14,6 +14,8 @@
 
 #include "runtime_server.h"
 #include "workload_routing.h"
+#include "wire_fields.h"
+#include <limits.h>
 #include "network_protocol.h"
 #include "worker_registration.h"
 #include "runtime_limits.h"
@@ -180,6 +182,7 @@ static int classify_message(const char *message,
     if (strncmp(message, "REGISTER|", 9) == 0 ||
         strncmp(message, "HEARTBEAT|", 10) == 0 ||
         strncmp(message, "TASK_REQUEST|", 13) == 0 ||
+        strncmp(message, "TASK_WAIT|", 10) == 0 ||
         strncmp(message, "TASK_ACCEPT|", 12) == 0 ||
         strncmp(message, "TASK_RESULT|", 12) == 0)
     {
@@ -210,12 +213,100 @@ static int classify_message(const char *message,
     return 0;
 }
 
+static struct WorkerRegistryEntry *event_entry(struct Runtime *runtime,int worker_id)
+{
+    for (int i=0;i<runtime->registry.count;i++)
+        if (runtime->registry.workers[i].worker.id==worker_id) return &runtime->registry.workers[i];
+    return NULL;
+}
+
+/* A wait owns no task or memory reservation. Only the normal dispatch
+ * handler may grant a lease, and only after rechecking current state. */
+static int park_event_wait(struct Runtime *runtime,struct ConnectionPool *pool,
+                           struct Connection *conn,const char *msg)
+{
+    const char *cursor=msg+10;
+    long id,seq;
+    if (!conn->response_nonce[0] || runtime->ha ||
+        !wire_read_int(&cursor,&id) || id<=0 || id>INT_MAX ||
+        !wire_read_delimiter(&cursor) || !wire_read_int(&cursor,&seq) ||
+        seq<0 || *cursor!='\0') {
+        pool_send_message(conn,"EVENT_REJECT");
+        return 0;
+    }
+    struct WorkerRegistryEntry *e=event_entry(runtime,(int)id);
+    uint64_t now=idr_event_now_ms();
+    if (!e || !e->worker.gpu_memory_budget_bytes || !e->worker.cuda_workload_path[0] ||
+        !is_worker_live(&runtime->registry,(int)id) || e->running_tasks!=0 || !now) {
+        pool_send_message(conn,"EVENT_REJECT");
+        return 0;
+    }
+    for (size_t i=0;i<pool->capacity;i++) {
+        struct Connection *other=&pool->conns[i];
+        if (other!=conn && other->fd>=0 && other->wait_worker_id==id &&
+            other->wait_generation==e->registration_generation) {
+            pool_send_message(conn,"EVENT_REJECT");
+            return 0;
+        }
+    }
+    conn->wait_worker_id=(int)id;
+    conn->wait_generation=e->registration_generation;
+    conn->wait_deadline_ms=now+IDR_EVENT_WAIT_MS;
+    log_debug("event_wait_parked","worker=%ld",id);
+    return 1;
+}
+
+/* Run after all ready sockets have been handled, before group commit.
+ * SUBMIT and RESULT/accept changes can wake a waiter during that same
+ * iteration. The poll timeout is merely a bounded idle/maintenance tick. */
+static void service_event_waiters(struct Runtime *runtime,struct InFlightTable *table,
+                                  struct ConnectionPool *pool)
+{
+    uint64_t now=idr_event_now_ms();
+    for (size_t i=0;i<pool->capacity;i++) {
+        struct Connection *c=&pool->conns[i];
+        if (c->fd<0 || !c->wait_worker_id) continue;
+        struct WorkerRegistryEntry *e=event_entry(runtime,c->wait_worker_id);
+        int worker_id=c->wait_worker_id;
+        int answered=0;
+        set_connection_correlation(c);
+        if (!e || e->registration_generation!=c->wait_generation ||
+            !is_worker_live(&runtime->registry,worker_id) || !now || runtime->ha) {
+            answered=1;
+            pool_queue_message(c,"EVENT_REJECT");
+        } else if (now>=c->wait_deadline_ms) {
+            answered=1;
+            pool_queue_message(c,"NO_TASK");
+        } else if (runtime->task_manager->queue.count>0) {
+            char request[64];
+            snprintf(request,sizeof request,"TASK_REQUEST|%d",worker_id);
+            int rc=coordinator_try_task_request(runtime,table,c,request,1);
+            if (rc!=2) {
+                answered=1;
+                if (rc==1) log_debug("event_wait_dispatch","worker=%d",worker_id);
+            }
+        }
+        if (answered) {
+            c->wait_worker_id=0;
+            c->wait_deadline_ms=0;
+            c->wait_generation=0;
+            c->last_activity=time(NULL);
+            /* If dispatch was recorded but response construction failed, the
+             * existing unaccepted-task deadline handles that lease. */
+            if (c->send_offset==c->send_length) pool_remove(pool,(int)i);
+        }
+        log_set_correlation(NULL);
+    }
+}
+
 static int handle_worker_message(
     struct Runtime *runtime,
     struct InFlightTable *table,
+    struct ConnectionPool *pool,
     struct Connection *conn,
     const char *message)
 {
+    conn->response_nonce[0]='\0';
     AuthDirection expected_dir = AUTH_DIR_WORKER_TO_COORD;
     AuthRole expected_role = AUTH_ROLE_WORKER;
     int is_worker_message = 0;
@@ -279,6 +370,10 @@ static int handle_worker_message(
             return 0;
         }
 
+        /* The full suffix was authenticated before stripping. Legacy
+         * handlers see their original request grammar unchanged. */
+        if (is_worker_message && idr_event_strip(unsigned_buf,conn->response_nonce)<0)
+            return 0;
         dispatch_msg = unsigned_buf;
     }
 
@@ -447,7 +542,7 @@ static int handle_worker_message(
         conn->peer_role = CONN_ROLE_WORKER;
         conn->response_direction = AUTH_DIR_COORD_TO_WORKER;
         conn->response_secret = auth_config_is_secure()
-            ? auth_config_worker_secret(worker_id_for_secret)
+            ? auth_config_worker_secret(conn->response_nonce[0]?0:worker_id_for_secret)
             : NULL;
     }
     else
@@ -634,6 +729,9 @@ static int handle_worker_message(
         return coordinator_handle_submit(
             runtime, table, conn, dispatch_msg);
     }
+
+    if (strncmp(dispatch_msg,"TASK_WAIT|",10)==0)
+        return park_event_wait(runtime,pool,conn,dispatch_msg);
 
     if (strncmp(dispatch_msg, "TASK_REQUEST|", 13) == 0)
     {
@@ -1100,6 +1198,13 @@ int start_runtime_server(
         nfds += metrics_nfds;
 
         int poll_timeout_ms = shutting_down ? 100 : 500;
+        uint64_t wait_now=idr_event_now_ms();
+        for (size_t j=0;j<pool.capacity;j++) {
+            struct Connection *c=&pool.conns[j];
+            if (c->fd<0 || !c->wait_worker_id) continue;
+            uint64_t left=wait_now && c->wait_deadline_ms>wait_now?c->wait_deadline_ms-wait_now:0;
+            if (left<(uint64_t)poll_timeout_ms) poll_timeout_ms=(int)left;
+        }
         int poll_result = poll(pollfds, nfds, poll_timeout_ms);
 
         if (poll_result < 0)
@@ -1280,6 +1385,12 @@ int start_runtime_server(
 
             if (slot < 0) continue;
 
+            /* Wait is a single outstanding RPC. A disconnect or another
+             * inbound frame cancels it before any task can be reserved. */
+            if (pool.conns[slot].wait_worker_id && (revents & (POLLIN|POLLHUP|POLLERR))) {
+                pool_remove(&pool,slot);
+                continue;
+            }
             int remove_conn = 0;
 
             if ((revents & (POLLIN | POLLHUP | POLLERR)) ||
@@ -1345,6 +1456,7 @@ int start_runtime_server(
 
                     handle_worker_message(runtime,
                                           &in_flight,
+                                          &pool,
                                           &pool.conns[slot],
                                           payload);
 
@@ -1362,6 +1474,13 @@ int start_runtime_server(
                         break;
                     }
 
+                    if (pool.conns[slot].wait_worker_id) {
+                        if (pool.conns[slot].received || (revents & (POLLHUP|POLLERR))) {
+                            pool_remove(&pool,slot);
+                            remove_conn=1;
+                        }
+                        break;
+                    }
                     if (pool.conns[slot].expected == 0 ||
                         pool.conns[slot].received <
                         pool.conns[slot].expected)
@@ -1376,6 +1495,8 @@ int start_runtime_server(
                 continue;
             }
         }
+
+        service_event_waiters(runtime,&in_flight,&pool);
 
         /*
          * Group commit: records appended while handling this

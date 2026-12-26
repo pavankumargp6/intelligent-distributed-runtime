@@ -23,6 +23,7 @@ struct WorkerConnection
     const char *host;
     int port;
     int worker_id;
+    int event_dispatch;
 
     /*
      * Monotonic nonce for messages whose text would otherwise be

@@ -166,3 +166,22 @@ Not part of M0: a release tag, CUDA integration, novel scheduling claims, benchm
   tasks, 100 verified native records including recovery/direct cases,
   six sanitizer jobs, and a 27.36x paired dispatch latency ratio but
   just a 1.027x burst-span ratio at the fixed polling cadence.
+
+## Milestone 4G: bounded event-driven CUDA dispatch
+
+- Opt-in authenticated bounded long waits, registration generation
+  cancellation and request-correlated V1 responses replace the legacy
+  polling cadence for a single budgeted persistent CUDA worker.
+- The coordinator reuses normal durable dispatch and memory admission;
+  completion is reported on the same authenticated control connection.
+  No HA or multi-slot guarantee.
+- [Configuration and fixed paired evaluation protocol](workloads/event-dispatch.md).
+- `make test-event-dispatch` covers control-path protocol and fault
+  fixtures without GPU hardware. Native validation separately requires
+  NVIDIA CUDA.
+- [Verified physical T4 evidence](results/phase4g/README.md): 90
+  benchmark tasks plus two recovery outputs match 47 CPU references.
+  Paired median span ratio of 45.593 (7.013 startup-inclusive) versus
+  the legacy poll cycle; dispatch-to-result latency slightly regressed.
+  These are small paired bursts, not CUDA kernel speedup or scalable
+  throughput measurements.

@@ -54,6 +54,7 @@ int register_worker(
      */
     for (size_t i = 0; i < (size_t)registry->count; i++) {
         if (registry->workers[i].worker.id == worker->id) {
+            registry->workers[i].registration_generation++;
             registry->workers[i].worker = *worker;
             registry->workers[i].last_seen = time(NULL);
             registry->workers[i].status = WORKER_ACTIVE;
@@ -85,6 +86,7 @@ int register_worker(
      */
     size_t index = (size_t)registry->count;
 
+    registry->workers[index].registration_generation=1;
     registry->workers[index].worker = *worker;
     registry->workers[index].last_seen = time(NULL);
     registry->workers[index].status = WORKER_ACTIVE;

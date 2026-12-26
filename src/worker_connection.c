@@ -3,6 +3,8 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/socket.h>
+#include <sys/time.h>
+#include "event_dispatch.h"
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
@@ -67,12 +69,14 @@ int worker_connect(struct WorkerConnection *conn,
     const char *saved_host = host;
     int saved_port = port;
     int saved_worker_id = worker_id;
+    int saved_event = conn->event_dispatch;
 
     memset(conn, 0, sizeof(*conn));
     conn->fd = -1;
     conn->host = saved_host;
     conn->port = saved_port;
     conn->worker_id = saved_worker_id;
+    conn->event_dispatch = saved_event;
 
     int fd = connect_to_runtime(host, port);
     if (fd < 0)
@@ -80,6 +84,13 @@ int worker_connect(struct WorkerConnection *conn,
         return 0;
     }
 
+    if (conn->event_dispatch) {
+        struct timeval tv={.tv_sec=IDR_EVENT_IO_SECONDS};
+        if (setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof tv)<0 ||
+            setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&tv,sizeof tv)<0) {
+            close(fd); return 0;
+        }
+    }
     conn->fd = fd;
     conn->connected = 1;
     return 1;
@@ -185,7 +196,13 @@ int worker_request_response(struct WorkerConnection *conn,
         }
     }
 
+    char nonce[IDR_EVENT_NONCE_LEN+1]={0}, correlated[AUTH_MAX_SIGNED_SIZE];
     const char *to_send = NULL;
+    if (conn->event_dispatch) {
+        if (!auth_config_is_secure() || !idr_event_nonce(nonce) ||
+            !idr_event_wrap(message,nonce,correlated,sizeof correlated)) return 0;
+        message=correlated;
+    }
     if (!sign_message(worker, message, conn->signed_buffer, sizeof(conn->signed_buffer), &to_send))
     {
         return 0;
@@ -210,6 +227,14 @@ int worker_request_response(struct WorkerConnection *conn,
         return 0;
     }
 
+    if (conn->event_dispatch) {
+        char echoed[IDR_EVENT_NONCE_LEN+1];
+        if (idr_event_strip(conn->verified_buffer,echoed)!=1 || strcmp(nonce,echoed)) {
+            log_warn("event_response_mismatch","Missing or mismatched request nonce.");
+            worker_disconnect(conn);
+            return 0;
+        }
+    }
     *verified_response = verified;
     return 1;
 }
@@ -432,8 +457,8 @@ int worker_request_task(struct WorkerConnection *conn,
 
     char plain[64];
     int n = snprintf(plain, sizeof(plain),
-                     "TASK_REQUEST|%d|%lu",
-                     worker->id,
+                     "%s|%d|%lu",
+                     conn->event_dispatch?"TASK_WAIT":"TASK_REQUEST", worker->id,
                      conn->sequence++);
     if (n <= 0 || (size_t)n >= sizeof(plain))
     {
@@ -478,6 +503,11 @@ int worker_accept_task(struct WorkerConnection *conn,
         return 0;
     }
 
+    if (conn->event_dispatch) {
+        char expected[64];
+        snprintf(expected,sizeof expected,"TASK_ACCEPT_ACK|%d",task_id);
+        return strcmp(verified,expected)==0;
+    }
     return strncmp(verified, "TASK_ACCEPT_ACK|", 16) == 0;
 }
 

@@ -116,3 +116,22 @@ Median paired dispatch-to-result improvement was 27.364x, versus
 1.027x for full burst span (1.033x including startup). The queue
 cadence limits this pilot; no peak throughput or device-level
 fault recovery claim is made.
+
+## Phase 4G event-driven dispatch pilot
+
+The [fixed protocol](workloads/event-dispatch.md) isolates a control-plane
+change while retaining the same persistent CUDA service, memory cap and
+workload matrix. Five paired seeds alternate mode order; use per-pair
+wall span, startup-inclusive span, coordinator queue, dispatch and
+end-to-end timings. The combined change includes both a bounded
+event-driven wait and immediate same-connection completion reporting,
+so it is not an ablation of either mechanism. Physical service-process
+faults, separate synthetic protocol controls and independent CPU
+digests are required gates. No mock speedup, real hardware fault
+recovery, multi-slot execution or HA claim is implied.
+
+[Physical T4 results](results/phase4g/README.md) passed all gates:
+45.593 median paired burst-span ratio, 7.013 including startup,
+119.727 median queue-wait ratio and 81.188 nine-job P95 ratio;
+dispatch-to-result ratio was 0.917 (regression). The baseline's
+deliberate legacy polling delay dominates these results.
