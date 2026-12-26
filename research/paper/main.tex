@@ -809,8 +809,45 @@ and retain actual end-to-end timing. An external StarPU comparison
 requires matching task/data semantics and explicitly separated
 durability costs. No results are claimed for this proposed study.
 
+\subsection{Phase 5B: bounded execution of the physical protocol}
+The two forced-device controls use the same event-driven one-shot CPU/CUDA
+contract and admission path. On a Colab Tesla T4, CUDA 13.0, the separate
+pilot passed 14 six-task cells (84 tasks), plus two six-task trace-disabled
+checks. Each study uses five serialized calibration samples per exact
+workload/backend after separate warmups. The held-out invocation was
+limited in advance to seed 15101, both load regimes and all seven policies:
+14 of 280 planned cells, 840 verified tasks (581 CPU, 259 CUDA) and
+10,080 repeat checks. All attempted cells passed; 266 were unattempted.
+The archive contains the full frozen manifest, actual admission times,
+calibration, native output digests and replayable decision records.
+
+On that single held-out seed, mean coordinator arrival-to-terminal
+latency was 2,579.5 versus 1,727.5 ms (first-fit versus static EFT) in
+the burst, and 1,963.4 versus 1,336.3 ms under pacing. Forced CPU was
+1,766.0 and 1,152.6 ms respectively; the paced forced-CPU control was
+faster than static EFT. These values describe only the observed
+configuration and seed, not an estimate of general superiority.
+One-shot CUDA process setup is included; the persistent and two-stream
+paths are not compared here. A single seed cannot support a paired
+confidence interval.
+
+The offline verifier reconstructed ranking winners from the logged
+eligible sets for 87,467 held-out candidate scans and correlated every
+successful selection with its terminal result. Median scoped
+candidate-scan duration ranged from 3,274 to 4,757.5 ns across cells.
+The scope includes candidate feasibility checks, ranking, and trace
+snapshot collection but excludes logging, queue traversal outside the
+scan, reservation, network and WAL. Process-CPU timing and a separate
+local synthetic one-task worker-pull benchmark offer distinct scope
+measurements. The latter varies synthetic registry counts, not
+physical devices. Neither the replay nor those timings independently
+verify excluded-worker eligibility, reconstruct lease state, or establish
+causality. Logging can perturb end-to-end performance; the small
+trace-disabled check is not a correction factor. Complete the full
+paired experiment before drawing policy-quality conclusions.
+
 \section{Threats to validity and limitations}
-Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither simulation measures real scheduling overhead, and the physical pilots have not isolated placement-decision time. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
+Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither simulation measures real scheduling overhead. Phase 5B measures bounded per-task candidate-scan overhead, not full durable scheduling latency; the held-out matrix is incomplete. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 
 \section{Conclusion (provisional)}
 This working report documents functional integration of heterogeneous
@@ -818,9 +855,9 @@ execution with a durable CPU task engine on bounded fixtures.
 Synthetic placement effects are mixed; the physical control-path
 and concurrent-service results do not resolve the central question
 of whether cost-aware policies improve end-to-end placement on an
-event-driven runtime. A controlled policy comparison, decision-time
-measurements and a broader literature assessment must precede claims
-of superiority or novelty.
+event-driven runtime. Phase 5B provides an audited physical one-seed prefix and scoped
+decision-time measurements. A complete paired comparison and broader
+literature assessment must precede claims of superiority or novelty.
 
 \clearpage
 \begingroup

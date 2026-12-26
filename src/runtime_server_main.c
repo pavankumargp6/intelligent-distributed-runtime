@@ -113,6 +113,12 @@ int main(int argc, char **argv)
         }
         scheduler.auto_sample_seed=strtoull(sample_seed,NULL,10);
     }
+    const char *trace=getenv("IDR_AUTO_DECISION_TRACE");
+    if (trace && strcmp(trace,"0") && strcmp(trace,"1")) {
+        log_error("auto_trace_invalid","Expected IDR_AUTO_DECISION_TRACE=0 or 1.");
+        return 1;
+    }
+    scheduler.auto_decision_trace=trace && !strcmp(trace,"1");
     if (scheduler.auto_profile.count)
         log_info("auto_policy_loaded","Policy: %s",idr_auto_policy_name(scheduler.auto_policy));
 

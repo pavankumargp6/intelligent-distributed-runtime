@@ -16,6 +16,8 @@ struct Scheduler
     struct IdrAutoProfile auto_profile;
     enum IdrAutoPolicy auto_policy;
     uint64_t auto_sample_seed;
+    int auto_decision_trace;
+    uint64_t auto_decision_id, auto_pull_id;
     struct IdrAutoEstimate auto_estimates[IDR_AUTO_MAX_ROWS];
     /* Borrowed only while the TCP coordinator event loop is active. */
     const struct InFlightTable *inflight;

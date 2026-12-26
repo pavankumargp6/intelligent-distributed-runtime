@@ -81,7 +81,7 @@ int main(void)
     s.auto_profile.rows[1].compute_us=1;
     s.auto_profile.rows[1].overhead_us=100000;
     t=make_task(42);
-    for (int p=IDR_AUTO_FIRST_FIT;p<=IDR_AUTO_COMPUTE_ONLY;p++) {
+    for (int p=IDR_AUTO_FIRST_FIT;p<=IDR_AUTO_FORCED_CUDA;p++) {
         assert(idr_auto_policy_parse(idr_auto_policy_name(p),&policy) && policy==(enum IdrAutoPolicy)p);
         assert(!idr_auto_learns(policy));
     }
@@ -98,6 +98,16 @@ int main(void)
     s.auto_policy=IDR_AUTO_FIRST_FIT;
     assert(submit_task(&mgr,&t) && schedule_next_task(&s,&out,&chosen) && chosen->id==1);
     assert(worker_release_slot(&reg,1));
+    s.auto_policy=IDR_AUTO_FORCED_CUDA;
+    assert(submit_task(&mgr,&t));
+    assert(!schedule_next_task_for_worker(&s,&out,1,&chosen));
+    assert(schedule_next_task_for_worker(&s,&out,2,&chosen) && chosen->id==2);
+    assert(worker_release_task(&reg,2,t.id));
+    s.auto_policy=IDR_AUTO_FORCED_CPU;
+    assert(submit_task(&mgr,&t));
+    assert(!schedule_next_task_for_worker(&s,&out,2,&chosen));
+    assert(schedule_next_task_for_worker(&s,&out,1,&chosen) && chosen->id==1);
+    assert(worker_release_task(&reg,1,t.id));
     s.auto_policy=IDR_AUTO_SAMPLED_LEAST_OCCUPIED;
     /* Fix a seed whose two draws both choose GPU. With a live busy
      * forecast the CPU pull defers; expired forecasts remove GPU. */

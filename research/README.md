@@ -233,3 +233,14 @@ runtime behavior are claimed.
   60 passed tasks (42 CPU, 18 CUDA) on Tesla T4 across all five policies.
   The temporary Colab raw archive was not recovered; no independent
   replay or performance conclusions are claimed.
+
+## Milestone 5B: audited physical placement experiment
+
+- Added forced CPU/CUDA controls without changing the event/result path.
+- Added opt-in per-task candidate-scan timing, deterministic score/winner
+  replay, unsuccessful pull accounting and host process CPU sampling.
+- Added frozen balanced arrival manifests, separated serialized runtime
+  calibration, pilot and held-out runs, plus trace-disabled pilot checks.
+- [Protocol and reproduction](workloads/phase5b-placement.md);
+  [recorded evidence](results/phase5b/README.md).
+  A partial held-out matrix is not evidence of policy superiority.

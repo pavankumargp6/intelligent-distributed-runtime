@@ -1,5 +1,7 @@
 #include <stddef.h>
 #include <limits.h>
+#include <time.h>
+#include "log.h"
 
 #include "scheduler.h"
 #include "workload_routing.h"
@@ -40,23 +42,50 @@ static int busy_delay(const struct Scheduler *s,int worker,double now,uint64_t *
 /* Rank compatible live workers by prospective finish. The winner may be
  * busy; in that case no slot is reserved and the task stays in the central
  * queue. There is no speculative dispatch or per-worker queued assignment. */
-static struct Worker *best_auto_worker(const struct Scheduler *s,const struct Task *task,double now)
+static uint64_t decision_ns(clockid_t clock)
+{
+    struct timespec ts;
+    if (clock_gettime(clock,&ts) != 0) return 0;
+    return (uint64_t)ts.tv_sec*1000000000ULL+(uint64_t)ts.tv_nsec;
+}
+
+/* Bounded research trace: no allocation or logging within the measured scan.
+ * An overflow is explicitly flagged, never treated as a replayable decision. */
+struct AutoCandidateAudit {
+    int worker,busy;
+    uint64_t wait,compute,service,score;
+};
+
+static struct Worker *best_auto_worker(struct Scheduler *s,const struct Task *task,double now)
 {
     struct Worker *best=NULL, *draws[2]={NULL,NULL};
     uint64_t best_us=0, ranks[2]={0,0};
     int occupied[2]={0,0};
     enum IdrAutoPolicy policy=s->auto_policy;
+    struct AutoCandidateAudit audit[128];
+    unsigned eligible=0;
+    int trace=s->auto_decision_trace;
+    uint64_t cpu_start=trace?decision_ns(CLOCK_PROCESS_CPUTIME_ID):0;
+    uint64_t start=trace?decision_ns(CLOCK_MONOTONIC):0;
     for (int i=0;i<s->worker_pool->count;i++) {
         struct Worker *w=&s->worker_pool->workers[i];
         if (!is_worker_live(s->registry,w->id) ||
             !idr_worker_task_compatible(w,task) || !task_fits_worker(task,&w->resources)) continue;
+        int cuda=w->cuda_workload_path[0]!=0;
+        if ((policy==IDR_AUTO_FORCED_CPU && cuda) ||
+            (policy==IDR_AUTO_FORCED_CUDA && !cuda)) continue;
         uint64_t wait=0;
         int busy=worker_running_tasks(s->registry,w->id)!=0;
         if (busy && (policy==IDR_AUTO_IDLE_STATIC || policy==IDR_AUTO_FIRST_FIT ||
                      !busy_delay(s,w->id,now,&wait))) continue;
         const struct IdrAutoRow *r=idr_auto_lookup(&s->auto_profile,task,w->cuda_workload_path[0]!=0);
         if (!r) continue;
+        uint64_t service=scheduler_auto_service(s,task,cuda);
         if (policy==IDR_AUTO_SAMPLED_LEAST_OCCUPIED) {
+            if (trace) {
+                if (eligible<128) audit[eligible]=(struct AutoCandidateAudit){w->id,busy,wait,r->compute_us,service,0};
+                eligible++;
+            }
             for (unsigned d=0;d<2;d++) {
                 uint64_t rank=idr_auto_draw_rank(s->auto_sample_seed,task->id,w->id,d);
                 if (!draws[d] || rank<ranks[d] || (rank==ranks[d] && w->id<draws[d]->id)) {
@@ -65,7 +94,6 @@ static struct Worker *best_auto_worker(const struct Scheduler *s,const struct Ta
             }
             continue;
         }
-        uint64_t service=scheduler_auto_service(s,task,w->cuda_workload_path[0]!=0);
         struct IdrDeviceCandidate c={.eligible=service!=0,.queue_us=wait,.compute_us=service};
         if (policy==IDR_AUTO_FIRST_FIT) c.queue_us=c.compute_us=0;
         /* Rank by compute alone; the frozen full service estimate still
@@ -73,10 +101,29 @@ static struct Worker *best_auto_worker(const struct Scheduler *s,const struct Ta
         if (policy==IDR_AUTO_COMPUTE_ONLY) { c.queue_us=0; c.compute_us=r->compute_us; }
         uint64_t us;
         if (!idr_device_score(&c,&us)) continue;
+        if (trace) {
+            if (eligible<128) audit[eligible]=(struct AutoCandidateAudit){w->id,busy,wait,r->compute_us,service,us};
+            eligible++;
+        }
         if (!best || us<best_us || (us==best_us && w->id<best->id)) {best=w;best_us=us;}
     }
     if (policy==IDR_AUTO_SAMPLED_LEAST_OCCUPIED)
-        return draws[0] && occupied[0]<=occupied[1]?draws[0]:draws[1];
+        best=draws[0] && occupied[0]<=occupied[1]?draws[0]:draws[1];
+    if (trace) {
+        uint64_t end=decision_ns(CLOCK_MONOTONIC);
+        uint64_t cpu_end=decision_ns(CLOCK_PROCESS_CPUTIME_ID);
+        unsigned long long id=++s->auto_decision_id;
+        log_info("auto_decision","decision=%llu pull=%llu task=%d scanned=%d eligible=%u winner=%d elapsed_ns=%llu cpu_ns=%llu clock_ok=%d",
+            id,(unsigned long long)s->auto_pull_id,task->id,s->worker_pool->count,eligible,best?best->id:0,
+            (unsigned long long)(end-start),(unsigned long long)(cpu_end-cpu_start),
+            start!=0 && end>=start && cpu_start!=0 && cpu_end>=cpu_start);
+        for (unsigned i=0;i<eligible && i<128;i++) {
+            const struct AutoCandidateAudit *a=&audit[i];
+            log_info("auto_candidate","decision=%llu worker=%d busy=%d wait_us=%llu compute_us=%llu service_us=%llu score_us=%llu",
+                id,a->worker,a->busy,(unsigned long long)a->wait,(unsigned long long)a->compute,
+                (unsigned long long)a->service,(unsigned long long)a->score);
+        }
+    }
     return best;
 }
 
@@ -92,7 +139,7 @@ static struct Worker *best_auto_worker(const struct Scheduler *s,const struct Ta
 static int pick_task_by_priority(struct TaskManager *manager,
                                  struct WorkerPool *worker_pool,
                                  struct WorkerRegistry *registry,
-                                 const struct Scheduler *scheduler,
+                                 struct Scheduler *scheduler,
                                  struct Task *task,
                                  struct Worker **selected_worker)
 {
@@ -209,6 +256,8 @@ void initialize_scheduler(struct Scheduler *scheduler,
     memset(scheduler->auto_estimates,0,sizeof(scheduler->auto_estimates));
     scheduler->auto_policy=IDR_AUTO_IDLE_STATIC;
     scheduler->auto_sample_seed=1;
+    scheduler->auto_decision_trace=0;
+    scheduler->auto_decision_id=scheduler->auto_pull_id=0;
     scheduler->inflight=NULL;
 }
 
@@ -243,7 +292,7 @@ int schedule_next_task(struct Scheduler *scheduler,
     return 1;
 }
 
-int schedule_next_task_for_worker(struct Scheduler *scheduler,
+static int schedule_next_task_for_worker_internal(struct Scheduler *scheduler,
                                   struct Task *task,
                                   int worker_id,
                                   struct Worker **selected_worker)
@@ -341,4 +390,19 @@ int schedule_next_task_for_worker(struct Scheduler *scheduler,
 
     *selected_worker = asking;
     return 1;
+}
+
+int schedule_next_task_for_worker(struct Scheduler *scheduler,struct Task *task,
+                                  int worker_id,struct Worker **selected_worker)
+{
+    if (!scheduler || !scheduler->auto_decision_trace || !scheduler->manager)
+        return schedule_next_task_for_worker_internal(scheduler,task,worker_id,selected_worker);
+    int queued=scheduler->manager->queue.count;
+    unsigned long long pull=++scheduler->auto_pull_id;
+    uint64_t before=scheduler->auto_decision_id;
+    int result=schedule_next_task_for_worker_internal(scheduler,task,worker_id,selected_worker);
+    log_info("auto_pull","pull=%llu worker=%d queued=%d scans=%llu selected=%d",
+        pull,worker_id,queued,(unsigned long long)(scheduler->auto_decision_id-before),
+        result?task->id:0);
+    return result;
 }

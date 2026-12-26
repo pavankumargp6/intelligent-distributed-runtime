@@ -60,7 +60,7 @@ def wait_until(predicate, processes, timeout, message):
     raise RuntimeError(message)
 
 
-def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, first_pilot=False, *, event_dispatch=False):
+def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, first_pilot=False, *, event_dispatch=False, arrival_offsets_ns=None, serial=False, decision_trace=False, metrics=None):
     cpu,cuda,auto = (build/name for name in ('idr-workload','idr-workload-cuda','idr-workload-auto'))
     with tempfile.TemporaryDirectory(prefix='idr-4c-') as tmp:
         tmp=Path(tmp)
@@ -76,6 +76,7 @@ def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, fir
         if event_dispatch:
             env.update(IDR_AGENT_EVENT_DISPATCH='1', IDR_LOG_LEVEL='debug',
                        IDR_AUTO_SAMPLE_SEED=str(seed))
+        env['IDR_AUTO_DECISION_TRACE']='1' if decision_trace else '0'
         processes=[]
         cl=tmp/'coordinator.log'
         def launch(name, argv, extra):
@@ -91,8 +92,10 @@ def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, fir
                 with socket.create_connection(('127.0.0.1',port),timeout=.2): return True
             except OSError: return False
         by_id={}
+        admissions=[]
+        startup_ns=time.monotonic_ns()
         try:
-            launch('coordinator',[build/'runtime_server'],{})
+            coordinator=launch('coordinator',[build/'runtime_server'],{})
             wait_until(ready,processes,10,'coordinator startup')
             launch('cpu',[build/'worker_agent',1],{'IDR_CPU_WORKLOAD_BINARY':str(cpu)})
             if not cpu_only:
@@ -107,17 +110,37 @@ def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, fir
                     return 'worker=1' in seen and (cpu_only or 'worker=2' in seen)
                 wait_until(parked,processes,10,'both workers park')
             # Burst: submit in fixed order without waiting for any result.
-            for j in jobs:
+            origin=time.monotonic_ns()
+            for index,j in enumerate(jobs):
+                offset=arrival_offsets_ns[index] if arrival_offsets_ns is not None else 0
+                delay=(origin+offset-time.monotonic_ns())/1e9
+                if delay>0: time.sleep(delay)
+                submit_start=time.monotonic_ns()
                 p=client('client_submit','--timeout',90,auto,'auto',j['kind'],j['size'],j['seed'],0,j['repeats'])
                 m=re.search(r'SUBMIT_ACK\|(\d+)\|[01]',p.stdout)
                 checked(p.returncode==0 and m,'submit failed: '+p.stdout+' '+p.stderr)
                 job_id=int(m.group(1))
                 checked(job_id not in by_id,'duplicate task ID')
                 by_id[job_id]=j
+                admissions.append(dict(task_id=job_id,scheduled_ns=origin+offset,
+                    submit_start_ns=submit_start,submit_ack_ns=time.monotonic_ns()))
+                if serial:
+                    wait_until(lambda: sum(r.get('event')=='auto_observation' for r in log_rows(cl))>=index+1,
+                               processes,150,'serial completion')
             def finished():
                 ev=[r for r in log_rows(cl) if r.get('event')=='auto_observation']
                 if len(ev)>=len(jobs): return ev
             obs=wait_until(finished,processes,150,'burst completion')
+            completion_ns=time.monotonic_ns()
+            if metrics is not None:
+                stat=Path(f'/proc/{coordinator.pid}/stat').read_text().rsplit(')',1)[1].split()
+                ticks=int(stat[11])+int(stat[12])
+                metrics.update(startup_ns=startup_ns,origin_ns=origin,completion_seen_ns=completion_ns,
+                               coordinator_cpu_ticks=ticks,clock_ticks_per_second=os.sysconf('SC_CLK_TCK'))
+                write_jsonl(out/'admissions.jsonl',admissions)
+            if decision_trace:
+                write_jsonl(out/'decisions.jsonl',[dict(event=r['event'],**fields(r))
+                    for r in log_rows(cl) if r.get('event') in ('auto_decision','auto_candidate','auto_pull')])
             checked(len(obs)==len(jobs),'unexpected extra observations')
             events=[]
             for row in log_rows(cl):
@@ -177,8 +200,9 @@ def run_burst(build, profile, policy, seed, jobs, references, cpu_only, out, fir
             for p in processes:
                 stop(p)
             filtered=[r for r in log_rows(cl) if r.get('event') in
-                      ('auto_forecast','auto_observation','auto_dispatched','task_result')]
+                      ('auto_forecast','auto_observation','auto_dispatched','task_result','auto_decision','auto_candidate','auto_pull')]
             write_jsonl(out/f'failed-{seed}-{policy}-events.jsonl',filtered)
+            if metrics is not None: write_jsonl(out/'admissions.jsonl',admissions)
             print('FAILED burst',seed,policy,'observations',len(filtered),flush=True)
             raise
         finally:

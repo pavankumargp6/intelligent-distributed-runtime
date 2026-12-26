@@ -7,7 +7,7 @@
 enum IdrAutoPolicy { IDR_AUTO_IDLE_STATIC, IDR_AUTO_STATIC_EFT,
                      IDR_AUTO_ADAPTIVE_EFT, IDR_AUTO_CONFIDENCE_EFT,
                      IDR_AUTO_FIRST_FIT, IDR_AUTO_SAMPLED_LEAST_OCCUPIED,
-                     IDR_AUTO_COMPUTE_ONLY };
+                     IDR_AUTO_COMPUTE_ONLY, IDR_AUTO_FORCED_CPU, IDR_AUTO_FORCED_CUDA };
 #define IDR_AUTO_SERVICE_MAX (3ULL * IDR_AUTO_MAX_US)
 
 struct IdrAutoEstimate {
@@ -24,13 +24,15 @@ static inline const char *idr_auto_policy_name(enum IdrAutoPolicy p)
     case IDR_AUTO_FIRST_FIT: return "first-fit";
     case IDR_AUTO_SAMPLED_LEAST_OCCUPIED: return "sampled-least-occupied";
     case IDR_AUTO_COMPUTE_ONLY: return "compute-only";
+    case IDR_AUTO_FORCED_CPU: return "forced-cpu";
+    case IDR_AUTO_FORCED_CUDA: return "forced-cuda";
     default: return "invalid";
     }
 }
 
 static inline int idr_auto_policy_parse(const char *name,enum IdrAutoPolicy *out)
 {
-    for (int i=IDR_AUTO_IDLE_STATIC;i<=IDR_AUTO_COMPUTE_ONLY;i++)
+    for (int i=IDR_AUTO_IDLE_STATIC;i<=IDR_AUTO_FORCED_CUDA;i++)
         if (!strcmp(name,idr_auto_policy_name((enum IdrAutoPolicy)i))) {
             *out=(enum IdrAutoPolicy)i; return 1;
         }

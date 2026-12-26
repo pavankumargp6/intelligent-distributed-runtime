@@ -682,3 +682,11 @@ test-stream-runtime: all workloads
 test-stream-native: all workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/stream_experiment.py --build $(BUILD) --output $(BUILD)/phase4h-native
 	python3 $(WORKLOAD_DIR)/verify_stream_evidence.py $(BUILD)/phase4h-native
+
+# Synthetic single-task worker-pull benchmark (not a hardware scaling claim).
+.PHONY: bench-phase5b-decision
+bench-phase5b-decision: | $(BUILD)
+	$(CC) $(CFLAGS) -O2 -Werror tests/phase5b_decision_bench.c src/scheduler.c src/task_queue.c \
+	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
+	    src/task_metrics.c src/log.c -o $(BUILD)/phase5b-decision-bench
+	$(BUILD)/phase5b-decision-bench

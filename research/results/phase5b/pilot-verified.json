@@ -1,0 +1,29 @@
+{
+  "pilot": {
+    "attempted": 14,
+    "calibration": {
+      "cpu": 18,
+      "cuda": 18,
+      "repeats": 432,
+      "scans": 54,
+      "tasks": 36
+    },
+    "completed": 14,
+    "evaluation": {
+      "cpu": 55,
+      "cuda": 29,
+      "repeats": 1008,
+      "scans": 916,
+      "tasks": 84
+    },
+    "planned": 14,
+    "state": "passed",
+    "trace_off": {
+      "cpu": 9,
+      "cuda": 3,
+      "repeats": 144,
+      "scans": 0,
+      "tasks": 12
+    }
+  }
+}
