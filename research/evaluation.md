@@ -156,3 +156,19 @@ Median paired one-/two-slot span ratio 1.240 (1.032 including startup);
 P95 ratio 1.520 and dispatch-to-result ratio 0.773 (regression).
 Overlap occurred in all five dual-slot bursts. Only the final rerun
 after correcting a verifier parsing error is reported.
+
+## Post-4H consolidation (no new experiment)
+
+Five pairs are exploratory. Phase 4H's six-task nearest-rank P95 is
+exactly the maximum; dispatch-to-result regressed in every pair and
+startup-inclusive span was near parity. The event intervals cannot
+establish the cause of the configuration difference. The verified
+physical fault case failed a peer task when one task timed out; the
+deadline collateral result is material to reliability.
+
+The remaining placement-policy question requires a symmetric
+authenticated event-driven CPU and CUDA path (not yet implemented).
+See [proposed physical evaluation and instrumentation](evaluation-next.md)
+for baseline, calibration, paired trace, scoped decision-time and
+correctness requirements. No new placement decision-time result is
+available.

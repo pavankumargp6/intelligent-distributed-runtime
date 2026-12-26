@@ -203,3 +203,15 @@ Not part of M0: a release tag, CUDA integration, novel scheduling claims, benchm
   32 CPU reference jobs. Median paired burst span ratio 1.240 (1.032
   including startup); dispatch-to-result ratio 0.773 (regression).
   Event interval overlap appears in all five dual-stream bursts.
+
+## Post-4H manuscript consolidation
+
+The [working manuscript](paper/main.tex) now emphasizes conditional
+results, reports the per-task latency regression and shared-service
+deadline collateral failure, and distinguishes a configuration
+comparison from mechanism attribution. [Related work](related-work.md)
+compares StarPU's cost modeling and sampled dispatch. The central
+physical placement-policy question and decision-overhead measurement
+remain open; see the [proposed next experiment](evaluation-next.md).
+This is a documentation-only revision: no new GPU measurements or
+runtime behavior are claimed.

@@ -10,7 +10,8 @@
   title = {{StarPU}: A Unified Platform for Task Scheduling on Heterogeneous Multicore Architectures},
   journal = {Concurrency and Computation: Practice and Experience},
   year = {2011}, volume = {23}, number = {2}, pages = {187--198},
-  doi = {10.1002/cpe.1631}
+  doi = {10.1002/cpe.1631},
+  note = {\url{https://doi.org/10.1002/cpe.1631}}
 }
 @inproceedings{moritz2018,
   author = {Moritz, Philipp and Nishihara, Robert and Wang, Stephanie and Tumanov, Alexey and Liaw, Richard and Liang, Eric and Elibol, Melih and Yang, Zongheng and Paul, William and Jordan, Michael I. and Stoica, Ion},
@@ -29,13 +30,36 @@
 
 @misc{nvidia_cuda_intro,
   author = {{NVIDIA}},
-  title = {{CUDA C++ Programming Guide: Intro to CUDA C++}},
-  howpublished = {\url{https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/intro-to-cuda-cpp.html}},
-  note = {Accessed 23 December 2026}
+  title = {{CUDA C++ Programming Guide}},
+  howpublished = {\url{https://docs.nvidia.com/cuda/archive/13.0.0/cuda-c-programming-guide/index.html}},
+  note = {Version 13.0.0; accessed 26 December 2026}
 }
 @misc{nvidia_cuda_events,
   author = {{NVIDIA}},
   title = {{CUDA Runtime API: Event Management}},
-  howpublished = {\url{https://docs.nvidia.com/cuda/archive/13.4.2/cuda-runtime-api/cuda_runtime_api/group__CUDART__EVENT.html}},
-  note = {Version 13.4.2; accessed 23 December 2026}
+  howpublished = {\url{https://docs.nvidia.com/cuda/archive/13.0.0/cuda-runtime-api/group__CUDART__EVENT.html}},
+  note = {Version 13.0.0; accessed 26 December 2026}
+}
+
+@techreport{augonnet2010report,
+  author = {Augonnet, C{\'e}dric and Thibault, Samuel and Namyst, Raymond},
+  title = {{StarPU}: A Runtime System for Scheduling Tasks over Accelerator-Based Multicore Machines},
+  institution = {INRIA}, number = {RR-7240}, year = {2010},
+  url = {https://inria.hal.science/inria-00467677},
+  note = {HAL identifier inria-00467677; \url{https://inria.hal.science/inria-00467677}}
+}
+@misc{starpu_tutorial,
+  author = {{StarPU project}},
+  title = {Runtime Systems for Heterogeneous Platform Programming: {StarPU} Tutorial, Bordeaux},
+  year = {2014},
+  howpublished = {\url{https://starpu.gitlabpages.inria.fr/tutorials/2014-05-PATC/}},
+  note = {Task scheduling policy and performance model calibration; accessed 26 December 2026}
+}
+@article{mitzenmacher2001,
+  author = {Mitzenmacher, Michael},
+  title = {The Power of Two Choices in Randomized Load Balancing},
+  journal = {IEEE Transactions on Parallel and Distributed Systems},
+  year = {2001}, volume = {12}, number = {10}, pages = {1094--1104},
+  doi = {10.1109/71.963420},
+  note = {\url{https://doi.org/10.1109/71.963420}}
 }

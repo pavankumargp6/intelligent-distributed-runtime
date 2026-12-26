@@ -10,63 +10,110 @@
 \maketitle
 \begin{abstract}
 Intelligent Distributed Runtime (IDR) is a C-based coordinator--worker
-system with durable task submission. We investigate cost-aware
-heterogeneous CPU--GPU scheduling using execution, transfer and queueing
-estimates, completion-driven prediction and memory feasibility. An
-exploratory 10,800-run synthetic sweep and 9,000-run service-drift study
-show mixed adaptive-policy effects rather than general superiority.
-Physical Tesla T4 experiments validate deterministic numerical kernels,
-explicit backend routing, calibrated placement and completion-driven
-queue-aware scheduling. A revised concurrent pilot verifies 144 jobs
-and 4,704 output records; the static earliest-finish baseline has the
-lowest median per-burst P95. A subsequent memory-admission pilot verifies
-18 jobs, including three CPU fallbacks and three queued-to-fit CUDA
-transitions. Finally a process-local fixed-shape CUDA microbatch
-experiment compares per-job allocation, serial buffer reuse, one pinned
-stream, and two pinned streams. Across 80 benchmark batches and 640
-measured jobs, dual-stream execution achieves median paired batch-time
-speedups of 1.43--2.37 over serial reuse, excluding one-time reusable
-setup/teardown. When those costs are included, ratios range from 0.76
-to 1.01; amortization is a necessary consideration. All 679 measured
-benchmark, smoke and boundary records match separate CPU reference
-digests. Event-delimited transfer/kernel overlap appears in five matrix
-multiply batches but not the tested vector or reduction batches.
-A subsequent persistent CUDA worker pilot verifies 90 coordinator jobs:
-median paired dispatch-to-result latency improves by 27.36 times,
-while burst span improves by only 1.027 times at a fixed 1.05-second
-poll cadence. Physical service-process death and timeout recovery pass;
-these are not hardware fault tests. A bounded event-driven dispatch
-pilot then verifies 90 benchmark jobs and two recovery jobs on Tesla
-T4. Relative to the same persistent worker at its legacy cadence,
-the median paired burst span ratio is 45.59 (7.01 including startup);
-dispatch-to-result latency slightly regresses. This is removal of a
-control-plane delay, not a CUDA kernel speedup.
-A subsequent bounded two-stream task service verifies 60 benchmark
-tasks and 722 native repeat/recovery outputs against 32 CPU reference
-jobs. Relative to the same one-stream arena service, median paired
-burst span improves by 1.240 times (1.032 including startup),
-while median dispatch latency regresses. All five dual-stream bursts
-show CUDA event interval overlap, not proof of kernel concurrency.
-These small single-host studies establish functional feasibility and
-motivate further controlled evaluations; they do not establish
-cluster scalability, robust online superiority, or novelty.
+system for durably submitted independent jobs. We investigate whether
+execution, transfer and queue estimates can improve online CPU--GPU
+placement without compromising task acceptance or resource constraints.
+Two synthetic experiments (10,800 and 9,000 runs) find mixed effects
+from completion-driven adaptation and residual penalties, not uniform
+improvement. Single-host Tesla T4 pilots validate numerical correctness,
+explicit routing, calibrated idle-device selection, and memory
+admission. Earlier physical placement comparisons are limited by the
+1.05-second polling cadence; an event-driven placement-policy comparison
+and decision-overhead measurements remain outstanding. Later experiments
+compare control-path and execution configurations rather than
+placement quality. In five paired six-task bursts on one T4, comparing
+one versus two streams with the same arena and event-driven dispatch,
+the median paired one/two burst-span ratio is 1.240, but the
+startup-inclusive ratio is 1.032 (near parity) and the dispatch-to-result
+ratio is 0.773 (37.5 versus 48.5 ms; worse in every pair).
+All 722 benchmark and recovery output records match CPU references.
+Event-delimited overlap can include waiting for shared resources:
+it neither measures hardware occupancy nor establishes the cause of
+the span difference. Shared-service deadline failure also terminates
+a peer task. These small, descriptive configuration experiments
+establish functional feasibility, not a general speedup, novel
+scheduling method, or evidence that cost-aware placement outperforms
+simpler alternatives under event-driven physical execution.
 \end{abstract}
 
 \section{Introduction}
 Selecting a device by compute speed alone can ignore queueing and the cost of moving data to and from an accelerator. We investigate whether these costs can be modeled with sufficiently low scheduling overhead for independent jobs submitted online. A useful implementation must also respect existing task acceptance, retry, and resource constraints. IDR provides a Linux process-execution baseline for experimenting with these questions. Our scope is independent, named workloads with comparable implementations, rather than arbitrary commands automatically accelerated on a GPU.
 
 \section{Related work}
-HEFT and CPOP address scheduling directed acyclic task graphs on heterogeneous processors; HEFT assigns tasks using earliest finish time \cite{topcuoglu2002}. StarPU integrates heterogeneous execution, data management, and selectable scheduling strategies \cite{augonnet2011}. Ray addresses distributed task and actor execution \cite{moritz2018}. Gavel studies heterogeneity-aware allocation for deep learning training workloads \cite{narayanan2020}. These are important precedents: an additive time estimate or heterogeneous scheduling is not by itself a novel contribution. A systematic review and more direct comparisons are required before asserting any research gap.
+\paragraph{Heterogeneous cost models.}
+HEFT and CPOP schedule dependent tasks on heterogeneous processors;
+HEFT selects processors by estimated earliest finish time
+\cite{topcuoglu2002}. IDR instead considers independent online
+arrivals, without a task DAG or HEFT's upward-rank ordering.
+StarPU is particularly close prior art: its task runtime combines
+heterogeneous codelets, data management and selectable scheduling
+policies \cite{augonnet2011}. Its early technical report explicitly
+extends the availability-plus-compute estimate with a data-transfer
+penalty based on existing copies and enables prefetch
+\cite{augonnet2010report}. The StarPU tutorial contrasts a central
+greedy ready queue (\texttt{eager}) with model-driven scheduling and
+prefetch (\texttt{dmda}) \cite{starpu_tutorial}. Hence neither
+cost-aware device selection nor transfer-aware earliest completion,
+automatic calibration, or overlap is claimed as new here.
+IDR uses fixed executable workloads, an authenticated worker-pull
+coordinator, a WAL and explicit memory leases; unlike StarPU's data
+management, the implemented service does not select among coherent
+data copies or prefetch across a task graph. This is a difference
+in scope and architecture, not an established novelty claim.
+
+\paragraph{Simple online dispatch baselines.}
+Power-of-$r$ choices samples a bounded number of servers and selects
+one with the shortest queue; Mitzenmacher's classical analysis assumes
+identical FIFO servers, Poisson arrivals and exponential service
+\cite{mitzenmacher2001}. Queue counts need not reflect remaining work
+on unequal CPU and CUDA workers. A sampled least-occupied feasible
+worker policy is therefore an informative low-information baseline,
+alongside full-scan earliest finish and first-fit dispatch. With
+only two eligible workers, two distinct choices reduce to a full
+scan; sampling with replacement must be distinguished from that case.
+The classical guarantees do not automatically apply to IDR's
+heterogeneous, pull-based implementation with eligibility constraints.
+
+\paragraph{Distributed runtimes and workload-specific allocation.}
+Ray addresses dynamic distributed tasks and actors
+\cite{moritz2018}; Gavel schedules deep-learning training workloads
+using heterogeneity-aware allocation \cite{narayanan2020}.
+Their task and workload models differ from the short independent
+named jobs considered here. IDR does not compare directly with either
+system or claim equivalent fault semantics. The present artifact
+demonstrates integration and correctness on bounded fixtures. To
+assess the cost-policy contribution, the next physical study must
+hold dispatch semantics fixed, compare simple and cost-aware
+baselines, measure decision overhead, and eventually compare
+against an appropriate external runtime such as StarPU.
+This targeted review is not a systematic literature survey.
 
 \section{System design}
 IDR currently uses a coordinator, pull-based workers, a write-ahead log, and a framed TCP protocol. The research branch fixes nonblocking receive handling and preserves FIFO order among equal-priority waiting tasks when removing a higher-priority task. Its experimental inventory reports the host's online CPUs and total physical memory and can separately instantiate synthetic CPU/GPU devices. The inventory is not a report of allocatable memory or accelerator availability. The proposed next stages add versioned workload implementations, backend discovery and explicit reservation, without introducing a GPU requirement for existing CPU tasks.
 
 \subsection{Proposed placement policy}
-For task $j$ and a feasible device $d$, the initial cost model estimates the delay from placement decision to completion as
+Let $j$ index a task, $k=k(j)$ its workload class or exact
+profile key, and $d$ a candidate device or logical worker (as
+specified for each experiment). For the initial isolated selector,
+the predicted delay from placement decision to completion is
 \begin{equation}
-  \widehat{T}_{j,d} = \widehat{Q}_{d} + \widehat{C}_{j,d} + \widehat{X}_{j,d},
+  \widehat{T}_{j,d} = \widehat{Q}_{d} + \widehat{C}_{k(j),d} + \widehat{X}_{k(j),d}.
+  \label{eq:initial-cost}
 \end{equation}
-where $\widehat{Q}$ is waiting time, $\widehat{C}$ is execution time, and $\widehat{X}$ is non-overlapping transfer/setup time. The initial isolated selector minimizes this quantity over the caller-provided feasible candidate set, using deterministic ties and rejecting overflow. Phase 4B integrates an idle-only static profile into compatible dedicated worker selection, as detailed below. The simulator evaluates completion-only EWMA updates from prior completions; cold-start calibration and errors due to concurrent physical operations remain future experiments. A full implementation must negotiate task compatibility, memory availability and worker-pull reservations before dispatch.
+A hat denotes an estimate: $\widehat{Q}_d$ is predicted waiting
+time, $\widehat{C}_{k,d}$ is predicted execution time, and
+$\widehat{X}_{k,d}$ is predicted non-overlapping transfer/setup time.
+The initial selector minimizes Equation~\ref{eq:initial-cost}
+over the supplied feasible candidates with deterministic ties and
+overflow checks. Below, $\widehat{S}_{k,d}$ denotes aggregate service
+time excluding queue wait; Phase 4B separates process overhead
+$\widehat{O}_{k,d}$ from compute and transfers, while Phase 4C
+instead predicts full observed service directly (without adding
+the component costs a second time). Phase 4B uses exact workload
+keys and idle-only candidates. In simulations, estimates are updated
+only from earlier completions. Concurrent physical placement on a
+symmetric event-driven path and decision-overhead measurements
+remain outstanding.
 
 \section{Experimental methodology}
 The synthetic pilot uses one serial CPU lane and one serial GPU lane. We compare round-robin, random, shortest queue, GPU preference, static earliest finish and completion-driven adaptive earliest finish. For each of five synthetic workloads, we pair 30 seeds across policies with 10,000 arrivals per trace. The pilot contrast is adaptive minus static 95th-percentile latency per seed. These fixtures do not measure hardware performance. Phase 1B varies the abstract lane configuration (1 CPU/1 GPU, 4/1, 1/4, and 2/2), trace lengths (1,000, 10,000, and 100,000 jobs), and five workload types, using 30 matched new seeds (1001--1030) and the same six policies. CPU and GPU lanes are serial and transfers do not overlap with computation. The queue model uses the sum of frozen dispatch-time service predictions for outstanding jobs, subtracting observed elapsed head time up to its predicted duration; actual future completion times are hidden from the chooser. Adaptive EFT updates type/class compute estimates after completions with EWMA weight 0.25. Static and adaptive EFT share the same queue model. This differs from the original pilot estimator; results are not directly numerically comparable. The trace, code and raw-data hashes permit reproduction.
@@ -101,14 +148,14 @@ All per-cell summaries and reproduction instructions accompany the source. The s
 
 
 \section{Confidence-aware placement under synthetic drift}
-The Phase 1B results motivated two separately controlled modifications to completion-driven placement: regularization toward the initial estimate and a queue-aware residual penalty. For device type $d$ and workload class $k$, the mean $m$ and absolute residual $a$ are updated only when a completion is observed, with EWMA weight $1/4$. The residual is computed against the previous unregularized mean. With a prior $m_0$, and a completed-observation count $n$ capped at 256, the regularized estimate is
+The Phase 1B results motivated two separately controlled modifications to completion-driven placement: regularization toward the initial estimate and a queue-aware residual penalty. For workload class $k$ and device type $d$, the mean $m_{k,d}$ and absolute residual $a_{k,d}$ are updated only when a completion is observed, with EWMA weight $1/4$. The residual is computed against the previous unregularized mean. For a fixed $(k,d)$, write $m=m_{k,d}$, let $m_0$ be the initial compute estimate, and let $n$ be the completed-observation count capped at 256. The regularized estimate is
 \[
-\widetilde{C}_{d,k}=\frac{8m_0+nm}{8+n}.
+\widetilde{C}_{k,d}=\frac{8m_0+nm}{8+n}.
 \]
-For chosen-lane queue entries $i$ with frozen dispatch-time residuals $a_i$, the policy scores each feasible device using
+For a candidate lane $d$, queue entries $i$ have frozen dispatch-time residuals $a_i$. Using the same estimated waiting and transfer terms as Equation~\ref{eq:initial-cost}, the policy scores each feasible device using
 \[
-\widehat{Q}_d+\widetilde{C}_{d,k}+\widehat{X}_{d,k}
-+\left\lceil\sqrt{a_{d,k}^2+\sum_{i\in\text{outstanding}(d)}a_i^2}\right\rceil .
+\widehat{Q}_d+\widetilde{C}_{k,d}+\widehat{X}_{k,d}
++\left\lceil\sqrt{a_{k,d}^2+\sum_{i\in\text{outstanding}(d)}a_i^2}\right\rceil .
 \]
 Integer rounding is specified in the code. The penalty is not added to the stored mean service prediction. Residuals are removed on completion; the full residual of a running job remains until then. The margin is a heuristic and not a predictive confidence interval or a calibrated quantile; residual correlation is not modeled.
 
@@ -201,9 +248,9 @@ Phase 4A adds opt-in, dedicated CUDA worker registration with a versioned capabi
 \section{Calibrated automatic placement}
 Phase 4B connects the additive cost model to the authenticated coordinator's worker-pull scheduling path for a narrowly defined virtual named workload. Dedicated CPU and CUDA workers advertise versioned capabilities, probe the trusted configured executable, and each reserve one logical slot. For a compatible idle worker of backend $d$ and exact workload key $k$ (kind, size, warmups, repetitions), the static cold-process profile estimates
 \[
-\widehat{T}_{k,d}=\widehat{O}_{k,d}+\widehat{C}_{k,d}+\widehat{X}_{k,d},
+\widehat{S}_{k,d}=\widehat{O}_{k,d}+\widehat{C}_{k,d}+\widehat{X}_{k,d},
 \]
-where $O$ is the residual process overhead including context setup and validation, $C$ is measured compute, and $X$ is explicit transfer. The sums use the same checked additive scoring primitive as the initial isolated selector. Busy workers are excluded, not given a predicted remaining service time. Among available dedicated workers with a matching executable, the minimum cost wins, with a deterministic worker-ID tie. In the pull protocol an idle worker can claim a virtual task only if it is the current best eligible candidate. If a cheaper worker is busy or unavailable, another compatible idle worker may claim it. Queue waiting across busy devices, online feedback, and confidence penalties are deliberately not implemented in this phase.
+where $\widehat{O}$ estimates residual process overhead including context setup and validation, $\widehat{C}$ estimates compute, and $\widehat{X}$ estimates explicit transfer. The eligible worker is idle, so $\widehat{Q}_d=0$ and $\widehat{T}_{j,d}=\widehat{S}_{k(j),d}$. The sums use the same checked additive scoring primitive as the initial isolated selector. Busy workers are excluded, not given a predicted remaining service time. Among available dedicated workers with a matching executable, the minimum cost wins, with a deterministic worker-ID tie. In the pull protocol an idle worker can claim a virtual task only if it is the current best eligible candidate. If a cheaper worker is busy or unavailable, another compatible idle worker may claim it. Queue waiting across busy devices, online feedback, and confidence penalties are deliberately not implemented in this phase.
 
 The coordinator verifies the profile and virtual command contract and checks the allowlist for both concrete paths. The original virtual task stays in its queue, in-flight table and WAL; only the assignment wire copy is transformed to the chosen concrete command and backend. Workers refuse unresolved virtual commands. This preserves explicit routing for existing jobs without requiring a new WAL encoding. Unit and CPU-only authenticated integration tests verify rejection of invalid profiles, unknown workload keys, unnegotiated legacy workers and disallowed concrete paths; they also exercise busy/unavailable device fallback. These are correctness checks, not simulated accelerator measurements.
 
@@ -214,7 +261,7 @@ A complete rerun on Google Colab with a Tesla T4 (compute capability 7.5, CUDA 1
 
 \begin{table}[htbp]
 \centering
-\caption{Phase 4B physical cold-process estimated costs and client-observed medians (milliseconds; three held-out seeds per cell).}
+\caption{Phase 4B physical cold-process estimated costs and polling-quantized client-observed medians (ms; three held-out seeds per cell). Retained for protocol provenance, not fine-grained performance comparison.}
 \label{tab:phase4b}
 \small
 \begin{tabular}{lrrrrrl}
@@ -228,10 +275,19 @@ Matmul 512 $\times$32 & 1620.60 & 760.84 & 2108.68 & 3157.56 & 2106.99 & CUDA \\
 \end{tabular}
 \end{table}
 
-The larger cell exhibited a CPU-to-CUDA estimated cost ratio of 2.13; the median of the three paired auto-to-forced-CPU client latency ratios was 0.668. The small-cell median paired auto-to-forced-CUDA ratios were 0.502 and 0.501. These are descriptive observations, not a claim of statistically significant acceleration. The query protocol requires a minimum 1.05-second interval between identical requests under second-granularity replay protection, which substantially quantizes the client times and obscures finer runtime performance differences. Source hashes, raw runs, the calibrated profile, dispatch records and an offline verifier are preserved in the repository. Multiple GPUs, concurrent offered load, online calibration and device failure during automatic execution remain untested.
+The held-out placements matched the calibrated cost ordering. The
+client-observed medians in Table~\ref{tab:phase4b} are recorded for
+provenance: the minimum 1.05-second interval between identical
+queries under the second-granularity replay protection quantizes
+these times, so their ratios are not used as comparative speedup
+evidence. Calibration scores are estimates, not independent
+validation of a speedup. Source hashes, raw runs, the calibrated
+profile, dispatch records and an offline verifier are preserved.
+Multiple GPUs and device failure during automatic execution remain
+untested.
 
 \section{Completion-driven physical placement}
-Phase 4C extends the named-task worker-pull mechanism with four opt-in policy variants: Phase 4B idle-static, static earliest finish, adaptive earliest finish, and confidence-aware earliest finish. For exact workload key $k$ and backend $d$, let $m_{k,d}$ denote predicted coordinator-observed dispatch-to-result service and $e_{k,d}$ the smoothed absolute residual. The calibrated cold-process estimate initializes $m$, with $e=0$. On a matched successful first-attempt automatic completion, observe service $x$ using the coordinator's monotonic clock, excluding queue wait. In integer microseconds, with round-half-up and $\alpha=0.25$,
+Phase 4C extends the named-task worker-pull mechanism with four opt-in policy variants: Phase 4B idle-static, static earliest finish, adaptive earliest finish, and confidence-aware earliest finish. For exact workload key $k$ and backend $d$, let $m_{k,d}=\widehat{S}_{k,d}$ denote predicted coordinator-observed dispatch-to-result service and $e_{k,d}$ the smoothed absolute residual. The calibrated cold-process estimate initializes $m$, with $e=0$. On a matched successful first-attempt automatic completion, observe service $x$ using the coordinator's monotonic clock, excluding queue wait. In integer microseconds, with round-half-up and $\alpha=0.25$,
 \[
 m'=(1-\alpha)m+\alpha x,\qquad
 e'=(1-\alpha)e+\alpha|x-m|.
@@ -258,6 +314,10 @@ had the lowest median span and P95; adaptation had the lowest median
 P50. Differences are descriptive; neither adaptive mechanism establishes
 a speedup over static EFT. There is no induced drift and only one host,
 so the outcome cannot validate the earlier synthetic drift hypothesis.
+The dispatch cadence remains 1.05 s for all variants; the results
+reflect the combined placement and paced worker-pull path and do
+not establish a placement-policy effect on the later event-driven
+runtime.
 
 \begin{table}[htbp]
 \centering
@@ -387,8 +447,9 @@ time versus 2.463 ms for serial. Its paired ratio ranges from 2.19 to
 2.47; all 5 of its batches exhibit positive event-delimited cross-stream
 transfer/kernel overlap (median 123.584 microseconds). No such overlap
 is observed for the other three cells despite improved batch wall
-time. The event intervals do not attribute causal speedup or measure
-true engine utilization. The inclusive ratios of the short batches
+time. Event-delimited overlap can include waiting for shared resources:
+it neither measures hardware occupancy nor establishes the cause of
+the span difference. The inclusive ratios of the short batches
 are near parity or below parity, so we do not claim an end-to-end
 improvement. The observed cost of pinned allocation motivates future
 amortization and real worker integration experiments, not a change to
@@ -586,8 +647,11 @@ feasible tasks may run. Explicit CUDA routing is required; automatic
 placement retains its prior single-slot model.
 
 The service allocates one bounded device arena and pinned host staging
-for each slot at startup. With budget $B$, aligned payloads $a_i =
-8\lceil b_i/8\rceil$ fit if $\sum_i a_i \le B$ and a slot is free.
+for each slot at startup. Let $B$ be the payload arena capacity in bytes and $b_i$ the
+unaligned payload bytes required by task $i$. The aligned extent is
+$a_i=8\lceil b_i/8\rceil$; admission requires a free slot and
+$\sum_{i\in L\cup\{j\}} a_i\le B$, where $L$ is the live
+reservation set and $j$ the new task.
 The two slots allocate from opposite ends of the arena. Nonblocking
 streams issue transfer, kernel and return-copy operations, each
 recorded with events against a common CUDA origin. Host verification
@@ -610,9 +674,10 @@ gates. Separate fault experiments check exact fit, oversized pending
 work, peer admission, service replacement and deadline collateral
 failure. Median paired ratios compare burst span, startup-inclusive
 span, empirical per-burst P95 (the maximum of six tasks), and median
-dispatch latency. Event interval overlap is descriptive, not proof of
-simultaneous kernel execution or greater SM occupancy. The pair is the
-unit of analysis.
+dispatch latency. Event-delimited overlap can include waiting for shared resources:
+it neither measures hardware occupancy nor establishes the cause of
+the span difference. The paired burst is the unit of analysis,
+not the six correlated tasks or their 12 repeats.
 
 
 \subsection{Physical concurrent-stream results}
@@ -623,9 +688,14 @@ records and two recovery outputs match 32 independent CPU reference
 jobs. Both service and coordinator attain the configured slot count
 in every trial, with balanced leases and exact aggregate fit at 16 MiB
 in the separate fault fixture. The first native trial matrix completed,
-but the verifier rejected a textual reset reason as nonnumeric; only
-that reset-count parsing was corrected and the entire fixed matrix
-rerun. Table~\ref{tab:phase4h} reports the final run only.
+but the verifier attempted to convert a textual service-reset reason
+to an integer and exited. The correction changed only how reset
+events were counted; the required number of resets and all other
+acceptance criteria were unchanged. Identical seeds, workload cells,
+slot configurations, repetitions, order and acceptance gates were
+used for the full rerun. Table~\ref{tab:phase4h} reports only the
+final accepted run; the initial verifier failure is disclosed, but
+the repository archives only the final raw matrix.
 
 \begin{table}[htbp]
 \centering
@@ -636,34 +706,93 @@ Metric (ms) & One & Two & Ratio & Range \\
 \hline
 Burst span & 236.893 & 191.090 & 1.240 & 1.208--1.293 \\
 Startup + span & 1554.453 & 1500.095 & 1.032 & 1.023--1.061 \\
-P95 end-to-end & 187 & 123 & 1.520 & 1.467--1.558 \\
+Max end-to-end (six jobs) & 187 & 123 & 1.520 & 1.467--1.558 \\
 Median dispatch & 37.5 & 48.5 & 0.773 & 0.661--0.815 \\
 \hline
 \end{tabular}
 \caption{Phase 4H medians across five paired six-task bursts. Ratios
 are median within-pair one-stream/two-stream ratios; range is the
-minimum to maximum paired ratio.}
+minimum to maximum paired ratio. Ratio below one favors the
+one-stream configuration. The nearest-rank P95 of six jobs equals
+their maximum; this is not a population-tail estimate.}
 \label{tab:phase4h}
 \end{table}
 
-Event interval overlap is observed in five of five dual-stream
-bursts (0.827--0.978 ms summed intersections per burst), with none
-in single-slot runs. Overall span and queue-inclusive latency improve,
-but dispatch-to-result latency regresses, and initialization costs
-reduce the improvement to near parity. Additional host-side
-verification, transfers, service polling and resource contention
-are possible contributors, not separately measured causal effects.
-Five pairs on one T4 cannot establish scalable throughput,
-population-tail behavior, other hardware performance, or
-general superiority.
+In these five paired six-task bursts, the dual-stream configuration
+reduces median paired burst span (ratio 1.240), but worsens median
+dispatch-to-result latency (ratio 0.773, range 0.661--0.815;
+37.5 versus 48.5 ms; regression in every pair). Including startup,
+the span ratio falls to 1.032, near parity; startup dominates these
+short bursts. The six-job maximum end-to-end latency is lower, but it
+does not establish a population-tail improvement. Neither the small
+paired range nor the count of repeated workload executions is
+independent evidence of generality. This is a comparison of two
+stream/slot configurations, not an ablation of the mechanism causing
+their different span. Host-side verification, transfers, service
+polling and contention are possible contributors; none was separately
+measured. Event-delimited overlap can include waiting for shared
+resources: it neither measures hardware occupancy nor establishes
+the cause of the span difference. Overlap was observed in all five
+dual-stream bursts (0.827--0.978 ms summed intersections per burst)
+and none of the single-slot bursts. These observations are not
+evidence of simultaneous kernel execution or utilization.
+
+\paragraph{Fault-injection outcomes.}
+The separate physical fixture admitted a 12-MiB task and a 4-MiB
+aligned task exactly at the 16-MiB arena limit; a second 12-MiB
+task remained queued until capacity became available. Terminating
+the service process failed both active tasks, released their leases
+and allowed the blocked task to complete on a replacement service.
+In the deadline fixture, one task timed out while its active peer
+failed, because the two share a service context. Both leases were
+released and a subsequent request completed on the replacement
+service. A request larger than the arena remained pending. The
+wrong-epoch reply was injected in a separate mock control test,
+not as a native GPU fault. These fixtures establish conservative
+process-level cleanup and recovery for the tested cases, but expose
+collateral failure as a reliability cost of concurrent service;
+they do not establish independent hardware fault containment.
+
+\section{Outstanding physical placement evaluation}
+The cost-aware placement question in Equation~\ref{eq:initial-cost}
+remains open on a physical event-driven runtime. Phases 4B/4C were
+paced by legacy polling; 4G/4H changed dispatch or explicitly routed
+CUDA execution, not automatic policy. Current event-driven dispatch
+is restricted to persistent CUDA workers, and automatic routing
+excludes stream-mode workers. A symmetric authenticated one-slot
+CPU/CUDA event path is a prerequisite, not an existing capability.
+Before another performance claim, we propose a matched physical
+policy study keeping task contract, service configuration, budget,
+durability and dispatch identical. Compare first-fit, sampled
+least-occupied feasible dispatch, compute-only and static EFT,
+with a separate completion-driven adaptive EFT contrast; include
+forced CPU and forced CUDA controls. Separate calibration from
+evaluation, pair arrivals across policy variants, preregister seed
+and workload grids, retain all failures, and report paired
+per-run differences and uncertainty rather than pooled task samples.
+Measure placement decision time around the candidate score/selection
+path (including unsuccessful decisions) independently of network,
+queueing, WAL and kernel time. Measure the dispatch path separately
+and retain actual end-to-end timing. An external StarPU comparison
+requires matching task/data semantics and explicitly separated
+durability costs. No results are claimed for this proposed study.
 
 \section{Threats to validity and limitations}
-Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither study measures scheduler execution overhead. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
+Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither simulation measures real scheduling overhead, and the physical pilots have not isolated placement-decision time. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 
 \section{Conclusion (provisional)}
-This research track provides an incremental path from a durable CPU task engine toward evaluating heterogeneous online placement. Whether the proposed cost terms or adaptive estimates improve performance, and whether the resulting work is novel, remain open empirical and literature-review questions.
+This artifact establishes functional integration of heterogeneous
+execution with a durable CPU task engine on bounded fixtures.
+Synthetic placement effects are mixed; the physical control-path
+and concurrent-service results do not resolve the central question
+of whether cost-aware policies improve end-to-end placement on an
+event-driven runtime. A controlled policy comparison, decision-time
+measurements and a broader literature assessment must precede claims
+of superiority or novelty.
 
-\clearpage
+\begingroup
+\small
 \bibliographystyle{plain}
 \bibliography{references}
+\endgroup
 \end{document}
