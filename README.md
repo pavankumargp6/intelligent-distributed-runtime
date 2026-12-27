@@ -46,34 +46,48 @@ physical NVIDIA Tesla T4 (CUDA 13.0). Synthetic simulation and physical
 measurements are reported separately. The research branch is not a
 tagged v0.9 release or a production GPU scheduler.
 
-**Current milestone: Phase 5B physical evaluation; Phase 5C analysis tooling.**
-The published Phase 5B evidence is a partial held-out study (2026-12-26).
-The analysis gate is implemented; the complete physical matrix remains
-unverified.
+**Current milestone: Phase 5C — complete physical placement study (2026-12-27).**
+A fresh held-out matrix ran to completion on a native Tesla T4 in Google
+Colab, with independent raw-archive replay and the pre-specified paired
+analysis gate passing on that host. The recovered raw archive and
+checksum-verified aggregate bundle were independently replayed and
+rechecked locally.
 
 | Evidence | Result |
 |---|---:|
-| Native placement pilot | 14/14 cells passed |
-| Held-out physical study | 14/280 cells passed; 266 unattempted |
-| Held-out tasks verified | 840 (581 CPU, 259 CUDA) |
-| Native repeat checks (held-out) | 10,080 |
-| Candidate-ranking scans replayed (held-out) | 87,467 |
-| Local regression suite | Passed |
+| Native placement pilot (separate Phase 5B run) | 14/14 cells passed |
+| Full held-out physical study | 280/280 cells passed |
+| Held-out tasks verified | 16,800 (11,828 CPU, 4,972 CUDA) |
+| Native repeat checks (held-out) | 201,600 |
+| Candidate-ranking scans replayed (held-out) | 1,681,469 |
+| Median scoped candidate-scan time across cells | 3.020–4.916 µs |
+| Primary trace pairs per arrival regime | 20 |
+| Analysis regression tests | 6/6 passed |
 
-Seven placement policies, including forced CPU and CUDA controls, are
-compared on shared arrival traces. For the single completed held-out
-seed, static EFT reduced mean coordinator arrival-to-terminal latency
-relative to first-fit by 33.0% under burst arrivals and 31.9% under paced
-arrivals. The paced forced-CPU control was faster than static EFT.
-These are descriptive measurements from one seed, not statistically
-established improvement or a claim of GPU superiority.
+Seven policies, including forced CPU and CUDA controls, share the same
+balanced traces and event-driven one-shot execution path. The primary
+contrast is static EFT minus first-fit in per-trace mean coordinator
+arrival-to-terminal latency (positive favors first-fit):
+
+| Arrival regime | Mean paired difference | Nominal 95% bootstrap interval | Static EFT wins |
+|---|---:|---:|---:|
+| Burst | +149.2 ms | −78.1 to +373.6 ms | 6/20 |
+| Paced | +156.0 ms | −111.3 to +437.5 ms | 7/20 |
+
+Both intervals include zero. The earlier single-seed prefix suggested
+a benefit that did not generalize to this matrix. This is evidence about
+one T4 host and one-shot processes, not proof of first-fit's superiority,
+GPU inferiority, or scheduler novelty. Calibration and prior pilot
+samples are not pooled. Raw replay passed in Colab and locally; the
+original archive, aggregate tables and checksums are retained.
 
 - [Research roadmap and milestones](research/README.md)
 - [Phase 5B protocol and reproduction](research/workloads/phase5b-placement.md)
-- [Physical results, raw archive, and verification](research/results/phase5b/README.md)
+- [Complete Phase 5C results and evidence](research/results/phase5c/README.md)
 - [Phase 5C paired analysis and completeness gate](research/workloads/phase5c-analysis.md)
+- [Historical Phase 5B prefix archive](research/results/phase5b/README.md)
 - [Working manuscript (LaTeX)](research/paper/main.tex)
-- [Next evaluation protocol and limitations](research/evaluation-next.md)
+- [Evaluation protocol and limitations](research/evaluation-next.md)
 
 CPU-only execution remains supported; CUDA is optional. Existing v0.8.0
 release documentation below describes the released core, not the

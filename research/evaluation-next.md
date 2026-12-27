@@ -1,11 +1,14 @@
 # Next experiment: physical online placement on a symmetric event path
 
-Status: Phase 5A implemented the symmetric event path and pre-holdout
-feasibility gate. Phase 5B [implemented the protocol](workloads/phase5b-placement.md)
-and archived a [14-cell prefix](results/phase5b/README.md) of the 280-cell
-physical matrix. The complete matrix remains unverified. Phase 5C
-[implements the analysis gate](workloads/phase5c-analysis.md); do not pool
-archives or compute confirmatory intervals from incomplete evidence.
+Status: the protocol below is retained as the frozen design. Phase 5A
+implemented the symmetric event path; Phase 5B archived a separate
+[14-cell prefix](results/phase5b/README.md). Phase 5C completed a fresh
+280-cell study, passed the raw-archive verification and analysis gate
+in Colab, and transferred the [complete aggregate analysis](results/phase5c/README.md).
+Do not pool archives, pilot cells, or task-level observations. The primary
+contrast is inconclusive; the next experiment should investigate process
+startup, trace perturbation, alternative devices and external baselines,
+not retrospectively tune this held-out matrix.
 
 ## Question and prerequisite
 

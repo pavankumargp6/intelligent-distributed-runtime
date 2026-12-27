@@ -1,0 +1,95 @@
+{
+  "archive_sha256": "d83decb6999ceb12833c55e74553593c2a1ebbb2377e4032097e2f5d1578f353",
+  "audit": {
+    "attempted": 280,
+    "calibration": {
+      "cpu": 18,
+      "cuda": 18,
+      "repeats": 432,
+      "scans": 54,
+      "tasks": 36
+    },
+    "completed": 280,
+    "evaluation": {
+      "cpu": 11828,
+      "cuda": 4972,
+      "repeats": 201600,
+      "scans": 1681469,
+      "tasks": 16800
+    },
+    "planned": 280,
+    "state": "passed",
+    "trace_off": {}
+  },
+  "binary_sha256": {
+    "idr-workload": "c76905638986cb5bc12cba99531ee4c290e47b9dbd983406c234d71d0048e563",
+    "idr-workload-cuda": "766ded45e7e2f55b0189aacf3c9b65cd7f69737a5505a4992ac562a695d490dc",
+    "runtime_server": "fe6ce65e8d74ec51d8826b815a96a90cf74142d0ebf5f07d191b49d5242ac3af",
+    "worker_agent": "0a70979717e9956f49d1a9c492c839a1606c39fa5db3a8aea54e7697b9ea06f2"
+  },
+  "gpu": {
+    "backend": "cuda",
+    "compute_capability": "7.5",
+    "device": 0,
+    "driver_version": 13000,
+    "memory_bytes": 15637086208,
+    "mode": "native",
+    "name": "Tesla T4",
+    "runtime_version": 13000
+  },
+  "interval_method": "paired percentile bootstrap, independently by regime; nominal, not multiplicity-adjusted",
+  "limitations": [
+    "Single T4 host, one-shot execution, shared workload and eligibility.",
+    "Regime results are conditional on the frozen workload/configuration.",
+    "Tail outcomes and other policy contrasts are descriptive/exploratory.",
+    "Startup-inclusive observer time includes completion detection lag.",
+    "Replay checks logged eligible sets, not excluded-worker eligibility."
+  ],
+  "manifest_sha256": "b193bf6a6072f2007fe29b17831ceecc7f6d5f50a8fab74d9e869f9e3165c94c",
+  "primary": {
+    "burst": {
+      "bootstrap_draws": 20000,
+      "bootstrap_seed": 5001,
+      "expected": 20,
+      "interval_95_us": [
+        -78129.46204166669,
+        373622.7863124991
+      ],
+      "mean_delta_us": 149156.38166666665,
+      "median_delta_us": 145803.3416666668,
+      "n": 20,
+      "negative": 6,
+      "positive": 14,
+      "range_delta_us": [
+        -970772.7666666666,
+        1207727.7666666668
+      ],
+      "zero": 0
+    },
+    "paced": {
+      "bootstrap_draws": 20000,
+      "bootstrap_seed": 5002,
+      "expected": 20,
+      "interval_95_us": [
+        -111331.30922916667,
+        437504.3168124999
+      ],
+      "mean_delta_us": 156009.39416666667,
+      "median_delta_us": 31367.983333333512,
+      "n": 20,
+      "negative": 7,
+      "positive": 13,
+      "range_delta_us": [
+        -1000061.1333333333,
+        1437224.2999999998
+      ],
+      "zero": 0
+    }
+  },
+  "primary_contrast": "static-eft minus first-fit",
+  "primary_outcome": "per-trace mean coordinator arrival-to-terminal latency (us)",
+  "profile_sha256": "8fbc7f23de28853f1d2d6d7fa1107c7ce05b192c3e842dcbfabf868538c5fa49",
+  "runner_sha256": "ca5d233a8078bf482af5aea7c30f5ec2073c2094eaa6dc10825554fb0ab1fafb",
+  "state": "complete",
+  "verifier_sha256": "a9027990c3e7aedefcefabd39829483718b8f83ea72abc2370a8a789a2be30aa"
+}

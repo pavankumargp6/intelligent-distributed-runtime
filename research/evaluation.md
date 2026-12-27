@@ -167,9 +167,19 @@ establish the cause of the configuration difference. The verified
 physical fault case failed a peer task when one task timed out; the
 deadline collateral result is material to reliability.
 
-The remaining placement-policy question requires a symmetric
-authenticated event-driven CPU and CUDA path (not yet implemented).
+At that consolidation milestone, the placement-policy question required a symmetric
+authenticated event-driven CPU and CUDA path (subsequently implemented in Phase 5A).
 See [proposed physical evaluation and instrumentation](evaluation-next.md)
 for baseline, calibration, paired trace, scoped decision-time and
-correctness requirements. No new placement decision-time result is
-available.
+correctness requirements. No new placement decision-time result was available at that milestone.
+
+
+## Phase 5C: complete native placement evaluation
+
+The frozen holdout completed 280/280 cells on Colab Tesla T4, with
+16,800 verified tasks, 201,600 repeat checks and 1,681,469 candidate
+scans independently replayed. The primary paired static-EFT-minus-first-fit
+mean coordinator latency differences were +149.2 ms (burst) and +156.0 ms
+(paced); both nominal 95% bootstrap intervals include zero.
+The [full aggregate results and evidence status](results/phase5c/README.md)
+record the exact metrics and limitations. No superiority claim is made.

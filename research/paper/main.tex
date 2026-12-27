@@ -3,40 +3,39 @@
 \usepackage{amsmath}
 \usepackage{graphicx}
 \usepackage[hidelinks]{hyperref}
-\title{Toward Cost-Aware Placement in a Durable CPU--GPU Runtime: Feasibility and Control-Path Measurements\\\large Working research report}
+\title{Cost-Aware Placement in a Durable CPU--GPU Runtime: A Paired Single-Host Evaluation\\\large Working research report}
 \author{Pavan Kumar G P \\ BMS Institute of Technology and Management, Bengaluru}
-\date{26 December 2026}
+\date{27 December 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
-We report feasibility and control-path measurements for Intelligent
-Distributed Runtime (IDR), a C-based durable CPU--GPU task system;
-physical placement-quality superiority is not established.
-In 10,800 synthetic runs, mean paired P95 percentage change for
-adaptive versus static earliest finish time (EFT) is negative
-in 19 of 60 cells and positive in 41. In 9,000 synthetic runs
-across stationary and drift regimes, combined regularization and
-residual penalties versus ordinary adaptive EFT yield 36 negative
-and 24 positive cells. Single-host Tesla T4 pilots validate named workloads, explicit
-routing, idle-device selection and memory admission, but earlier
-physical policy comparisons are polling-limited at 1.05 seconds.
-In five paired six-task bursts on one T4, with fixed arena and
-event-driven dispatch, the median paired one/two-stream span ratio is 1.240, the startup-inclusive ratio is 1.032 (near parity),
-and the dispatch-to-result ratio is 0.773 (37.5 versus 48.5 ms,
-worse with two streams in every pair). This configuration comparison
-does not isolate the mechanism. All 722 benchmark and recovery output
-records match CPU references. Event-delimited overlap was observed
-in all five two-stream bursts; it may include waiting and demonstrates
-neither hardware concurrency nor causation. Native service-termination
-and deadline tests expose collateral failure of active peer tasks;
-wrong-epoch rejection was tested only in a mock control. The
-contribution is a validated runtime path on bounded fixtures and a
-proposed controlled placement study; physical event-driven policy
-effects, decision overhead and scheduling novelty remain open.
+Intelligent Distributed Runtime (IDR) is a durable C-based CPU--GPU
+task system. We investigate whether measured service and queue estimates
+improve online placement. In 10,800 synthetic runs, adaptive versus
+static earliest finish time (EFT) yields negative mean paired P95
+percentage changes in 19 of 60 cells and positive changes in 41.
+A separate 9,000-run stationary/drift study yields 36 negative and 24
+positive cells for combined regularization and residual penalties
+versus ordinary adaptive EFT. On a physical Tesla T4, we verify native
+execution, memory admission and event-driven dispatch. An earlier
+five-pair six-task configuration comparison has a median one/two-stream
+span ratio of 1.240 (1.032 including startup), with dispatch-to-result
+regressing in every pair; observed event overlap does not isolate the
+mechanism. Our complete fresh held-out study compares seven policies
+over 20 paired traces in each of two arrival regimes: 280 cells,
+16,800 verified tasks, 201,600 repeat checks and 1,681,469 replayed
+candidate-ranking scans. For the pre-specified static-EFT-minus-first-fit
+contrast in per-trace mean coordinator latency, the mean difference
+is +149.2 ms in bursts (nominal 95\% bootstrap interval
+$[-78.1,373.6]$ ms) and +156.0 ms under pacing ($[-111.3,437.5]$ ms).
+Both intervals include zero; static EFT superiority is not established.
+The contribution is a validated durable runtime path and a bounded,
+auditable single-host study, not a novel scheduler or a claim of
+general GPU or placement superiority.
 \end{abstract}
 
 \section{Introduction}
-This working research report establishes functional feasibility and measures control-path configurations, not physical cost-aware placement superiority. Selecting a device by compute speed alone can ignore queueing and the cost of moving data to and from an accelerator. We investigate whether these costs can be modeled with sufficiently low scheduling overhead for independent jobs submitted online. A useful implementation must also respect existing task acceptance, retry, and resource constraints. IDR provides a Linux process-execution baseline for experimenting with these questions. Our scope is independent, named workloads with comparable implementations, rather than arbitrary commands automatically accelerated on a GPU.
+This working research report establishes functional feasibility, measures control-path configurations, and evaluates cost-aware placement on one physical event-driven CPU--GPU host. It does not establish placement superiority. Selecting a device by compute speed alone can ignore queueing and the cost of moving data to and from an accelerator. We investigate whether these costs can be modeled with sufficiently low scheduling overhead for independent jobs submitted online. A useful implementation must also respect existing task acceptance, retry, and resource constraints. IDR provides a Linux process-execution baseline for experimenting with these questions. Our scope is independent, named workloads with comparable implementations, rather than arbitrary commands automatically accelerated on a GPU.
 
 \section{Related work}
 \paragraph{Heterogeneous cost models.}
@@ -113,9 +112,9 @@ $\widehat{O}_{k,d}$ from compute and transfers, while Phase 4C
 instead predicts full observed service directly (without adding
 the component costs a second time). Phase 4B uses exact workload
 keys and idle-only candidates. In simulations, estimates are updated
-only from earlier completions. Concurrent physical placement on a
-symmetric event-driven path and decision-overhead measurements
-remain outstanding.
+only from earlier completions. The symmetric one-shot physical event path and scoped decision-overhead
+measurements are evaluated in Section~\ref{sec:physical-placement};
+automatic placement on persistent concurrent streams is not evaluated.
 
 \section{Experimental methodology}
 The synthetic pilot uses one serial CPU lane and one serial GPU lane. We compare round-robin, random, shortest queue, GPU preference, static earliest finish and completion-driven adaptive earliest finish. For each of five synthetic workloads, we pair 30 seeds across policies with 10,000 arrivals per trace. The pilot contrast is adaptive minus static 95th-percentile latency per seed. These fixtures do not measure hardware performance. Phase 1B varies the abstract lane configuration (1 CPU/1 GPU, 4/1, 1/4, and 2/2), trace lengths (1,000, 10,000, and 100,000 jobs), and five workload types, using 30 matched new seeds (1001--1030) and the same six policies. CPU and GPU lanes are serial and transfers do not overlap with computation. The queue model uses the sum of frozen dispatch-time service predictions for outstanding jobs, subtracting observed elapsed head time up to its predicted duration; actual future completion times are hidden from the chooser. Adaptive EFT updates type/class compute estimates after completions with EWMA weight 0.25. Static and adaptive EFT share the same queue model. This differs from the original pilot estimator; results are not directly numerically comparable. The trace, code and raw-data hashes permit reproduction.
@@ -770,9 +769,9 @@ process-level cleanup and recovery for the tested cases, but expose
 collateral failure as a reliability cost of concurrent service;
 they do not establish independent hardware fault containment.
 
-\section{Outstanding physical placement evaluation}
+\section{Physical event-driven placement evaluation}\label{sec:physical-placement}
 The cost-aware placement question in Equation~\ref{eq:initial-cost}
-remains open on a physical event-driven runtime. Phases 4B/4C were
+is evaluated on a bounded physical event-driven runtime here. Phases 4B/4C were
 paced by legacy polling; 4G/4H changed dispatch or explicitly routed
 CUDA execution, not automatic policy. Phase 5A adds a symmetric
 authenticated one-slot CPU/CUDA event path for one-shot processes;
@@ -781,15 +780,14 @@ pre-holdout gate passed 60 tasks across five policies on a Tesla T4
 according to the retained console summary, but its raw archive could
 not be recovered. This is a feasibility increment, not a policy-quality
 measurement or independently replayed benchmark.
-Before another performance claim, we propose a matched physical
-policy study keeping task contract, service configuration, budget,
-durability and dispatch identical. Compare first-fit, sampled
-least-occupied feasible dispatch, compute-only and static EFT,
-with a separate completion-driven adaptive EFT contrast; include
-forced CPU and forced CUDA controls. Separate calibration from
-evaluation, pair arrivals across policy variants, preregister seed
-and workload grids, retain all failures, and report paired
-per-run differences and uncertainty rather than pooled task samples.
+The matched physical policy protocol keeps task contract, service
+configuration, budget, durability and dispatch identical. It compares
+first-fit, sampled least-occupied feasible dispatch, compute-only and
+static EFT, with a separate completion-driven adaptive EFT contrast
+and forced CPU and forced CUDA controls. Calibration is separated from
+evaluation; arrivals are paired across policy variants, seed and workload grids frozen before the full run,
+failures retained, and paired per-run differences reported rather
+than pooled task samples.
 The sampled baseline uses two draws with replacement; with two
 eligible workers, drawing both without replacement would instead
 be a full scan. Testing the classical power-of-two effect would
@@ -800,14 +798,13 @@ jobs, controlled Poisson arrivals and exponential service, and
 measure queue distributions, wait and decision costs after a
 documented warmup across independent runs. Verify the assumptions
 and report departures due to heterogeneous execution or runtime
-deferrals separately; the proposed two-worker physical study does
+deferrals separately; the two-worker physical study does
 not test the asymptotic result.
-Measure placement decision time around the candidate score/selection
-path (including unsuccessful decisions) independently of network,
-queueing, WAL and kernel time. Measure the dispatch path separately
-and retain actual end-to-end timing. An external StarPU comparison
-requires matching task/data semantics and explicitly separated
-durability costs. No results are claimed for this proposed study.
+Scoped candidate-scan timing includes unsuccessful decisions and
+excludes network, WAL and kernel time; it is not complete placement
+or dispatch latency. An external StarPU comparison requires matching
+task/data semantics and explicitly separated durability costs and
+remains future work.
 
 \subsection{Phase 5B: bounded execution of the physical protocol}
 The two forced-device controls use the same event-driven one-shot CPU/CUDA
@@ -843,38 +840,135 @@ measurements. The latter varies synthetic registry counts, not
 physical devices. Neither the replay nor those timings independently
 verify excluded-worker eligibility, reconstruct lease state, or establish
 causality. Logging can perturb end-to-end performance; the small
-trace-disabled check is not a correction factor. Complete the full
-paired experiment before drawing policy-quality conclusions.
+trace-disabled check is not a correction factor. This historical prefix is neither appended to nor pooled with the
+fresh complete paired experiment below.
 
-\subsection{Phase 5C: analysis contract and completeness gate}
-The analysis implementation replays the archived decisions and checks the
-exact frozen 280-cell manifest, actual scheduled offsets, reference
-digests and raw per-task outcome metrics. It emits planned cell records
-(including unsuccessful and unattempted cells) and paired trace-level
-contrasts, without pooling runs or treating tasks as independent samples.
-For a fully verified matrix, the primary static-EFT-minus-first-fit
-mean-latency difference will be summarized separately by regime using
-20,000 bootstrap resamples of the 20 paired trace differences and
-nominal percentile intervals, with fixed resampling seeds. Other
-metrics and policy contrasts remain exploratory. The tool rejects the
-archived prefix in its default analysis mode; explicit descriptive audit
-yields one pair per regime and no confidence interval. This is a tested
-analysis procedure, not new physical performance evidence.
+\subsection{Phase 5C: complete paired evaluation}
+The frozen design uses 20 held-out trace seeds (15101--15120) in each
+of two regimes (burst and paced), seven policies and 60 tasks per cell:
+20 jobs of each of vector addition, reduction and matrix multiplication,
+each with 12 repeats. Policy order is deterministically randomized
+within each seed/regime; workload order and scheduled arrival offsets
+are shared across policies. One CPU worker and one budgeted CUDA worker
+use the same authenticated event-driven one-shot execution and result
+path. Fresh serialized calibration freezes the exact workload/backend
+profile and pacing before evaluation. Pacing is half the mean minimum
+calibrated service across workloads; sequential CLI admission is not
+simultaneous and actual admission timings are retained. Earlier
+calibration, pilot and prefix measurements are not pooled.
+
+The full fresh run on Google Colab, Tesla T4 (compute capability 7.5,
+CUDA 13.0, NVIDIA driver 580.82.07), completed all 280 planned cells;
+there were zero failed or unattempted cells. The independent archive
+verifier and default completeness-gated analysis passed on Colab.
+They verified 16,800 evaluation tasks (11,828 CPU, 4,972 CUDA),
+201,600 repeat digests against archived CPU references, and replayed
+1,681,469 candidate-ranking scans. Separate calibration/warmup records
+comprise 36 tasks, 432 repeat checks and 54 scans. The analysis
+reconstructs the frozen manifest, actual scheduled offsets and raw
+per-task latency summaries. Binary fingerprints are provenance,
+not independent verification of binaries absent from the archive.
+The full original archive (41,719,908 bytes) was recovered after an
+initial browser download timeout via individually checksummed chunks;
+its complete SHA-256 matched the Colab fingerprint. We repeated the
+independent raw verifier locally and rechecked the compact aggregate
+bundle against the ordered grid, all 240 paired contrasts, aggregate
+counts and bootstrap output. Full local reanalysis regenerated all
+three compact files byte-for-byte. The raw archive, fingerprint and
+compact results are retained in the research artifact.
+
+The pre-specified contrast is static EFT minus first-fit in per-trace
+mean coordinator arrival-to-terminal latency. For each regime separately,
+we resample the 20 paired trace differences with replacement 20,000
+times using fixed seeds 5001/5002 and take the linearly interpolated
+2.5th and 97.5th percentiles. Individual tasks are not independent
+replicates. Table~\ref{tab:phase5c-primary} reports nominal intervals,
+not simultaneous or multiplicity-adjusted inference. The full data
+contradict the direction suggested by the earlier prefix: point
+estimates favor first-fit, but neither interval excludes zero.
+This does not establish equivalence or a first-fit advantage beyond
+the observed trace averages.
+
+\begin{table}[htbp]
+\centering
+\caption{Phase 5C primary paired contrast: static EFT minus first-fit
+(ms), $n=20$ traces per regime. Negative differences favor static EFT.
+Intervals are nominal 95\% paired percentile bootstrap intervals.}
+\label{tab:phase5c-primary}
+\small
+\begin{tabular}{lrrrrr}
+\hline
+Regime & Mean & Median & Range & 95\% interval & $-/0/+$ \\
+\hline
+Burst & 149.2 & 145.8 & $[-970.8,1207.7]$ & $[-78.1,373.6]$ & 6/0/14 \\
+Paced & 156.0 & 31.4 & $[-1000.1,1437.2]$ & $[-111.3,437.5]$ & 7/0/13 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Exploratory Phase 5C context: means of the 20 per-trace
+mean coordinator latencies (ms), CUDA assignments out of 1,200 tasks
+per regime/policy, and median of per-cell median scan durations
+($\mu$s). No secondary inferential rankings are implied.}
+\label{tab:phase5c-exploratory}
+\small
+\begin{tabular}{lrrrrrr}
+\hline
+ & \multicolumn{2}{c}{Latency (ms)} & \multicolumn{2}{c}{CUDA count}
+ & \multicolumn{2}{c}{Scan ($\mu$s)} \\
+Policy & Burst & Paced & Burst & Paced & Burst & Paced \\
+\hline
+First-fit & 1763.6 & 1348.9 & 213 & 209 & 3.344 & 3.311 \\
+Sampled least-occupied & 1876.2 & 1584.5 & 223 & 223 & 4.507 & 4.574 \\
+Compute-only & 4885.1 & 4730.0 & 518 & 540 & 4.236 & 4.323 \\
+Static EFT & 1912.8 & 1504.9 & 198 & 191 & 4.561 & 4.557 \\
+Adaptive EFT & 1983.9 & 1448.3 & 140 & 117 & 4.627 & 4.571 \\
+Forced CPU & 1736.4 & 1078.5 & 0 & 0 & 3.348 & 3.250 \\
+Forced CUDA & 10319.8 & 9701.3 & 1200 & 1200 & 3.273 & 3.353 \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:phase5c-exploratory} provides descriptive context for
+the primary outcome. The forced-CUDA control and compute-only variant
+show large observed latency under this workload mix and one-shot
+execution; this is not evidence about the device in isolation.
+CPU-only control, service residuals, admission times and the trace
+instrumentation motivate subsequent mechanism-specific experiments.
+We do not attribute the difference to kernel speed, setup, or queueing
+alone. Across cells, median scoped scan duration ranges from 3.020
+to 4.916 $\mu$s. That timer includes eligibility checks, ranking and
+trace snapshots and excludes logging, queue traversal outside the
+scan, reservation, network and WAL. Replay reconstructs winners
+from logged eligible sets, not independently excluded-worker
+eligibility or causality. Repeated scan observations within a cell
+are dependent. Startup-inclusive observation includes detection lag;
+the primary metric is coordinator latency, not client terminal
+discovery. The experiment does not compare persistent CUDA services,
+test a homogeneous many-worker limit, or measure cross-host scaling.
 
 \section{Threats to validity and limitations}
-Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither simulation measures real scheduling overhead. Phase 5B measures bounded per-task candidate-scan overhead, not full durable scheduling latency; the held-out matrix is incomplete. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
+Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither simulation measures real scheduling overhead. Phases 5B/5C measure bounded per-task candidate-scan overhead, not full durable scheduling latency. Phase 5C completes a single-host held-out matrix with one execution per policy/trace/regime, fresh calibration and randomized order. Nominal intervals do not model variation across hosts, repetitions of the same trace, calibration sessions or workload distributions. Trace logging, one-shot process startup and CLI admission can affect timing; the study is not an ablation of those effects. The full raw archive and compact aggregate bundle are retained, with independent archive replay on Colab and locally. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 
-\section{Conclusion (provisional)}
-This working report documents functional integration of heterogeneous
-execution with a durable CPU task engine on bounded fixtures.
-Synthetic placement effects are mixed; the physical control-path
-and concurrent-service results do not resolve the central question
-of whether cost-aware policies improve end-to-end placement on an
-event-driven runtime. Phase 5B provides an audited physical one-seed prefix and scoped
-decision-time measurements. A complete paired comparison and broader
-literature assessment must precede claims of superiority or novelty.
+\section{Conclusion}
+The runtime supports verified heterogeneous execution with durable
+task submission, event dispatch and scoped placement instrumentation
+on bounded fixtures. Synthetic placement effects are mixed and the
+physical control-path configurations expose performance and failure
+tradeoffs. The complete 280-cell physical evaluation answers the
+pre-specified comparison for the observed single-host protocol:
+static EFT has positive mean paired latency differences in both
+regimes, with nominal 95\% intervals spanning zero. The study does
+not demonstrate static EFT superiority; the favorable earlier
+one-seed prefix cannot substitute for the full result. The
+auditable single-host experiment and validated runtime path are the
+contribution. Independent hosts, repeated runs, measured
+startup/tracing ablations, matched external schedulers and broader
+literature comparison are required before general superiority or
+novelty claims.
 
-\clearpage
 \begingroup
 \small
 \bibliographystyle{plain}

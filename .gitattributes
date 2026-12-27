@@ -15,3 +15,7 @@ Makefile text eol=lf
 *.jpg  binary
 *.gif  binary
 *.pdf  binary
+
+# Retain byte-identical Phase 5C archive extracts (CSV uses CRLF).
+research/results/phase5c/*.csv binary
+research/results/phase5c/idr-phase5b-full-evidence.zip binary

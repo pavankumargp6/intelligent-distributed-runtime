@@ -1,0 +1,23 @@
+{
+  "holdout": {
+    "attempted": 280,
+    "calibration": {
+      "cpu": 18,
+      "cuda": 18,
+      "repeats": 432,
+      "scans": 54,
+      "tasks": 36
+    },
+    "completed": 280,
+    "evaluation": {
+      "cpu": 11828,
+      "cuda": 4972,
+      "repeats": 201600,
+      "scans": 1681469,
+      "tasks": 16800
+    },
+    "planned": 280,
+    "state": "passed",
+    "trace_off": {}
+  }
+}

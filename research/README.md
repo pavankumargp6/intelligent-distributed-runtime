@@ -1,27 +1,31 @@
 # IDR heterogeneous-runtime research track (work in progress)
 
-**Working title:** Toward Cost-Aware Placement in a Durable CPU–GPU Runtime: Feasibility and Control-Path Measurements
+**Working title:** Cost-Aware Placement in a Durable CPU–GPU Runtime: A Paired Single-Host Evaluation
 
 **Research question:** For a stream of independent, dual-implementation tasks, can an online policy that estimates queue delay, compute time, and transfer time reduce end-to-end completion time relative to simpler placement policies without weakening the existing durable task semantics?
 
-This is a working research report on a validated experimental runtime path and partially executed placement study, not a published paper or a validated production GPU scheduler. Physical event-driven placement has been measured on one held-out seed; general placement superiority remains unestablished. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty must be established with a much more comprehensive literature review and measured experiments. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
+This is a working research report on a validated experimental runtime path and a completed single-host placement study, not a published paper or a validated production GPU scheduler. The held-out T4 experiment does not establish superiority of static EFT. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty requires a more comprehensive literature review and external comparisons. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
 
-## Current status — Phase 5B physical evidence / Phase 5C analysis tooling
+## Current status — Phase 5C complete physical study and paired analysis
 
-- Native T4 smoke tests and the 14-cell placement pilot passed.
-- Held-out study: 14/280 cells passed, one complete seed across both
-  load regimes and seven policies; 266 cells remain unattempted.
-- 840 held-out tasks and 10,080 repeat checks verified; 87,467 candidate
-  scans replayed against archived eligible sets and rankings.
-- [Phase 5B evidence](results/phase5b/README.md) includes the raw archive,
-  independently checked summaries, and reproduction instructions.
-- [Phase 5C analysis](workloads/phase5c-analysis.md) implements paired
-  trace-level metrics, provenance checks and a strict 280-cell gate.
-  Its descriptive audit verifies the existing prefix without intervals.
-- Next: complete a fresh controlled full held-out matrix, independently
-  verify its archive, then report paired intervals and compare external
-  scheduling baselines. No general policy superiority or novelty claim
-  is supported by this prefix.
+- Fresh native T4 run: all 280 cells passed (20 held-out seeds, two
+  arrival regimes, seven policies), with 16,800 tasks, 201,600 repeat
+  checks, and 1,681,469 candidate-ranking scans replayed.
+- Native build and focused CUDA/placement/memory tests passed; raw archive
+  verification and complete paired analysis ran in Colab. The raw archive was recovered with matching SHA-256 and
+  independently replayed locally; the compact bundle reproduces all
+  240 paired contrasts and the primary bootstrap intervals.
+- Static EFT minus first-fit: burst +149.2 ms (nominal 95% interval
+  −78.1 to +373.6 ms); paced +156.0 ms (−111.3 to +437.5 ms).
+  Both include zero, so the pre-specified contrast does not demonstrate
+  superiority. The results are conditional on this host and configuration.
+- [Full Phase 5C results and provenance](results/phase5c/README.md);
+  [analysis contract](workloads/phase5c-analysis.md).
+- [Phase 5B historical prefix](results/phase5b/README.md) is a separate
+  experiment; its one-seed results are not pooled with the full matrix.
+- Next research questions: explain performance variation, reproduce on
+  independent hardware/hosts, quantify tracing and process startup
+  effects, and compare matched external scheduling baselines.
 
 Historical milestones below describe the implementation at each stage;
 they do not imply that earlier limitations still apply today.
@@ -264,3 +268,14 @@ runtime behavior are claimed.
 - [Protocol and reproduction](workloads/phase5b-placement.md);
   [recorded evidence](results/phase5b/README.md).
   A partial held-out matrix is not evidence of policy superiority.
+
+
+## Milestone 5C: completed paired single-host evaluation
+
+- Completed the frozen 280-cell native run without appending the Phase 5B
+  prefix, and passed the independent archive verifier and completeness gate.
+- Published the transfer-verified cell-level metrics and all paired
+  contrasts, exact primary bootstrap output and scoped decision timing.
+- See [full results, limitations and reconstruction instructions](results/phase5c/README.md).
+  The negative/uncertain primary result is retained without selection or
+  changes to the pre-specified analysis.

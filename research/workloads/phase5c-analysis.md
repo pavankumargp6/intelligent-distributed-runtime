@@ -1,8 +1,9 @@
 # Phase 5C — audited paired trace analysis
 
-**Status:** analysis implementation and local regression validation; complete
-native results are still outstanding. This is not a claim that Phase 5B's
-physical matrix has finished.
+**Status:** completed the independently replayed 280-cell native T4
+matrix and produced the complete pre-specified paired analysis on Colab.
+See [Phase 5C results and transfer provenance](../results/phase5c/README.md).
+The earlier prefix remains a separate historical run.
 
 ## Reproduction
 
@@ -94,3 +95,16 @@ confidence interval. Six local tests cover the frozen design, bootstrap,
 pairing, incomplete gate, real archived prefix, mutated manifest and
 unsafe archive paths. The synthetic test vectors do not constitute
 new native measurements.
+
+
+## Check the published aggregate bundle
+
+```sh
+python3 research/workloads/verify_phase5c_summary.py research/results/phase5c
+```
+
+This check reconstructs the exact ordered cell grid, all 240 paired
+contrasts, audit totals and deterministic bootstrap output using the
+transferred cell metrics. It does not replace raw archive replay, which
+was completed in Colab and independently repeated locally. The original
+raw archive and reproduction commands are in the results directory.

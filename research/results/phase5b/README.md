@@ -1,6 +1,7 @@
 # Phase 5B — native placement pilot and held-out prefix
 
-**Status: native feasibility and replay passed; held-out study incomplete.**
+**Historical status: native feasibility and replay passed; this held-out study is an incomplete prefix.**
+The subsequent fresh full 280-cell run is documented in [Phase 5C](../phase5c/README.md); the two runs are not pooled.
 The physical Google Colab Tesla T4 execution was performed on 2026-12-26,
 with NVIDIA driver 580.82.07 and CUDA 13.0. Base commit
 `22eaf7e065575edd6f275f6240371876b9f2b02b`, base tree
