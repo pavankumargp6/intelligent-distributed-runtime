@@ -1,10 +1,11 @@
 # Next experiment: physical online placement on a symmetric event path
 
-Status: proposed holdout protocol, not executed. Phase 5A implements
-a symmetric event path and separate pre-holdout feasibility gate; see
-[its contract](workloads/phase5a-placement.md). No holdout cells below
-have a measured result. Freeze and version the exact implemented
-protocol before collecting holdout data.
+Status: Phase 5A implemented the symmetric event path and pre-holdout
+feasibility gate. Phase 5B [implemented the protocol](workloads/phase5b-placement.md)
+and archived a [14-cell prefix](results/phase5b/README.md) of the 280-cell
+physical matrix. The complete matrix remains unverified. Phase 5C
+[implements the analysis gate](workloads/phase5c-analysis.md); do not pool
+archives or compute confirmatory intervals from incomplete evidence.
 
 ## Question and prerequisite
 

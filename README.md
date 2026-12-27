@@ -46,8 +46,10 @@ physical NVIDIA Tesla T4 (CUDA 13.0). Synthetic simulation and physical
 measurements are reported separately. The research branch is not a
 tagged v0.9 release or a production GPU scheduler.
 
-**Current milestone: Phase 5B — native placement validation and partial
-held-out study (2026-12-26).**
+**Current milestone: Phase 5B physical evaluation; Phase 5C analysis tooling.**
+The published Phase 5B evidence is a partial held-out study (2026-12-26).
+The analysis gate is implemented; the complete physical matrix remains
+unverified.
 
 | Evidence | Result |
 |---|---:|
@@ -69,6 +71,7 @@ established improvement or a claim of GPU superiority.
 - [Research roadmap and milestones](research/README.md)
 - [Phase 5B protocol and reproduction](research/workloads/phase5b-placement.md)
 - [Physical results, raw archive, and verification](research/results/phase5b/README.md)
+- [Phase 5C paired analysis and completeness gate](research/workloads/phase5c-analysis.md)
 - [Working manuscript (LaTeX)](research/paper/main.tex)
 - [Next evaluation protocol and limitations](research/evaluation-next.md)
 

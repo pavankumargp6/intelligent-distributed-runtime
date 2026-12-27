@@ -407,6 +407,11 @@ test-auto-adaptive-native: all workloads workloads-cuda
 test-workloads-cuda: workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/benchmark.py --binary $(BUILD)/idr-workload-cuda --cpu-reference $(BUILD)/idr-workload --backend cuda --smoke
 
+test-phase5c:
+	python3 $(WORKLOAD_DIR)/test_phase5c_analysis.py
+
+.PHONY: test-phase5c
+
 test: test-stream-admission test-stream-runtime test-event-dispatch test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \

@@ -846,6 +846,21 @@ causality. Logging can perturb end-to-end performance; the small
 trace-disabled check is not a correction factor. Complete the full
 paired experiment before drawing policy-quality conclusions.
 
+\subsection{Phase 5C: analysis contract and completeness gate}
+The analysis implementation replays the archived decisions and checks the
+exact frozen 280-cell manifest, actual scheduled offsets, reference
+digests and raw per-task outcome metrics. It emits planned cell records
+(including unsuccessful and unattempted cells) and paired trace-level
+contrasts, without pooling runs or treating tasks as independent samples.
+For a fully verified matrix, the primary static-EFT-minus-first-fit
+mean-latency difference will be summarized separately by regime using
+20,000 bootstrap resamples of the 20 paired trace differences and
+nominal percentile intervals, with fixed resampling seeds. Other
+metrics and policy contrasts remain exploratory. The tool rejects the
+archived prefix in its default analysis mode; explicit descriptive audit
+yields one pair per regime and no confidence interval. This is a tested
+analysis procedure, not new physical performance evidence.
+
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither simulation measures real scheduling overhead. Phase 5B measures bounded per-task candidate-scan overhead, not full durable scheduling latency; the held-out matrix is incomplete. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 

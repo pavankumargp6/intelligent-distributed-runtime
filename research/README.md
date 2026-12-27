@@ -6,7 +6,7 @@
 
 This is a working research report on a validated experimental runtime path and partially executed placement study, not a published paper or a validated production GPU scheduler. Physical event-driven placement has been measured on one held-out seed; general placement superiority remains unestablished. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty must be established with a much more comprehensive literature review and measured experiments. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
 
-## Current status — Phase 5B (2026-12-26)
+## Current status — Phase 5B physical evidence / Phase 5C analysis tooling
 
 - Native T4 smoke tests and the 14-cell placement pilot passed.
 - Held-out study: 14/280 cells passed, one complete seed across both
@@ -15,9 +15,13 @@ This is a working research report on a validated experimental runtime path and p
   scans replayed against archived eligible sets and rankings.
 - [Phase 5B evidence](results/phase5b/README.md) includes the raw archive,
   independently checked summaries, and reproduction instructions.
-- Next: complete a controlled full held-out matrix, then conduct paired
-  statistical analysis and an external scheduler comparison. No general
-  policy superiority or novelty claim is supported by this prefix.
+- [Phase 5C analysis](workloads/phase5c-analysis.md) implements paired
+  trace-level metrics, provenance checks and a strict 280-cell gate.
+  Its descriptive audit verifies the existing prefix without intervals.
+- Next: complete a fresh controlled full held-out matrix, independently
+  verify its archive, then report paired intervals and compare external
+  scheduling baselines. No general policy superiority or novelty claim
+  is supported by this prefix.
 
 Historical milestones below describe the implementation at each stage;
 they do not imply that earlier limitations still apply today.
