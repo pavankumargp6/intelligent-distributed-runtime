@@ -6,7 +6,23 @@
 
 This is a working research report on a validated experimental runtime path and a completed single-host placement study, not a published paper or a validated production GPU scheduler. The held-out T4 experiment does not establish superiority of static EFT. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty requires a more comprehensive literature review and external comparisons. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
 
-## Current status — Phase 5C complete physical study and paired analysis
+## Current status — Phase 6A reproducibility audit
+
+The [audit protocol and evidence](results/phase6a/README.md) check the published
+Phase 5C source and archived measurements without retuning the scheduler.
+The original paired results remain frozen. A fresh CPU-only audit passed
+15/15 gates with zero build warnings, and ASan/UBSan smoke and unit runs
+passed. An interrupted first native audit had an HTTP-port conflict and
+a strict worker-occupancy gate failure; the audit records these outcomes
+without asserting production readiness. The recovered replacement T4
+audit passed 31/33 gates (one EPERM regression skip). The two nonzero
+exits correspond to the strict adaptive occupancy test and its explicit
+diagnostic. All 144 diagnostic tasks and 4,704 workload records replayed,
+but only 11/12 bursts showed simultaneous worker occupancy. Three CUDA
+memchecks and a fresh 14-cell pilot passed. The audit remains failed;
+see the [independently verified evidence](results/phase6a/verified-colab-summary.json).
+
+### Phase 5C complete physical study and paired analysis
 
 - Fresh native T4 run: all 280 cells passed (20 held-out seeds, two
   arrival regimes, seven policies), with 16,800 tasks, 201,600 repeat

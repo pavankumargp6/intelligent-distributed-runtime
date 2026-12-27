@@ -29,7 +29,9 @@ contrast in per-trace mean coordinator latency, the mean difference
 is +149.2 ms in bursts (nominal 95\% bootstrap interval
 $[-78.1,373.6]$ ms) and +156.0 ms under pacing ($[-111.3,437.5]$ ms).
 Both intervals include zero; static EFT superiority is not established.
-The contribution is a validated durable runtime path and a bounded,
+A fresh reproducibility audit regenerates the stored placement results
+byte-for-byte; a native audit passes 31 of 33 gates, but the historical strict
+occupancy criterion and its diagnostic fail (11 of 12 bursts overlap). The contribution is a validated durable runtime path and a bounded,
 auditable single-host study, not a novel scheduler or a claim of
 general GPU or placement superiority.
 \end{abstract}
@@ -82,15 +84,14 @@ using heterogeneity-aware allocation \cite{narayanan2020}.
 Their task and workload models differ from the short independent
 named jobs considered here. IDR does not compare directly with either
 system or claim equivalent fault semantics. The present report documents an experimental runtime with
-validated integration and correctness on bounded fixtures. To
-assess the cost-policy contribution, the next physical study must
-hold dispatch semantics fixed, compare simple and cost-aware
-baselines, measure decision overhead, and eventually compare
-against an appropriate external runtime such as StarPU.
+validated integration and correctness on bounded fixtures. The held-out physical study reported in Section~\ref{sec:physical-placement} holds dispatch
+semantics fixed, compares simple and cost-aware baselines, and
+measures scoped decision overhead. Comparison against an appropriate
+external runtime such as StarPU remains open.
 This targeted review is not a systematic literature survey.
 
 \section{System design}
-IDR currently uses a coordinator, pull-based workers, a write-ahead log, and a framed TCP protocol. The research branch fixes nonblocking receive handling and preserves FIFO order among equal-priority waiting tasks when removing a higher-priority task. Its experimental inventory reports the host's online CPUs and total physical memory and can separately instantiate synthetic CPU/GPU devices. The inventory is not a report of allocatable memory or accelerator availability. The proposed next stages add versioned workload implementations, backend discovery and explicit reservation, without introducing a GPU requirement for existing CPU tasks.
+IDR currently uses a coordinator, pull-based workers, a write-ahead log, and a framed TCP protocol. The research branch fixes nonblocking receive handling and preserves FIFO order among equal-priority waiting tasks when removing a higher-priority task. Its experimental inventory reports the host's online CPUs and total physical memory and can separately instantiate synthetic CPU/GPU devices. The inventory is not a report of allocatable memory or accelerator availability. Subsequent milestones add versioned workload implementations, backend discovery and explicit reservation, without introducing a GPU requirement for existing CPU tasks.
 
 \subsection{Proposed placement policy}
 Let $j$ index a task, $k=k(j)$ its workload class or exact
@@ -887,7 +888,20 @@ not simultaneous or multiplicity-adjusted inference. The full data
 contradict the direction suggested by the earlier prefix: point
 estimates favor first-fit, but neither interval excludes zero.
 This does not establish equivalence or a first-fit advantage beyond
-the observed trace averages.
+the observed trace averages. Figure~\ref{fig:phase5c-pairs}
+shows all 40 paired differences without pooling regimes.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/phase5c-primary-pairs.pdf}
+\caption{Individual trace-level static-EFT-minus-first-fit differences
+(dots) and the pre-specified mean and nominal percentile bootstrap
+interval (diamonds and bars). Negative favors static EFT; positive
+favors first-fit. Vertical offsets separate overlapping markers only.
+Both intervals cross zero; display of all observations exposes the
+within-regime variation and does not add a new comparison.}
+\label{fig:phase5c-pairs}
+\end{figure}
 
 \begin{table}[htbp]
 \centering
@@ -949,6 +963,66 @@ the primary metric is coordinator latency, not client terminal
 discovery. The experiment does not compare persistent CUDA services,
 test a homogeneous many-worker limit, or measure cross-host scaling.
 
+\section{Artifact reproducibility and regression audit}
+\label{sec:artifact-audit}
+Phase 6A freezes the complete Phase 5C holdout (published commit
+\texttt{69e5428}, tree \texttt{9644cd2}) and replays it on a fresh
+Linux CPU checkout and a native Tesla T4/CUDA 13.0 Colab checkout.
+The fresh CPU audit passes all 15 gates with zero build warnings;
+ASan and UBSan unit/smoke suites also pass (leak detection disabled
+by the existing harness default). The archive checksum, all 280 cell checks, the six analysis regression
+tests, and the deterministic paired analysis are separate from fresh
+execution. The three generated analysis files reproduce byte-for-byte;
+the 240 paired contrasts and primary intervals are unchanged. This is
+computational reproducibility of an archived single-host experiment,
+not an independent reproduction of its performance measurements.
+
+The initial Colab audit completed 29 of 31 gates successfully.
+The legacy HTTP metrics fixture failed because port 8080 was occupied
+by the hosted environment. A subsequent listener diagnostic confirmed
+this conflict. The audit introduces a test-only configurable HTTP
+port (default unchanged), not a scheduler or runtime modification.
+The fresh Colab regression suite passes with the alternate port 18080.
+The historical Phase 4C adaptive-placement harness completed twelve
+bursts but its strict verifier rejected a burst without observed
+simultaneous CPU/GPU worker occupancy. The failure recurs on the
+replacement native audit despite the full regression-suite pass.
+The first audit's temporary
+runtime was disconnected before its raw archive was recovered or the
+queued retry and diagnostic completed. We therefore report the
+observed gate failures without claiming full independent replay of
+that first run. A repeated local regression also reported two completed
+and submitted tasks where its metrics fixture expected one; earlier
+local regressions had passed, and the cause remains undetermined.
+These results motivate isolated fixtures and explicit separation of
+numerical correctness from an empirical occupancy acceptance gate.
+
+The recovered replacement T4 audit passes 31 of 33 gates with
+zero build warnings; the two nonzero exits correspond to the strict
+occupancy test and its non-passing diagnostic. The full regression
+suite exits successfully on port 18080 but skips one sandbox
+operation denied by the hosted environment (EPERM). Eight of nine
+focused native gates pass, as do all three CUDA Compute Sanitizer
+memchecks. The separate 14-cell feasibility pilot completes 84
+evaluation jobs (57 CPU and 27 CUDA), 1,008 repeat checks and 835
+ranking scans, plus 12 trace-off jobs and 36 calibration jobs. The
+diagnostic replays all 144 tasks and 4,704 workload records from the
+adaptive test; 11 of 12 bursts have observed worker-occupancy
+overlap. The zero-overlap confidence-EFT burst (seed 6101) completes
+eight CPU and four CUDA jobs; this does not identify the reason for
+the absent overlap or establish kernel nonconcurrency. The explicit
+failure-audit verifier locally regenerates the diagnostic and pilot
+summaries and validates the retained log hashes; strict verification
+correctly exits nonzero. A log-corrupted copy is rejected. Thus the
+audit substantiates archive reproducibility while its combined
+release gate remains failed.
+
+The audit protocol, pinned source identifiers, available logs,
+reproduction commands, and figure regeneration script reside in
+\texttt{research/results/phase6a/README.md}. Fresh calibration and
+pilot work are separate from the original 280 cells. No failed gate
+is removed or silently converted into a pass.
+
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither simulation measures real scheduling overhead. Phases 5B/5C measure bounded per-task candidate-scan overhead, not full durable scheduling latency. Phase 5C completes a single-host held-out matrix with one execution per policy/trace/regime, fresh calibration and randomized order. Nominal intervals do not model variation across hosts, repetitions of the same trace, calibration sessions or workload distributions. Trace logging, one-shot process startup and CLI admission can affect timing; the study is not an ablation of those effects. The full raw archive and compact aggregate bundle are retained, with independent archive replay on Colab and locally. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 
@@ -964,7 +1038,9 @@ regimes, with nominal 95\% intervals spanning zero. The study does
 not demonstrate static EFT superiority; the favorable earlier
 one-seed prefix cannot substitute for the full result. The
 auditable single-host experiment and validated runtime path are the
-contribution. Independent hosts, repeated runs, measured
+contribution. The audit validates the stored analysis but does not
+establish repeatable native occupancy or a clean release gate.
+Independent hosts, repeated runs, measured
 startup/tracing ablations, matched external schedulers and broader
 literature comparison are required before general superiority or
 novelty claims.

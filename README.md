@@ -46,7 +46,7 @@ physical NVIDIA Tesla T4 (CUDA 13.0). Synthetic simulation and physical
 measurements are reported separately. The research branch is not a
 tagged v0.9 release or a production GPU scheduler.
 
-**Current milestone: Phase 5C — complete physical placement study (2026-12-27).**
+**Physical placement study: Phase 5C (2026-12-27).**
 A fresh held-out matrix ran to completion on a native Tesla T4 in Google
 Colab, with independent raw-archive replay and the pre-specified paired
 analysis gate passing on that host. The recovered raw archive and
@@ -81,6 +81,19 @@ GPU inferiority, or scheduler novelty. Calibration and prior pilot
 samples are not pooled. Raw replay passed in Colab and locally; the
 original archive, aggregate tables and checksums are retained.
 
+**Phase 6A — reproducibility and reliability audit.** A fresh CPU
+audit passed 15/15 gates, ASan and UBSan smoke/unit runs, and the
+complete archive and statistical replay. A native Tesla T4 Colab
+audit passed 31/33 gates (including the full regression suite with
+one environment-denied sandbox operation skipped, 3/3 CUDA memchecks,
+and a separate 14/14-cell pilot). The two nonzero exits represent a
+recurring strict adaptive-worker occupancy failure and its diagnostic:
+11/12 bursts showed overlap; all 144 tasks and 4,704 workload records
+replayed. All three original analysis files reproduce byte-for-byte.
+This is a completed audit with a **failed release gate**, not an
+all-green release or a new placement-speed claim.
+
+- [Phase 6A reproducibility and regression audit](research/results/phase6a/README.md)
 - [Research roadmap and milestones](research/README.md)
 - [Phase 5B protocol and reproduction](research/workloads/phase5b-placement.md)
 - [Complete Phase 5C results and evidence](research/results/phase5c/README.md)

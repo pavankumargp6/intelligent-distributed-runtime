@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import random
 import statistics
+import sys
 
 from auto_concurrent_experiment import POLICIES, TRACE_SEEDS, CASES, FIRST_CASES, trace
 
@@ -28,7 +29,7 @@ def quantile(values,p):
     return sorted(values)[math.ceil(p*len(values))-1]
 
 
-def verify(d,cpu_only=False,first_pilot=False):
+def verify(d,cpu_only=False,first_pilot=False,diagnose_overlap=False):
     cases=FIRST_CASES if first_pilot else CASES
     status=json.loads((d/'status.json').read_text())
     require(status['state']=='passed' and status['mode']==('synthetic_profile_cpu_only_test' if cpu_only else 'physical_native'),'status/mode')
@@ -128,7 +129,8 @@ def verify(d,cpu_only=False,first_pilot=False):
                     x['repeat']==i and x['verified'] is True and x['digest']==r['digest']
                     for i,x in enumerate(rr)),'worker repeat verification')
         overlap=sum(max(0,min(b,d)-max(a,c)) for a,b in intervals['cpu'] for c,d in intervals['cuda'])
-        if not cpu_only and not first_pilot: require(overlap>0,'no observed simultaneous worker occupancy')
+        if not cpu_only and not first_pilot and not diagnose_overlap:
+            require(overlap>0,'no observed simultaneous worker occupancy')
         span=max(r['finished_us'] for r in group)-min(r['submitted_us'] for r in group)
         lat=[r['queue_us']+r['service_us'] for r in group]
         n_updates+=update_count; margin_dispatches+=margin_count
@@ -164,4 +166,9 @@ if __name__=='__main__':
     ap.add_argument('directory',type=Path)
     ap.add_argument('--cpu-only-test',action='store_true')
     ap.add_argument('--first-pilot',action='store_true',help='audit initial pilot without suppressing its failed concurrency gate')
-    a=ap.parse_args(); print(json.dumps(verify(a.directory,a.cpu_only_test,a.first_pilot),indent=2,sort_keys=True))
+    ap.add_argument('--diagnose-overlap',action='store_true',help='replay all other gates and report every overlap result; nonzero if strict overlap gate fails')
+    a=ap.parse_args()
+    result=verify(a.directory,a.cpu_only_test,a.first_pilot,a.diagnose_overlap)
+    print(json.dumps(result,indent=2,sort_keys=True))
+    if a.diagnose_overlap and not a.cpu_only_test and not a.first_pilot and not result['concurrency_gate_passed']:
+        sys.exit(1)

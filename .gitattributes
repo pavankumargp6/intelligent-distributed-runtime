@@ -19,3 +19,6 @@ Makefile text eol=lf
 # Retain byte-identical Phase 5C archive extracts (CSV uses CRLF).
 research/results/phase5c/*.csv binary
 research/results/phase5c/idr-phase5b-full-evidence.zip binary
+
+# Retain byte-identical audit evidence.
+research/results/phase6a/*.zip binary

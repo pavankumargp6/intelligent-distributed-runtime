@@ -183,3 +183,16 @@ mean coordinator latency differences were +149.2 ms (burst) and +156.0 ms
 (paced); both nominal 95% bootstrap intervals include zero.
 The [full aggregate results and evidence status](results/phase5c/README.md)
 record the exact metrics and limitations. No superiority claim is made.
+
+
+## Phase 6A: artifact audit
+
+See [Phase 6A audit and reproduction commands](results/phase6a/README.md).
+The original 280-cell holdout and statistical contract are frozen.
+Fresh native diagnostic/pilot runs are not part of that contrast.
+The fresh local CPU audit passed 15/15 gates and both sanitizer modes.
+The native Colab audit passed 31/33 gates with one regression sandbox
+skip (EPERM). The failed strict occupancy test and non-passing
+diagnostic are retained, with 11/12 overlapping bursts and all 144
+tasks/4,704 workload records independently replayed. No change was
+made to the original placement protocol or its conclusions.
