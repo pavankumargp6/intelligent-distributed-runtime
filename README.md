@@ -8,15 +8,35 @@ IDR combines authenticated task submission, write-ahead-log (WAL)
 recovery, worker leases, cost-aware scheduling, optional native CUDA
 execution, and reproducible performance evaluation.
 
-> **Research preview: 0.9.0-research.1.** Experimental source branch;
-> intended annotated tag `v0.9.0-research.1`. Not a production scheduler
-> or a stable v0.9.0 release. The original v0.8.0 line on `main` is
-> separate. See [release notes and qualification](research/RELEASE_NOTES.md).
+> **Published research preview: [v0.9.0-research.1](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1).**
+> Experimental source-only pre-release, tagged at commit
+> `29d8285087a0e00121053b8371f4c4b07a1fede6`.
+> Not a production scheduler or a stable v0.9.0 release.
+> The original v0.8.0 code line on `main` remains separate.
 
-[Read the working preprint (PDF)](research/paper/IDR_Research_Preprint.pdf)
+[Download the research release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1)
+· [Working paper (PDF)](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/IDR_Research_Preprint.pdf)
+· [Final quality audit](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/RELEASE_AUDIT.md)
+· [Tag validation](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/TAG_VALIDATION.md)
 · [Reproduce the evidence](research/RELEASE_NOTES.md#reproduce)
 · [Research history](research/README.md)
 · [Implementation and tests](research/RELEASE_NOTES.md#code-map)
+
+### Release verification
+
+- [Tag CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52339863651): all 12 jobs successful, including the four
+  compiler/OS regression configurations, sanitizer checks, archived research
+  replay, bounded fuzz smoke, and changed-line coverage gate.
+- Supplemental full CPU regression under combined ASan/UBSan passed
+  from the extracted release source archive; leak detection was disabled.
+- All seven checksummed release assets were verified after download.
+  The [SHA-256 manifest](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/SHA256SUMS) is included.
+- The final audit retains report-only analyzer findings and explains
+  the limitations; no fresh GPU run was performed for the release commit.
+
+The tagged release is the reproducible snapshot. The working paper has
+not undergone formal peer review; no DOI or external preprint
+publication is claimed here.
 
 ## What IDR demonstrates
 
