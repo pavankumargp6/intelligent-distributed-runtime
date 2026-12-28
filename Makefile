@@ -705,3 +705,10 @@ test-phase6b-concurrency-cpu: all workloads
 
 test-phase6b-concurrency-native: all workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/phase6b_concurrency.py --build $(BUILD) --output "$$(mktemp -d)/native-control"
+
+.PHONY: test-phase6c-auto-cpu test-phase6c-auto-native
+test-phase6c-auto-cpu: all workloads
+	python3 $(WORKLOAD_DIR)/phase6c_auto_control.py --build $(BUILD) --output "$$(mktemp -d)/cpu-control" --cpu-control
+
+test-phase6c-auto-native: all workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/phase6c_auto_control.py --build $(BUILD) --output "$$(mktemp -d)/native-control"

@@ -1,0 +1,791 @@
+{
+  "acceptance_passed": true,
+  "archive_sha256": "50efe6d5e769482c8f569c1cacf5f53d0a7bf81a984ee3631321fcd0c7706358",
+  "base": "e0edfb89d16192bc2d88781501eba0380825ade1",
+  "cpu_controls": {
+    "cases": [
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c"
+        },
+        "overlap_us": null,
+        "path": "poll",
+        "policy": "idle-static",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c"
+        },
+        "overlap_us": null,
+        "path": "event",
+        "policy": "idle-static",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c"
+        },
+        "overlap_us": null,
+        "path": "poll",
+        "policy": "static-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c"
+        },
+        "overlap_us": null,
+        "path": "event",
+        "policy": "static-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c"
+        },
+        "overlap_us": null,
+        "path": "poll",
+        "policy": "adaptive-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c"
+        },
+        "overlap_us": null,
+        "path": "event",
+        "policy": "adaptive-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c"
+        },
+        "overlap_us": null,
+        "path": "poll",
+        "policy": "confidence-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c"
+        },
+        "overlap_us": null,
+        "path": "event",
+        "policy": "confidence-eft",
+        "seed": 17001
+      }
+    ],
+    "grid": 8,
+    "probe": null,
+    "records": 8
+  },
+  "event_replay": {
+    "bursts": 12,
+    "concurrency_gate_passed": true,
+    "overlap_bursts": 12,
+    "recomputed_reference_digests": 45,
+    "records": 4704,
+    "tasks": 144,
+    "updates": 72,
+    "zero_overlap": []
+  },
+  "expected_gates": 35,
+  "failures": [],
+  "forced_controls": {
+    "grid": 3,
+    "probe": {
+      "backend": "cuda",
+      "compute_capability": "7.5",
+      "device": 0,
+      "driver_version": 13000,
+      "memory_bytes": 15637086208,
+      "mode": "native",
+      "name": "Tesla T4",
+      "runtime_version": 13000
+    },
+    "records": 6
+  },
+  "gate_details": [
+    {
+      "exit_code": 0,
+      "gate": "gpu-info",
+      "log_sha256": "ed39fa9a7d3d9bd3980257890c1ba2ed0a30688560b18379b002e19affbf4361",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.035,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "nvcc",
+      "log_sha256": "ef65c7549143421a7f73600004502dcd9049a65cd49a36cd26bf5889ec57602b",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.037,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "compiler",
+      "log_sha256": "d6040fb37a19367d14207b986d9a4426ffc3ceea91c9d30de2e61963be702846",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.02,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "clean",
+      "log_sha256": "7ad59e0122a7d7d29f4a20189db800829d6c63c091e872caa0faa42a84090f42",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.019,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "build",
+      "log_sha256": "370f76687331957315785659760ed79dfc420e184e79ab0e26acc6bee7506e1f",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 9.258,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "native-concurrency",
+      "log_sha256": "c417ab7e3731be2e0589018338f8d54fa6d05916a27200bc2be33ef4ed609c26",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 10.209,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "controlled-auto-cpu",
+      "log_sha256": "b12585f5c5a0f0eeed38abd2fa24f0b8f311050d3b1649a74121ca052ab47b4b",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 15.761,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "controlled-auto-native",
+      "log_sha256": "a2f2590bae8d772e4fe7fc01f1a3d3420c97cc4f5081f765e1ca1b5c9850b6d3",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 94.406,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "event-replay",
+      "log_sha256": "712c70fa52219d4e54cc5a24e45670d44435928709a04a7c69f052a2ddae76bb",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 117.642,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "event-strict",
+      "log_sha256": "c39c300ec8b56351f3573140428eef95e29e60b2bece77965979e0b5b74e7522",
+      "passed": true,
+      "role": "event-strict",
+      "seconds": 0.166,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "event-diagnostic",
+      "log_sha256": "c8f3ff1f0b4ab507f0cc635defa4b3a28ebfdb4ca8715dda2dc62cf737c666ce",
+      "passed": true,
+      "role": "event-diagnostic",
+      "seconds": 0.166,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "regression",
+      "log_sha256": "aa822d7a447128178f281562f4c2dd9c3b2edbf90fcc89afd095b6ab7c3fd318",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 340.922,
+      "skip_lines": [
+        "SKIP: a sandbox operation was denied by the environment (EPERM)."
+      ],
+      "warnings": 1
+    },
+    {
+      "exit_code": 0,
+      "gate": "metrics-isolation",
+      "log_sha256": "cf8790a9348576e292a89947fe8e2a7ab800dc060fbcc13ec48d2f78cadd8834",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 2.173,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "analysis-unit",
+      "log_sha256": "670e2fefe9a4e1c570e96ffe1e64e54ac6f5fa52b74e9ae9317075848b80413a",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 3.731,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "checksums-phase5c",
+      "log_sha256": "2f1580bf1016613f90b5205fb8906aeae8b4651b55e2f7863db57061ff6581cb",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.218,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "checksums-phase6a",
+      "log_sha256": "c9232d4ca57e014e031fef304da8de4931faf213cf068038ddfbc61e648abdd6",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.007,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "checksums-phase6b",
+      "log_sha256": "c1c8caaf0aef4e4ed73d47237b7568138ee156b89df4e00774dc4ffed44ba9e7",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.006,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "raw-replay",
+      "log_sha256": "fc777ae607e385fea25e504fbc8a822c40b1018c4c1586927f680fe643eff999",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 30.326,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "phase6b-evidence",
+      "log_sha256": "0e22bae341dd19de8e9ee0a4285f5005a78da37cf89d392ac32391c574f747ac",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.266,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "aggregate-replay",
+      "log_sha256": "05c7400cedf53afeca7453ebbd73f747a9292bd79fa9507509079308c73da6ab",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 1.117,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-workloads-cuda",
+      "log_sha256": "a69dcf5f0a22a07174698e845991b54b07ab3fb8a3e7a983554ff9d664e5ee09",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 7.858,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-cuda-routing-native",
+      "log_sha256": "6504c5d16ccec1456eebbe0f866e5a389bd4ad4a46f0f56e8d53da84d3ad4fcd",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 8.138,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-auto-placement-native",
+      "log_sha256": "8fb8aa2a3d3e7f74442bf69e0974171b07132a55d1dbff052b602710c50d92c1",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 79.26,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-auto-adaptive-native",
+      "log_sha256": "949cff21f5a70c61528b00a32d0ce086eadbf560760e866be6c024f49f8badc6",
+      "passed": true,
+      "role": "historical-strict",
+      "seconds": 149.322,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "historical-diagnostic",
+      "log_sha256": "e4dac4012867435e6339e9c34964c862cc0670fa7cd63ca7908ca46d8af61786",
+      "passed": true,
+      "role": "historical-diagnostic",
+      "seconds": 0.167,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-gpu-memory-native",
+      "log_sha256": "acbb3de728de0777e6a44356a2f7675dde872ea0bc84617617daa40ac0c9ba33",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 44.345,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-workloads-pipeline",
+      "log_sha256": "1f754f2e48725218c06d862bd8c9df5a12b776b75e0db86456d04e2c100fe709",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 45.555,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-persistent-native",
+      "log_sha256": "cfb2e3df557d7c2453366412fb34dcafb62a398f546ae6e1ab8ccdf5bf6c2e83",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 132.503,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-event-dispatch-native",
+      "log_sha256": "91c457a317bdc365330868eda27de3456002e474fa533c041408d07b7a368b69",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 82.707,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "test-stream-native",
+      "log_sha256": "535e054c976058090c8fedacf4bada9111a88737c488e8083521e9e187183d1a",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 29.324,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "memcheck-vadd",
+      "log_sha256": "af57b1806d05a18f88b05df81a5e41be7c0e602230a19bd80d5863b308880b13",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.676,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "memcheck-reduce",
+      "log_sha256": "fb79a7610de799592c08d0162df8a69da8845784640c82ab91878f22c264f32e",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.613,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "memcheck-matmul",
+      "log_sha256": "925d583cfcb6af1649cec347fd832fdada12002a5893a20da43d8a8157cdbfc4",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 0.529,
+      "skip_lines": [],
+      "warnings": 0
+    },
+    {
+      "exit_code": 0,
+      "gate": "asan",
+      "log_sha256": "5d55e29dcccf3202584bf6691017fc4eee7057e49cee1778df4b9cb2417cf09b",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 45.919,
+      "skip_lines": [],
+      "warnings": 5
+    },
+    {
+      "exit_code": 0,
+      "gate": "ubsan",
+      "log_sha256": "850a0ff87b3718ebc9387d83bff7d91b15f70f37ddbe7834176ae1b33fe9dc0e",
+      "passed": true,
+      "role": "acceptance",
+      "seconds": 36.356,
+      "skip_lines": [],
+      "warnings": 5
+    }
+  ],
+  "gates": 35,
+  "historical_replay": {
+    "bursts": 12,
+    "concurrency_gate_passed": true,
+    "overlap_bursts": 12,
+    "recomputed_reference_digests": 45,
+    "records": 4704,
+    "tasks": 144,
+    "updates": 72,
+    "zero_overlap": []
+  },
+  "missing": [],
+  "mode": "native-cuda",
+  "native_controls": {
+    "cases": [
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c",
+          "cuda": "facaa755b56da119"
+        },
+        "overlap_us": 401067,
+        "path": "poll",
+        "policy": "idle-static",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c",
+          "cuda": "facaa755b56da119"
+        },
+        "overlap_us": 278025,
+        "path": "event",
+        "policy": "idle-static",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c",
+          "cuda": "facaa755b56da119"
+        },
+        "overlap_us": 349318,
+        "path": "poll",
+        "policy": "static-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c",
+          "cuda": "facaa755b56da119"
+        },
+        "overlap_us": 367806,
+        "path": "event",
+        "policy": "static-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c",
+          "cuda": "facaa755b56da119"
+        },
+        "overlap_us": 398667,
+        "path": "poll",
+        "policy": "adaptive-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c",
+          "cuda": "facaa755b56da119"
+        },
+        "overlap_us": 294913,
+        "path": "event",
+        "policy": "adaptive-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c",
+          "cuda": "facaa755b56da119"
+        },
+        "overlap_us": 424119,
+        "path": "poll",
+        "policy": "confidence-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "5b0a5777e3c6ec2c",
+          "cuda": "facaa755b56da119"
+        },
+        "overlap_us": 316464,
+        "path": "event",
+        "policy": "confidence-eft",
+        "seed": 17001
+      },
+      {
+        "digests": {
+          "cpu": "45639418029e9fee",
+          "cuda": "f809e8b2d6097e61"
+        },
+        "overlap_us": 400741,
+        "path": "poll",
+        "policy": "idle-static",
+        "seed": 17002
+      },
+      {
+        "digests": {
+          "cpu": "45639418029e9fee",
+          "cuda": "f809e8b2d6097e61"
+        },
+        "overlap_us": 349245,
+        "path": "event",
+        "policy": "idle-static",
+        "seed": 17002
+      },
+      {
+        "digests": {
+          "cpu": "45639418029e9fee",
+          "cuda": "f809e8b2d6097e61"
+        },
+        "overlap_us": 351627,
+        "path": "poll",
+        "policy": "static-eft",
+        "seed": 17002
+      },
+      {
+        "digests": {
+          "cpu": "45639418029e9fee",
+          "cuda": "f809e8b2d6097e61"
+        },
+        "overlap_us": 278988,
+        "path": "event",
+        "policy": "static-eft",
+        "seed": 17002
+      },
+      {
+        "digests": {
+          "cpu": "45639418029e9fee",
+          "cuda": "f809e8b2d6097e61"
+        },
+        "overlap_us": 442962,
+        "path": "poll",
+        "policy": "adaptive-eft",
+        "seed": 17002
+      },
+      {
+        "digests": {
+          "cpu": "45639418029e9fee",
+          "cuda": "f809e8b2d6097e61"
+        },
+        "overlap_us": 302864,
+        "path": "event",
+        "policy": "adaptive-eft",
+        "seed": 17002
+      },
+      {
+        "digests": {
+          "cpu": "45639418029e9fee",
+          "cuda": "f809e8b2d6097e61"
+        },
+        "overlap_us": 400043,
+        "path": "poll",
+        "policy": "confidence-eft",
+        "seed": 17002
+      },
+      {
+        "digests": {
+          "cpu": "45639418029e9fee",
+          "cuda": "f809e8b2d6097e61"
+        },
+        "overlap_us": 358812,
+        "path": "event",
+        "policy": "confidence-eft",
+        "seed": 17002
+      },
+      {
+        "digests": {
+          "cpu": "76d51e32b1f33807",
+          "cuda": "0999163c2c425d5c"
+        },
+        "overlap_us": 400007,
+        "path": "poll",
+        "policy": "idle-static",
+        "seed": 17003
+      },
+      {
+        "digests": {
+          "cpu": "76d51e32b1f33807",
+          "cuda": "0999163c2c425d5c"
+        },
+        "overlap_us": 312427,
+        "path": "event",
+        "policy": "idle-static",
+        "seed": 17003
+      },
+      {
+        "digests": {
+          "cpu": "76d51e32b1f33807",
+          "cuda": "0999163c2c425d5c"
+        },
+        "overlap_us": 401960,
+        "path": "poll",
+        "policy": "static-eft",
+        "seed": 17003
+      },
+      {
+        "digests": {
+          "cpu": "76d51e32b1f33807",
+          "cuda": "0999163c2c425d5c"
+        },
+        "overlap_us": 303769,
+        "path": "event",
+        "policy": "static-eft",
+        "seed": 17003
+      },
+      {
+        "digests": {
+          "cpu": "76d51e32b1f33807",
+          "cuda": "0999163c2c425d5c"
+        },
+        "overlap_us": 399278,
+        "path": "poll",
+        "policy": "adaptive-eft",
+        "seed": 17003
+      },
+      {
+        "digests": {
+          "cpu": "76d51e32b1f33807",
+          "cuda": "0999163c2c425d5c"
+        },
+        "overlap_us": 360794,
+        "path": "event",
+        "policy": "adaptive-eft",
+        "seed": 17003
+      },
+      {
+        "digests": {
+          "cpu": "76d51e32b1f33807",
+          "cuda": "0999163c2c425d5c"
+        },
+        "overlap_us": 409629,
+        "path": "poll",
+        "policy": "confidence-eft",
+        "seed": 17003
+      },
+      {
+        "digests": {
+          "cpu": "76d51e32b1f33807",
+          "cuda": "0999163c2c425d5c"
+        },
+        "overlap_us": 306040,
+        "path": "event",
+        "policy": "confidence-eft",
+        "seed": 17003
+      }
+    ],
+    "grid": 24,
+    "probe": {
+      "backend": "cuda",
+      "compute_capability": "7.5",
+      "device": 0,
+      "driver_version": 13000,
+      "memory_bytes": 15637086208,
+      "mode": "native",
+      "name": "Tesla T4",
+      "runtime_version": 13000
+    },
+    "records": 48
+  },
+  "passed": 35,
+  "regression_skips": [
+    "SKIP: a sandbox operation was denied by the environment (EPERM)."
+  ],
+  "state": "passed",
+  "strict_observations_passed": true,
+  "supplemental_cpu_integrations": {
+    "archive_sha256": "63a2c9ae44b9d68c80932c80377a101113698c36fe118bdbe66915084079fb04",
+    "base": "e0edfb89d16192bc2d88781501eba0380825ade1",
+    "failures": [],
+    "gate_details": [
+      {
+        "exit_code": 0,
+        "gate": "test-workloads-runtime",
+        "log_sha256": "88430530f1e2163fea12b0fb6a588565d12754cb04f725ac3ab76920e5a02cf3",
+        "passed": true,
+        "seconds": 3.677,
+        "skip_lines": []
+      },
+      {
+        "exit_code": 0,
+        "gate": "test-cuda-routing-runtime",
+        "log_sha256": "8611b3da1e4becca8deae489c20a8ff0714f5b3739a03325fcb143e064cde2b1",
+        "passed": true,
+        "seconds": 8.64,
+        "skip_lines": []
+      },
+      {
+        "exit_code": 0,
+        "gate": "test-auto-placement-runtime",
+        "log_sha256": "7a10821c3c5d0bdad3b31f77477611821fc70cbeb3fa9e788f01df652da5363c",
+        "passed": true,
+        "seconds": 4.926,
+        "skip_lines": []
+      },
+      {
+        "exit_code": 0,
+        "gate": "test-auto-adaptive-runtime",
+        "log_sha256": "66aed8364839818478b6305cab114445d945f8644dab4a795697fce4dda9787d",
+        "passed": true,
+        "seconds": 7.888,
+        "skip_lines": []
+      },
+      {
+        "exit_code": 0,
+        "gate": "test-persistent-runtime",
+        "log_sha256": "4040ca5d8bcf1e31203393969fd2b7e745d632f9d8cb0a2c3907364f18ead114",
+        "passed": true,
+        "seconds": 16.01,
+        "skip_lines": []
+      }
+    ],
+    "gates": 5,
+    "passed": 5,
+    "state": "passed",
+    "tree": "29af14d366df08426b6915d4934ce5c9bd7c7a10"
+  },
+  "tree": "29af14d366df08426b6915d4934ce5c9bd7c7a10"
+}

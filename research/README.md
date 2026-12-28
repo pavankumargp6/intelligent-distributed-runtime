@@ -6,7 +6,26 @@
 
 This is a working research report on a validated experimental runtime path and a completed single-host placement study, not a published paper or a validated production GPU scheduler. The held-out T4 experiment does not establish superiority of static EFT. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty requires a more comprehensive literature review and external comparisons. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
 
-## Current status — Phase 6B test isolation and controlled native progress
+## Current status — Phase 6C automatic placement and native audit
+
+The [Phase 6C audit](results/phase6c/README.md) passes all 40
+Colab gate executions (35 main + 5 standalone CPU integrations)
+and all 20 local CPU gate executions. The native and independent
+local replay summaries are byte-for-byte identical. It adds a controlled
+automatic-placement grid across four policies, polling/event
+dispatch and three fixed seeds. All 24 native cells pass on the
+Tesla T4, plus the three inherited forced-placement controls.
+The unmodified historical polling strict gate and the separate
+budgeted event-driven replay both pass with positive lease overlap
+in 12/12 bursts and complete numerical/model evidence.
+The two earlier strict failures are retained, and a passing rerun
+does not establish repeatability. Native regression
+passes with one environment-denied sandbox skip; the local run
+has no reported skips. All nine inherited native targets, three CUDA
+memchecks and ASan/UBSan pass. The production scheduler and frozen
+280-cell physical placement artifact are unchanged.
+
+### Phase 6B test isolation and controlled native progress
 
 The [Phase 6B audit](results/phase6b/README.md) isolates metrics tests
 from inherited settings and WAL residue. On the physical T4, the

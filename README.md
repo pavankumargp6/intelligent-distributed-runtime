@@ -110,6 +110,27 @@ verified). The zero-overlap burst differs from the Phase 6A failure.
 This establishes controlled lease progress, not natural concurrency,
 performance improvement or an all-green release. Phase 5C is unchanged.
 
+**Phase 6C — native automatic-placement progress and full release audit.**
+A fresh **40/40-gate Colab audit** (35 main + 5 standalone CPU
+integrations) and **20/20-gate local CPU audit** pass. Colab and local
+independent replay summaries are byte-identical. All nine inherited
+native targets, three CUDA memchecks, ASan and UBSan pass. The new
+test covers four existing placement policies across polling
+and event-driven dispatch, with a held-CPU-exit fixture and a real
+CUDA peer. All 24/24 automatic native cells and 3/3 inherited
+forced-placement controls passed on Tesla T4. Both fresh natural
+trace replays met the unchanged strict overlap criterion (12/12
+bursts each; 144 tasks, 4,704 workload records and 72 adaptive
+updates per replay). Earlier zero-overlap observations remain
+archived; one passing rerun is not proof of repeatability. No production scheduler
+code or Phase 5C results changed. The native regression passed
+with one hosted EPERM sandbox skip; the local regression had no
+reported skips. Sanitizer builds retain five pre-existing test-fixture
+warnings per mode; the clean build has zero warnings. These are
+progress/reliability checks, not new
+performance or kernel-concurrency claims.
+
+- [Phase 6C protocol, audit and raw evidence](research/results/phase6c/README.md)
 - [Phase 6B test isolation, native controls and evidence](research/results/phase6b/README.md)
 - [Phase 6A reproducibility and regression audit](research/results/phase6a/README.md)
 - [Research roadmap and milestones](research/README.md)

@@ -254,6 +254,7 @@ int main(void)
     test_repl();
     test_repl_ack();
     test_stepdown();
+    test_status();
     test_header_and_capacity();
 
     printf("\n%d passed, %d failed\n", g_passed, g_failed);
