@@ -38,6 +38,8 @@ The tagged release is the reproducible snapshot. The working paper has
 not undergone formal peer review; no DOI or external preprint
 publication is claimed here.
 
+**AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
+
 ## What IDR demonstrates
 
 - **Linux systems:** sockets, framed TCP, `poll`, `fork/execvp`, durable
