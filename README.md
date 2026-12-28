@@ -363,7 +363,12 @@ make analyzer                   # GCC -fanalyzer build
 binaries with the sanitizer, then runs a submit/execute/query smoke
 test and fails on any report. `make coverage` requires `gcovr`;
 `scripts/coverage.sh --diff main` also requires `diff-cover` and
-enforces changed-line coverage. The CI matrix runs the suite on Ubuntu
+enforces the 70% changed-line coverage gate. On the research branch,
+the coverage run also includes the standalone CPU integrations and
+controlled automatic-placement cases. Coverage-only checkpoints retain
+worker counters before signal-based fixture cleanup or child `_exit()`;
+ordinary builds contain no gcov hooks. This is CPU-hosted line coverage,
+not coverage of native CUDA kernels. The CI matrix runs the suite on Ubuntu
 22.04 and 24.04 with gcc and clang; nightly jobs run longer fuzz, soak,
 and benchmark passes. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and
 [`docs/BENCHMARK_AUTOMATION.md`](docs/BENCHMARK_AUTOMATION.md).

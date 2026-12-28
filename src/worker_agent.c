@@ -40,6 +40,18 @@ static const char *g_runtime_host = DEFAULT_RUNTIME_HOST;
 #define DEFAULT_AGENT_INTERVAL_SECONDS 0
 #define RETRY_INTERVAL_SECONDS 3
 
+/* Workers in integration tests are normally terminated by signals, while
+ * result children use _exit(). Neither path guarantees gcov's exit hook.
+ * Save real counters at normal execution boundaries in coverage builds
+ * only; never call libgcov from a signal handler. Reset after each dump so
+ * subsequent checkpoints do not merge the same counts again. */
+#ifdef IDR_GCOV_CHECKPOINTS
+#include <gcov.h>
+#define IDR_COVERAGE_CHECKPOINT() do { __gcov_dump(); __gcov_reset(); } while (0)
+#else
+#define IDR_COVERAGE_CHECKPOINT() ((void)0)
+#endif
+
 /*
  * Number of task children that are still alive.
  *
@@ -191,6 +203,7 @@ static void run_task_in_child(const struct Worker *worker,
         log_error("task_result_report_failed",
                   "[task %d] could not report result to coordinator.",
                   task.id);
+        IDR_COVERAGE_CHECKPOINT();
         _exit(1);
     }
 
@@ -198,6 +211,7 @@ static void run_task_in_child(const struct Worker *worker,
              "[task %d] result reported.",
              task.id);
 
+    IDR_COVERAGE_CHECKPOINT();
     _exit(0);
 }
 
@@ -281,7 +295,9 @@ static int report_persistent_result(const struct Worker *worker,const struct Tas
     if (pid==0) {
         if (control_fd>=0) close(control_fd);
         if (service_fd>=0) close(service_fd);
-        _exit(send_task_result_to_runtime(worker,g_runtime_host,task)?0:1);
+        int result=send_task_result_to_runtime(worker,g_runtime_host,task)?0:1;
+        IDR_COVERAGE_CHECKPOINT();
+        _exit(result);
     }
     int status=0;
     pid_t done;
@@ -595,6 +611,7 @@ int main(int argc, char *argv[])
                 }
                 g_child_count=service.active;
                 stream_empty=0;
+                IDR_COVERAGE_CHECKPOINT();
             }
             if (service.pid<=0) {
                 uint64_t budget=0;
@@ -636,6 +653,7 @@ int main(int argc, char *argv[])
             registered = 1;
             log_info("worker_registered",
                      "Worker registered. Status: ACTIVE");
+            IDR_COVERAGE_CHECKPOINT();
         }
 
         /* While active, the socket wait replaces polling sleep. If it
@@ -764,6 +782,7 @@ int main(int argc, char *argv[])
                 log_error("event_oneshot_result_failed","Task completion or lease state uncertain; stopping.");
                 return 1;
             }
+            IDR_COVERAGE_CHECKPOINT();
             continue;
         }
 
@@ -787,6 +806,7 @@ int main(int argc, char *argv[])
         {
             run_task_in_child(&worker, &task);
         }
+        IDR_COVERAGE_CHECKPOINT();
     }
 
     return 0;

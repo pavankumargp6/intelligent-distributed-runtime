@@ -140,6 +140,18 @@ algorithms. The existing compiler matrix, sanitizers, coverage,
 report-only analyzers and research fuzz and evidence jobs run on the
 research branch and on the intended tag. Review results for the exact
 candidate commit; passing archived gates are not substitute tag CI.
+The first preview-candidate CI run passed 11 of 12 jobs but failed the
+70% diff-coverage gate (753 of 1,293 changed executable lines covered,
+reported as 58%). Coverage-only worker checkpoints and the additional
+CPU research integrations address missing counters from signal-terminated
+agents and `_exit` result children and the previously separate CPU checks.
+The gate remains 70% against `origin/main`; CUDA kernel coverage is not
+measured by this CPU-only job.
+Local validation of the correction ran the full instrumented suite and
+all six additional CPU integration targets: 1,096 of 1,301 changed
+executable lines covered (84% reported; threshold 70%) and 6,240 of
+9,542 total executable lines covered (65.4%). These are local GCC 14
+results; the new commit still requires its own GitHub Actions run.
 Before a GitHub pre-release, record any static-analysis findings,
 skipped cases, and compatibility restrictions. No stable-release or
 migration promise is implied.

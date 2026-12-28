@@ -56,7 +56,7 @@ mkdir -p "$OUT/bin"
 GCC_REAL="${GCC_REAL:-$(command -v gcc)}"
 cat > "$OUT/bin/gcc" <<EOF
 #!/bin/bash
-exec "$GCC_REAL" "\$@" --coverage
+exec "$GCC_REAL" "\$@" --coverage -DIDR_GCOV_CHECKPOINTS
 EOF
 cp "$OUT/bin/gcc" "$OUT/bin/cc"
 chmod +x "$OUT/bin/gcc" "$OUT/bin/cc"
@@ -71,6 +71,13 @@ make -s all
 
 echo "===== running the test suite with coverage ====="
 make test
+
+# The research release also gates these CPU integration paths. Run them
+# with the same instrumented executables, so their exercised lines count
+# toward the unchanged diff-coverage gate rather than a separate report.
+echo "===== running research CPU integrations with coverage ====="
+make test-phase6c-auto-cpu test-workloads-runtime test-cuda-routing-runtime \
+    test-auto-placement-runtime test-auto-adaptive-runtime test-persistent-runtime
 
 echo
 echo "===== collecting coverage ====="

@@ -34,6 +34,10 @@ for the evidence, compatibility caveats, and publication gates.
 - Versioned core executables rebuild when VERSION changes.
 - Research CI runs on the research branch and research tags; existing
   core matrix, coverage and analyzer gates are retained.
+- Coverage builds retain counters from long-running workers and forked
+  result children at execution boundaries, and include the standalone CPU
+  research integrations. The 70% diff-coverage threshold and comparison
+  against `main` remain unchanged. No production profiling hooks are enabled.
 
 ### Limitations
 
