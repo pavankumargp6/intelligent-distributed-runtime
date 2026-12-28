@@ -8,6 +8,46 @@ See `docs/RELEASES.md` for the compatibility policy.
 
 ## [Unreleased]
 
+## [0.9.0-research.1] - Research preview candidate
+
+This is a source-first, experimental research pre-release on
+`research/heterogeneous-runtime-v0.9`, not a production release or a
+change to the stable `main` line. See [research release notes](research/RELEASE_NOTES.md)
+for the evidence, compatibility caveats, and publication gates.
+
+### Added
+
+- Optional native CPU/CUDA workload implementations, CPU inventory and
+  mock devices, dedicated CUDA worker capability probing and routing; CPU-only builds remain supported.
+- Cost/profile-based placement, static and completion-driven estimates,
+  feasibility-aware baselines, event-driven CPU/CUDA dispatch, GPU memory
+  admission, persistent CUDA worker service and bounded two-stream paths.
+- Frozen synthetic studies and a physical Tesla T4 study: 280 cells,
+  16,800 verified tasks, 201,600 repeat checks and 240 paired contrasts.
+- Independent archive replay, audit gate ledger, working preprint PDF,
+  sensitivity calculation, CPU research CI and source packaging.
+- Controlled progress fixtures, isolated metrics regressions and explicit
+  HA status-message test invocation.
+
+### Changed
+
+- Versioned core executables rebuild when VERSION changes.
+- Research CI runs on the research branch and research tags; existing
+  core matrix, coverage and analyzer gates are retained.
+
+### Limitations
+
+- The primary held-out static-EFT versus first-fit latency contrast is
+  inconclusive in both arrival regimes. No novelty, speedup, repeatable
+  natural concurrency, cluster scalability or production-readiness claim.
+- The Phase 6C native audit retains a hosted EPERM sandbox skip, and
+  earlier strict overlap failures remain in the archive.
+- No mixed-version interoperability or in-place migration is certified
+  for this experimental branch. Use matching builds and a fresh
+  scratch WAL; retain any previous data and configuration separately.
+- Publication requires validation on the candidate commit and documented
+  review of remaining gates; archived native audits are not fresh tag CI.
+
 ## [0.8.0] - 2026-12-12
 
 Phase 7: Evidence and community.

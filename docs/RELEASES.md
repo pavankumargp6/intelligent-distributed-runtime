@@ -1,7 +1,7 @@
 # IDR Release and Compatibility Policy
 
 Status: Policy for v0.2.0 onward
-Last updated: 2026-12-21 (current-state and tag mapping refresh)
+Last updated: 2026-12-28 (research preview candidate)
 
 This document defines how IDR is versioned, what compatibility promises
 come with a release, how features are deprecated, and what must be true
@@ -55,9 +55,12 @@ a breaking change regardless of the version number chosen.
 
 ## 2. Current state
 
-As of this document (2026-12-21):
+As of preparing the research preview (2026-12-28):
 
-- `v0.8.0` is the newest tagged version and `VERSION` on main is 0.8.0.
+- The stable line remains `v0.8.0` and `VERSION` on main is 0.8.0.
+  The separate research line prepares `0.9.0-research.1`; publication
+  requires the annotated tag, validation and GitHub pre-release. See
+  [research notes](../research/RELEASE_NOTES.md) for its qualifications.
   `v0.2.0` marked Phase 1 (WAL 2.0) complete; phases 2–5 were implemented
   through v0.6.0. v0.7.0 added the opt-in HA MVP, and v0.8.0 added Phase 7
   evidence tooling. The `0.x` compatibility rules in section 3 apply;
@@ -73,8 +76,8 @@ As of this document (2026-12-21):
   text WAL is imported once and renamed `<base>.legacy`;
 - CI runs builds and tests; consult [the workflow](../.github/workflows/ci.yml) for the current matrix.
 
-Commits after the newest tag are unreleased development builds until the
-next tag. Phase 6 HA is implemented as an opt-in MVP; the default mode
+Commits after a line's published tag are unreleased development builds
+until that line is tagged and published. Phase 6 HA is implemented as an opt-in MVP; the default mode
 remains single-coordinator. Remaining phase exit criteria are listed in
 [`ROADMAP.md`](ROADMAP.md).
 
@@ -296,7 +299,8 @@ git push origin v0.2.0
 | v0.5.0 | Phase 4 TLS, per-worker credentials, fuzzing | Implemented (untagged) |
 | v0.6.0 | Phase 5 metrics, config, idrctl, packaging | Implemented (untagged) |
 | v0.7.0 | Phase 6 opt-in HA MVP | Tagged |
-| v0.8.0 | Phase 7 evidence and community tooling | Latest tag |
+| v0.8.0 | Phase 7 evidence and community tooling | Stable line |
+| v0.9.0-research.1 | Experimental CPU–CUDA research preview and audited placement study | Research candidate; publication gated |
 | v1.0.0 | Production baseline, HA optional per track | Target |
 
 The version numbers are provisional. The ordering is not: a release does

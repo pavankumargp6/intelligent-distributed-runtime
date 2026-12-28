@@ -2,14 +2,64 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, research/heterogeneous-runtime-v0.9 ]
+    tags: [ 'v0.9.0-research.*' ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  research-evidence:
+    name: research evidence and CPU controls
+    if: github.ref == 'refs/heads/research/heterogeneous-runtime-v0.9' || startsWith(github.ref, 'refs/tags/v0.9.0-research.')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build CPU references and versioned binaries
+        run: |
+          make -j2 all workloads
+          for exe in runtime_server worker_agent idrctl; do
+            test "$(./build/$exe --version)" = "$exe (IDR) $(cat VERSION)"
+          done
+      - name: Check controlled CPU progress and analysis regressions
+        run: make test-phase5c test-phase6c-auto-cpu
+      - name: Run standalone CPU integration targets
+        run: python3 research/workloads/phase6c_extra_cpu.py --output "${RUNNER_TEMP}/idr-extra-cpu"
+      - name: Replay frozen research evidence (no GPU required)
+        run: bash scripts/verify_research.sh --full
+      - name: Reproduce post-study sensitivity calculation
+        run: |
+          python -m pip install scipy==1.17.0
+          python research/paper/phase5c_sensitivity.py
+      - name: Upload CPU integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-cpu-integrations
+          path: ${{ runner.temp }}/idr-extra-cpu
+          if-no-files-found: ignore
+
+  research-fuzz:
+    name: research fuzz smoke
+    if: github.ref == 'refs/heads/research/heterogeneous-runtime-v0.9' || startsWith(github.ref, 'refs/tags/v0.9.0-research.')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang
+      - name: Run existing bounded fuzz smoke (60 seconds per target)
+        run: bash scripts/fuzz_smoke.sh 60
+
   build-and-test:
     name: build/test (${{ matrix.os }}, ${{ matrix.compiler }})
     runs-on: ${{ matrix.os }}

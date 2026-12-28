@@ -1,159 +1,85 @@
 # Intelligent Distributed Runtime (IDR)
 
-[![CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml)
+[![Research CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=research%2Fheterogeneous-runtime-v0.9)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml?query=branch%3Aresearch%2Fheterogeneous-runtime-v0.9)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
-> **Project status: v0.8.0 (pre-1.0).**
-> 
->
-> This code is a working systems demonstration of durable task
-> submission, process-level execution, scheduling, crash recovery, and
-> operations. WAL 2.0 makes durability bounded and crash-tested
-> (1,000,000 seeded lifetime tasks, restart every 10,000 tasks, about 1 ms
-> final recovery in a historical no-fsync harness, not a production SLA),
-> and uncertain non-idempotent outcomes return `TASK_UNKNOWN` instead of
-> being silently retried. v0.7.0 completed Phase 6: High Availability
-> (Raft-lite MVP) with leader election, WAL replication, fencing tokens,
-> and follower redirects — HA is opt-in via `IDR_HA_ENABLED=1` so
-> single-node behavior is unchanged. v0.8.0 adds Phase 7 evidence:
-> sanitizer-executed tests, coverage and diff-coverage reporting,
-> report-only static analysis, a multi-distro/multi-compiler CI matrix,
-> nightly fuzz/soak/benchmark jobs, contributor templates, an ADR index,
-> and a Docker Compose demo with the dashboard. v0.6.0 added Prometheus
-> and JSON metrics, health/readiness probes, a validated configuration
-> file with CLI overrides, graceful drain, the `idrctl` operator CLI,
-> systemd/Docker packaging, runbooks, and release automation. TLS 1.3 is
-> available when built with `IDR_TLS=1`. It is **not** production-ready:
-> capacities are still demo-scale. See
-> [Status and limitations](#status-and-limitations) and
-> [`docs/ROADMAP.md`](docs/ROADMAP.md) for the path to 1.0.
+**Durable heterogeneous CPU–GPU runtime in C and CUDA for Linux.**
+IDR combines authenticated task submission, write-ahead-log (WAL)
+recovery, worker leases, cost-aware scheduling, optional native CUDA
+execution, and reproducible performance evaluation.
 
-IDR is a distributed task execution engine written in C for Linux. It
-uses sockets, `fork / execvp`, `poll`, signals, and a length-prefixed TCP
-protocol. A single coordinator durably records accepted tasks in a
-write-ahead log (WAL) and dispatches them to worker agents that pull
-work. HMAC-SHA256 authenticates clients and workers, and a small JSON
-endpoint feeds an optional dashboard.
+> **Research preview: 0.9.0-research.1.** Experimental source branch;
+> intended annotated tag `v0.9.0-research.1`. Not a production scheduler
+> or a stable v0.9.0 release. The original v0.8.0 line on `main` is
+> separate. See [release notes and qualification](research/RELEASE_NOTES.md).
 
-## Heterogeneous-runtime research (experimental)
+[Read the working preprint (PDF)](research/paper/IDR_Research_Preprint.pdf)
+· [Reproduce the evidence](research/RELEASE_NOTES.md#reproduce)
+· [Research history](research/README.md)
+· [Implementation and tests](research/RELEASE_NOTES.md#code-map)
 
-The [research track](research/README.md) extends the durable C runtime
-with cost-aware CPU/CUDA task placement, authenticated event-driven
-dispatch, GPU memory-budget admission, bounded reusable buffers,
-persistent GPU workers, and concurrent CUDA streams. Native vector
-addition, reduction, and matrix multiplication have been validated on a
-physical NVIDIA Tesla T4 (CUDA 13.0). Synthetic simulation and physical
-measurements are reported separately. The research branch is not a
-tagged v0.9 release or a production GPU scheduler.
+## What IDR demonstrates
 
-**Physical placement study: Phase 5C (2026-12-27).**
-A fresh held-out matrix ran to completion on a native Tesla T4 in Google
-Colab, with independent raw-archive replay and the pre-specified paired
-analysis gate passing on that host. The recovered raw archive and
-checksum-verified aggregate bundle were independently replayed and
-rechecked locally.
+- **Linux systems:** sockets, framed TCP, `poll`, `fork/execvp`, durable
+  acknowledgments, WAL 2.0, crash recovery, and explicit uncertain outcomes.
+- **Heterogeneous dispatch:** native CPU/CUDA workloads, capability and
+  memory admission, cost-aware placement, completion-driven profiles,
+  authenticated event dispatch and bounded persistent/two-stream services.
+- **Evaluation:** a physical NVIDIA Tesla T4 (CUDA 13.0) paired placement
+  experiment, independent trace replay, numerical verification, historical
+  failure retention, and a separate exploratory design sensitivity analysis.
 
-| Evidence | Result |
+## Research evidence at a glance
+
+| Evidence | Verified result |
 |---|---:|
-| Native placement pilot (separate Phase 5B run) | 14/14 cells passed |
-| Full held-out physical study | 280/280 cells passed |
-| Held-out tasks verified | 16,800 (11,828 CPU, 4,972 CUDA) |
-| Native repeat checks (held-out) | 201,600 |
-| Candidate-ranking scans replayed (held-out) | 1,681,469 |
-| Median scoped candidate-scan time across cells | 3.020–4.916 µs |
-| Primary trace pairs per arrival regime | 20 |
-| Analysis regression tests | 6/6 passed |
+| Full held-out T4 study | 280/280 cells completed |
+| Verified evaluation tasks | 16,800 (11,828 CPU, 4,972 CUDA) |
+| Repeat digest checks | 201,600 |
+| Candidate-ranking scans replayed | 1,681,469 |
+| Scoped median scan duration across cells | 3.020–4.916 µs |
+| Phase 6C controlled native cells | 24/24 |
+| Phase 6C recorded audits | 40/40 Colab; 20/20 local CPU (one hosted skip) |
 
-Seven policies, including forced CPU and CUDA controls, share the same
-balanced traces and event-driven one-shot execution path. The primary
-contrast is static EFT minus first-fit in per-trace mean coordinator
-arrival-to-terminal latency (positive favors first-fit):
+The pre-specified static-EFT-minus-first-fit mean latency contrasts are
+**inconclusive**: burst +149.2 ms (nominal 95% paired bootstrap interval
+−78.1 to +373.6 ms), paced +156.0 ms (−111.3 to +437.5 ms). Twenty
+matched traces per regime do not establish superiority or equivalence.
+The exploratory 80%-power paired t-test sensitivity estimates minimum
+detectable effects of 351 and 428 ms. The study uses one-shot execution
+on one host; it does not benchmark the persistent/two-stream path.
+One passing natural-overlap rerun per configuration does not establish
+repeatability or simultaneous kernel execution.
 
-| Arrival regime | Mean paired difference | Nominal 95% bootstrap interval | Negative differences |
-|---|---:|---:|---:|
-| Burst | +149.2 ms | −78.1 to +373.6 ms | 6/20 |
-| Paced | +156.0 ms | −111.3 to +437.5 ms | 7/20 |
+- [Phase 5C full results, raw archive and protocol](research/results/phase5c/README.md)
+- [Phase 6C native/CPU audits and limitations](research/results/phase6c/README.md)
+- [All audit gate definitions and earlier failures](research/paper/audit-gate-ledger.md)
+- [Design sensitivity and secondary dispersion](research/paper/phase5c-sensitivity.md)
 
-Both intervals include zero; the primary contrast is inconclusive.
-The earlier single-seed prefix suggested a benefit but cannot replace
-the full paired study. This is evidence about one T4 host and one-shot
-processes, not proof of first-fit's superiority, GPU inferiority,
-equivalence or scheduler novelty. Calibration and prior pilot samples
-are not pooled. Raw replay passed in Colab and locally; the original
-archive, aggregate tables and checksums are retained. An exploratory
-paired t-test design sensitivity calculation estimates 80% minimum
-detectable effects of 351 ms (burst) and 428 ms (paced), at nominal
-two-sided alpha=.05. Detecting an illustrative 150 ms difference would
-require about 101 and 149 independent paired traces respectively under
-the estimated single-host variances; a new study must plan for
-between-session and host variance.
+## Quick verification on Linux (CPU only)
 
-**Phase 6A — reproducibility and reliability audit.** A fresh CPU
-audit passed 15/15 gates, ASan and UBSan smoke/unit runs, and the
-complete archive and statistical replay. A native Tesla T4 Colab
-audit passed 31/33 gates (including the full regression suite with
-one environment-denied sandbox operation skipped, 3/3 CUDA memchecks,
-and a separate 14/14-cell pilot). The two nonzero exits represent a
-recurring strict adaptive-worker occupancy failure and its diagnostic:
-11/12 bursts showed overlap; all 144 tasks and 4,704 workload records
-replayed. All three original analysis files reproduce byte-for-byte.
-This is a completed audit with a **failed release gate**, not an
-all-green release or a new placement-speed claim.
+In a fresh checkout of this research branch with GCC, GNU Make, and
+Python 3.11+ (no CUDA toolkit or GPU needed):
 
-**Phase 6B — isolated metrics tests and controlled heterogeneous progress.**
-Metrics regression fixtures now use private temporary WAL families,
-loopback endpoints and sanitized environments; four simultaneous
-fixtures and four invalid override checks pass on Colab. A separate
-local diagnostic reproduces stale counters when only the WAL basename
-is removed. The T4 audit passes 21/24 original gates (zero build
-warnings, full regression with one EPERM skip, and 3/3 CUDA memchecks).
-After correcting a timestamp-sensitive query in the new test fixture,
-3/3 controlled native CPU–CUDA cases pass, with six independently
-verified workload digests. A corrected local CPU audit passes all
-8 gates, including the full regression suite without skips. The
-historical strict polling criterion
-still fails (11/12 bursts overlap, all 144 tasks and 4,704 records
-verified). The zero-overlap burst differs from the Phase 6A failure.
-This establishes controlled lease progress, not natural concurrency,
-performance improvement or an all-green release. Phase 5C is unchanged.
+```sh
+make -j2 all workloads
+./build/runtime_server --version
+./build/idr-devices
+make test-phase5c test-phase6c-auto-cpu
+bash scripts/verify_research.sh
+```
 
-**Phase 6C — native automatic-placement progress and full release audit.**
-A fresh **40/40-gate Colab audit** (35 main + 5 standalone CPU
-integrations) and **20/20-gate local CPU audit** pass. Colab and local
-independent replay summaries are byte-identical. All nine inherited
-native targets, three CUDA memchecks, ASan and UBSan pass. The new
-test covers four existing placement policies across polling
-and event-driven dispatch, with a held-CPU-exit fixture and a real
-CUDA peer. All 24/24 automatic native cells and 3/3 inherited
-forced-placement controls passed on Tesla T4. Both fresh natural
-trace replays met the unchanged strict overlap criterion (12/12
-bursts each; 144 tasks, 4,704 workload records and 72 adaptive
-updates per replay). Earlier zero-overlap observations remain
-archived; one passing rerun is not proof of repeatability. No production scheduler
-code or Phase 5C results changed. The native regression passed
-with one hosted EPERM sandbox skip; the local regression had no
-reported skips. Sanitizer builds retain five pre-existing test-fixture
-warnings per mode; the clean build has zero warnings. These are
-progress/reliability checks, not new
-performance or kernel-concurrency claims.
+For full local regressions, run `make test` sequentially in a fresh build
+tree. The evidence verifier checks archived data and regenerates reference
+digests; it does not acquire new GPU measurements. For complete raw
+reanalysis, optional native CUDA tests, release packaging, and limitations,
+see the [research release guide](research/RELEASE_NOTES.md).
 
-- [Phase 6C protocol, audit and raw evidence](research/results/phase6c/README.md)
-- [Cross-phase audit gate ledger](research/paper/audit-gate-ledger.md)
-- [Phase 6C manuscript review response](research/paper/review-phase6c-response.md)
-- [Phase 6B test isolation, native controls and evidence](research/results/phase6b/README.md)
-- [Phase 6A reproducibility and regression audit](research/results/phase6a/README.md)
-- [Research roadmap and milestones](research/README.md)
-- [Phase 5B protocol and reproduction](research/workloads/phase5b-placement.md)
-- [Complete Phase 5C results and evidence](research/results/phase5c/README.md)
-- [Phase 5C paired analysis and completeness gate](research/workloads/phase5c-analysis.md)
-- [Phase 5C design sensitivity and secondary dispersion](research/paper/phase5c-sensitivity.md)
-- [Historical Phase 5B prefix archive](research/results/phase5b/README.md)
-- [Working manuscript (LaTeX)](research/paper/main.tex)
-- [Evaluation protocol and limitations](research/evaluation-next.md)
-
-CPU-only execution remains supported; CUDA is optional. Existing v0.8.0
-release documentation below describes the released core, not the
-experimental heterogeneous research branch.
+The historical core remains pre-1.0: the opt-in HA Raft-lite MVP is not
+a production consensus guarantee; TLS is optional; existing historical
+scale benchmarks are not SLAs. The core architecture, deployment and
+operations documentation below applies to the underlying v0.8.0 design
+unless explicitly identified as research-specific.
 
 ## Architecture
 

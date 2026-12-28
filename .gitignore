@@ -24,3 +24,7 @@ proc_list
 process_manager
 process_monitor
 worker_agent
+
+# Python analysis/test cache
+__pycache__/
+*.py[cod]

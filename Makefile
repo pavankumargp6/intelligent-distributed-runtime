@@ -177,33 +177,33 @@ test-device: $(BUILD)/idr-devices
 $(BUILD)/raw_submit: tests/raw_submit.c $(COMMON_SRCS) src/log.c
 	$(CC) $(CFLAGS) tests/raw_submit.c $(COMMON_SRCS) src/log.c -o $@
 
-$(COORDINATOR_BIN): $(COORDINATOR_SRCS) | VERSION
+$(COORDINATOR_BIN): $(COORDINATOR_SRCS) VERSION
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $(filter %.c,$^) $(TLS_LIBS) -o $@
 
-$(WORKER_BIN): $(WORKER_SRCS) | VERSION
+$(WORKER_BIN): $(WORKER_SRCS) VERSION
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $(filter %.c,$^) $(TLS_LIBS) -o $@
 
-$(CLIENT_SUB_BIN): $(CLIENT_SUBMIT_SRCS) | VERSION
+$(CLIENT_SUB_BIN): $(CLIENT_SUBMIT_SRCS) VERSION
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $(filter %.c,$^) $(TLS_LIBS) -o $@
 
-$(CLIENT_PERSISTENT_BIN): $(CLIENT_PERSISTENT_SUBMIT_SRCS) | VERSION
+$(CLIENT_PERSISTENT_BIN): $(CLIENT_PERSISTENT_SUBMIT_SRCS) VERSION
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $(filter %.c,$^) $(TLS_LIBS) -o $@
 
-$(CLIENT_QRY_BIN): $(CLIENT_QUERY_SRCS) | VERSION
+$(CLIENT_QRY_BIN): $(CLIENT_QUERY_SRCS) VERSION
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $(filter %.c,$^) $(TLS_LIBS) -o $@
 
-$(CLIENT_STATUS_BIN): $(CLIENT_STATUS_SRCS) | VERSION
+$(CLIENT_STATUS_BIN): $(CLIENT_STATUS_SRCS) VERSION
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $(filter %.c,$^) $(TLS_LIBS) -o $@
 
-$(IDRCTL_BIN): $(IDRCTL_SRCS) | VERSION
+$(IDRCTL_BIN): $(IDRCTL_SRCS) VERSION
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(TLS_CFLAGS) $^ $(TLS_LIBS) -o $@
+	$(CC) $(CFLAGS) $(TLS_CFLAGS) $(filter %.c,$^) $(TLS_LIBS) -o $@
 
 asan: $(ASAN_COORDINATOR) $(ASAN_WORKER) \
       $(ASAN_CLIENT_SUB) $(ASAN_CLIENT_QRY) $(ASAN_CLIENT_STATUS)

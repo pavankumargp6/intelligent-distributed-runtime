@@ -1,4 +1,6 @@
-# IDR heterogeneous-runtime research track (work in progress)
+# IDR heterogeneous-runtime research preview
+
+[Research release notes](RELEASE_NOTES.md) · [Working preprint PDF](paper/IDR_Research_Preprint.pdf)
 
 **Working title:** Cost-Aware Placement in a Durable CPU–GPU Runtime: A Paired Single-Host Evaluation
 
