@@ -49,8 +49,8 @@ native automatic-placement cells passed. Two prior strict polling
 replays missed one burst each. One fresh 12/12 replay per configuration
 does not establish natural overlap repeatability; controlled lease
 progress is not measured simultaneous kernel execution. The hardware
-experiments tested the specific archived source trees, not the later
-version/packaging metadata commit.
+experiments tested the specific archived source trees, not the tagged
+release tree; see the post-hardware change inventory below.
 
 ## Code map
 
@@ -135,10 +135,46 @@ regression and Compute Sanitizer evidence.
 
 This preview does not weaken the [release policy](../docs/RELEASES.md).
 The underlying native evidence is preserved with source identities and
-checksums. The version, docs and release tooling do not change runtime
-algorithms. The existing compiler matrix, sanitizers, coverage,
+checksums. The Tesla T4 / CUDA 13.0 experiments used archived source
+trees; native CUDA worker tests were not rerun on the tagged tree
+`29d8285087a0e00121053b8371f4c4b07a1fede6`.
+
+Relative to the Phase 6C archival commit `0a1e210`, the subsequent
+changes through the tag were:
+
+- Runtime source: `src/worker_agent.c` adds a conditional gcov macro and
+  seven checkpoints at registration, task-result reporting/exit, service
+  response, event one-shot completion and polling-parent boundaries. The
+  persistent-result child stores the existing send result in a local
+  variable before exiting with the same 0/1 mapping. The macro is a no-op
+  unless `IDR_GCOV_CHECKPOINTS` is defined. In coverage builds, counter
+  dumps/resets introduce I/O and can change timing; these effects are not
+  covered by the CUDA/T4 evidence. No new message, retry, lease or placement
+  logic is introduced by this diff.
+- Build/validation/packaging: `Makefile` makes `VERSION` a normal binary
+  dependency; `VERSION`, `.gitignore`, `.github/workflows/ci.yml`,
+  `scripts/coverage.sh`, `scripts/package_research_release.sh`, and
+  `scripts/verify_research.sh` update versioning, CI, instrumentation,
+  CPU integration coverage, source packaging and evidence verification.
+- Documentation and analysis: `CHANGELOG.md`, `README.md`,
+  `docs/RELEASES.md`, `research/README.md`, `research/RELEASE_NOTES.md`,
+  `research/results/phase6c/README.md`, and `research/paper/main.tex`,
+  `research/paper/IDR_Research_Preprint.pdf`, `research/paper/SHA256SUMS`,
+  `research/paper/audit-gate-ledger.md`, `research/paper/phase5c-sensitivity.md`,
+  `research/paper/phase5c_sensitivity.py`, and
+  `research/paper/review-phase6c-response.md` document the evidence,
+  audit and post-study sensitivity.
+
+In particular, `29d8285` changes only `src/worker_agent.c`,
+`scripts/coverage.sh`, `CHANGELOG.md`, `README.md`, and
+`research/RELEASE_NOTES.md`. The original tagged source, paper PDF and
+release attachments remain frozen; this description clarifies their scope.
+
+**AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
+
+The existing compiler matrix, sanitizers, coverage,
 report-only analyzers and research fuzz and evidence jobs run on the
-research branch and on the intended tag. Review results for the exact
+research branch and on the published tag. Review results for the exact
 candidate commit; passing archived gates are not substitute tag CI.
 The first preview-candidate CI run passed 11 of 12 jobs but failed the
 70% diff-coverage gate (753 of 1,293 changed executable lines covered,
@@ -151,7 +187,7 @@ Local validation of the correction ran the full instrumented suite and
 all six additional CPU integration targets: 1,096 of 1,301 changed
 executable lines covered (84% reported; threshold 70%) and 6,240 of
 9,542 total executable lines covered (65.4%). These are local GCC 14
-results; the new commit still requires its own GitHub Actions run.
+results; the exact tagged commit subsequently passed [12/12 CI jobs](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52339863651).
 Before a GitHub pre-release, record any static-analysis findings,
 skipped cases, and compatibility restrictions. No stable-release or
 migration promise is implied.
