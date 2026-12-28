@@ -15,9 +15,24 @@ tree is `29af14d366df08426b6915d4934ce5c9bd7c7a10`. A separate
 local clone has the same base tree but a different commit ID
 (`2ec48907ed05892144f566abe1628e9ac922ffb7`). The source diff,
 audit results and this independent verifier are separate from the
-tested tree. The added HA protocol test call exercises an existing
-status-message unit test that had previously been defined but not
-called.
+tested tree.
+
+### Candidate change log (test coverage only)
+
+- Add automatic-placement controls on both polling and event paths.
+- Add a separate natural event-driven trace replay using the unchanged
+  strict positive-overlap criterion, and expand the audit runner.
+- Invoke the existing, previously uncalled `test_status()` from
+  `tests/ha_protocol_test.c` in the regression suite. This deliberately
+  expands the release gate's test coverage; it does not modify the HA
+  wire format, implementation, or scheduling behavior.
+- Retain the standalone CPU integration and evidence-verification
+  harnesses outside the staged candidate, as documented above.
+
+See the [cross-phase gate ledger](../../paper/audit-gate-ledger.md)
+for exact recorded gate names, skips, failed exits and denominators.
+The manuscript consolidation changes documentation only; no test
+scope, acceptance criteria or archived results change after this run.
 
 ### Controlled automatic placement
 

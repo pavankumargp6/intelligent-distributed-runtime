@@ -131,6 +131,8 @@ progress/reliability checks, not new
 performance or kernel-concurrency claims.
 
 - [Phase 6C protocol, audit and raw evidence](research/results/phase6c/README.md)
+- [Cross-phase audit gate ledger](research/paper/audit-gate-ledger.md)
+- [Phase 6C manuscript review response](research/paper/review-phase6c-response.md)
 - [Phase 6B test isolation, native controls and evidence](research/results/phase6b/README.md)
 - [Phase 6A reproducibility and regression audit](research/results/phase6a/README.md)
 - [Research roadmap and milestones](research/README.md)

@@ -25,6 +25,12 @@ has no reported skips. All nine inherited native targets, three CUDA
 memchecks and ASan/UBSan pass. The production scheduler and frozen
 280-cell physical placement artifact are unchanged.
 
+For the manuscript consolidation, see the [cross-phase audit gate
+ledger](paper/audit-gate-ledger.md) and the
+[review response](paper/review-phase6c-response.md). The primary
+held-out contrast remains inconclusive; audit gate counts describe
+different command sets rather than comparable pass rates.
+
 ### Phase 6B test isolation and controlled native progress
 
 The [Phase 6B audit](results/phase6b/README.md) isolates metrics tests
