@@ -75,8 +75,16 @@ see the [independently verified evidence](results/phase6a/verified-colab-summary
   240 paired contrasts and the primary bootstrap intervals.
 - Static EFT minus first-fit: burst +149.2 ms (nominal 95% interval
   −78.1 to +373.6 ms); paced +156.0 ms (−111.3 to +437.5 ms).
-  Both include zero, so the pre-specified contrast does not demonstrate
-  superiority. The results are conditional on this host and configuration.
+  Both include zero; the pre-specified contrast is inconclusive, not
+  evidence of equivalence or superiority. The results are conditional on
+  this host and configuration.
+- Exploratory paired t-test design sensitivity (80% power, nominal
+  two-sided alpha=.05): minimum detectable effects of 351 ms (burst)
+  and 428 ms (paced) with 20 pairs. An illustrative 150 ms effect would
+  require about 101 and 149 independent pairs at the observed SDs.
+  This is a planning approximation, not power for the original
+  bootstrap or a guarantee of significance. See [sensitivity calculation
+  and secondary dispersion](paper/phase5c-sensitivity.md).
 - [Full Phase 5C results and provenance](results/phase5c/README.md);
   [analysis contract](workloads/phase5c-analysis.md).
 - [Phase 5B historical prefix](results/phase5b/README.md) is a separate

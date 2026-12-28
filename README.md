@@ -69,17 +69,24 @@ balanced traces and event-driven one-shot execution path. The primary
 contrast is static EFT minus first-fit in per-trace mean coordinator
 arrival-to-terminal latency (positive favors first-fit):
 
-| Arrival regime | Mean paired difference | Nominal 95% bootstrap interval | Static EFT wins |
+| Arrival regime | Mean paired difference | Nominal 95% bootstrap interval | Negative differences |
 |---|---:|---:|---:|
 | Burst | +149.2 ms | −78.1 to +373.6 ms | 6/20 |
 | Paced | +156.0 ms | −111.3 to +437.5 ms | 7/20 |
 
-Both intervals include zero. The earlier single-seed prefix suggested
-a benefit that did not generalize to this matrix. This is evidence about
-one T4 host and one-shot processes, not proof of first-fit's superiority,
-GPU inferiority, or scheduler novelty. Calibration and prior pilot
-samples are not pooled. Raw replay passed in Colab and locally; the
-original archive, aggregate tables and checksums are retained.
+Both intervals include zero; the primary contrast is inconclusive.
+The earlier single-seed prefix suggested a benefit but cannot replace
+the full paired study. This is evidence about one T4 host and one-shot
+processes, not proof of first-fit's superiority, GPU inferiority,
+equivalence or scheduler novelty. Calibration and prior pilot samples
+are not pooled. Raw replay passed in Colab and locally; the original
+archive, aggregate tables and checksums are retained. An exploratory
+paired t-test design sensitivity calculation estimates 80% minimum
+detectable effects of 351 ms (burst) and 428 ms (paced), at nominal
+two-sided alpha=.05. Detecting an illustrative 150 ms difference would
+require about 101 and 149 independent paired traces respectively under
+the estimated single-host variances; a new study must plan for
+between-session and host variance.
 
 **Phase 6A — reproducibility and reliability audit.** A fresh CPU
 audit passed 15/15 gates, ASan and UBSan smoke/unit runs, and the
@@ -139,6 +146,7 @@ performance or kernel-concurrency claims.
 - [Phase 5B protocol and reproduction](research/workloads/phase5b-placement.md)
 - [Complete Phase 5C results and evidence](research/results/phase5c/README.md)
 - [Phase 5C paired analysis and completeness gate](research/workloads/phase5c-analysis.md)
+- [Phase 5C design sensitivity and secondary dispersion](research/paper/phase5c-sensitivity.md)
 - [Historical Phase 5B prefix archive](research/results/phase5b/README.md)
 - [Working manuscript (LaTeX)](research/paper/main.tex)
 - [Evaluation protocol and limitations](research/evaluation-next.md)

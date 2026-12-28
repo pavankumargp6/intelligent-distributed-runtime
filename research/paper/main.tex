@@ -16,7 +16,10 @@ static earliest finish time (EFT) minus first-fit in per-trace mean
 coordinator latency is +149.2 ms for burst arrivals (nominal 95\%
 paired bootstrap interval $[-78.1,373.6]$ ms) and +156.0 ms under
 pacing ($[-111.3,437.5]$ ms). Both intervals include zero; we do not
-establish a placement benefit or equivalence. The study comprises
+establish a placement benefit or equivalence. An exploratory paired
+$t$-test sensitivity calculation at 80\% power and nominal
+$\alpha=0.05$ gives minimum detectable effects of about 351 ms
+(burst) and 428 ms (paced). The study comprises
 seven policies, 20 matched traces per arrival regime, 280 cells,
 16,800 verified tasks, and 201,600 repeat checks. Intelligent
 Distributed Runtime (IDR), a C-based task system, provides a
@@ -33,10 +36,9 @@ strict criterion. A single fresh replay per configuration
 in Phase 6C observes positive overlap in all twelve bursts on each
 of the polling and event-driven paths. Controlled progress tests
 do not demonstrate simultaneous kernel execution or placement
-superiority. The contribution is a bounded, auditable null
-(no demonstrated benefit) result for the primary contrast and
-the validated runtime path, not a novel scheduler or a general
-performance claim.
+superiority. The contribution is an auditable evaluation with an
+inconclusive primary contrast and a validated runtime path, not a
+novel scheduler or a general performance claim.
 \end{abstract}
 
 \section{Introduction}
@@ -47,7 +49,7 @@ and both nominal 95\% intervals span zero
 (Section~\ref{sec:phase5c}, Table~\ref{tab:phase5c-primary}).
 This is an inconclusive primary contrast, not proof of a zero effect,
 equivalence, or first-fit superiority. The report contributes this
-auditable negative finding and a validated durable CPU--GPU execution
+auditable inconclusive result and a validated durable CPU--GPU execution
 path. The earlier positive pilot and synthetic effects cannot replace
 the held-out result; the subsequent artifact audits check
 reproducibility and correctness rather than collect replacement
@@ -332,7 +334,7 @@ For the confidence variant, score service as $m+e$ after three observations of t
 For an eligible busy single-slot worker, the positive remaining forecast is the frozen dispatch-time service prediction minus coordinator-observed elapsed time. A candidate task's estimated finish is that remaining forecast plus the current predicted service. When a busy worker wins, the task remains queued; the coordinator does not allocate another slot or send speculative work. When the in-flight prediction expires or cannot be established, that busy worker is excluded from ranking rather than deferring work indefinitely on an untracked forecast. This is a one-in-flight-job forecast, not a per-device reservation queue or a global optimum. Priorities and FIFO ties are preserved within claimable tasks; deliberate deferral may leave idle capacity unused. The policy does not change the existing task WAL or wire formats, and model state is not persisted.
 
 \subsection{Concurrent pilot methodology}
-For the revised pilot we fix three cold-process calibration cells (vadd 1024, matmul 256, and matmul 512 repeated 96 times), with 18 paired native launches. For three new trace seeds (6101--6103), we shuffle four jobs from each of the three cells, producing twelve jobs with distinct input seeds per trace. We compare the four policies in trace-specific randomized order using each identical input sequence, on one host with a dedicated CPU and CUDA worker and one slot each. We restart the coordinator, WAL and workers before each burst, wait for registration, then rapidly submit the entire input sequence without querying between submissions. Independent CPU references are computed before the burst. The planned matrix comprises twelve bursts, 144 authenticated jobs and 4,704 per-repeat output records. Workers poll at a 1.05 s interval. The workload is bursty with no injected service drift. An initial exploratory run with 25 ms requested polling and 32 repetitions for the largest cell verified 144 jobs and 1,632 repeat records but had zero CPU/CUDA occupied-slot overlap in all twelve bursts, failing the concurrency gate. Approximately one-second dispatch gaps were consistent with the existing authenticated reply replay handling, though causality was not established. We retained this negative result and changed only polling and heavy-cell repetition count for the follow-up; timing results across these protocols are not pooled. The independent verifier replays each dispatch prediction and completion-driven model update, compares worker and reference digests, and checks overlap of CPU and CUDA occupied-slot intervals.
+For the revised pilot we fix three cold-process calibration cells (vadd 1024, matmul 256, and matmul 512 repeated 96 times), with 18 paired native launches. For three new trace seeds (6101--6103), we shuffle four jobs from each of the three cells, producing twelve jobs with distinct input seeds per trace. We compare the four policies in trace-specific randomized order using each identical input sequence, on one host with a dedicated CPU and CUDA worker and one slot each. We restart the coordinator, WAL and workers before each burst, wait for registration, then rapidly submit the entire input sequence without querying between submissions. Independent CPU references are computed before the burst. The planned matrix comprises twelve bursts, 144 authenticated jobs and 4,704 per-repeat output records. Workers poll at a 1.05 s interval. The workload is bursty with no injected service drift. An initial exploratory run with 25 ms requested polling and 32 repetitions for the largest cell verified 144 jobs and 1,632 repeat records but had zero CPU/CUDA occupied-slot overlap in all twelve bursts, failing the concurrency gate. Approximately one-second dispatch gaps were consistent with the existing authenticated reply replay handling, though causality was not established. We retained this failed concurrency-gate observation and changed only polling and heavy-cell repetition count for the follow-up; timing results across these protocols are not pooled. The independent verifier replays each dispatch prediction and completion-driven model update, compares worker and reference digests, and checks overlap of CPU and CUDA occupied-slot intervals.
 
 Latency is coordinator submission-to-result observation, excluding client polling and final result-batch fsync/acknowledgement. Throughput is jobs divided by the monotonic span from first submission to last result observation. Per-burst P50 uses the median, with P95/P99 nearest-rank (both are the maximum at twelve jobs); aggregate medians are across three matched bursts, not pooled dependent task samples. Occupied-slot overlap is not GPU kernel utilization. This is a descriptive single-host pilot rather than a statistical or multi-node scalability claim. The physical measurement and busy-worker model differ from the earlier synthetic confidence study.
 
@@ -879,8 +881,8 @@ of two regimes (burst and paced), seven policies and 60 tasks per cell:
 20 jobs of each of vector addition, reduction and matrix multiplication,
 each with 12 repeats. Policy order is deterministically randomized
 within each seed/regime; workload order and scheduled arrival offsets
-are shared across policies. One CPU worker and one budgeted CUDA worker
-use the same authenticated event-driven one-shot execution and result
+are shared across policies. One CPU worker and one budgeted CUDA worker,
+each with one slot, use the same authenticated event-driven one-shot execution and result
 path. Fresh serialized calibration freezes the exact workload/backend
 profile and pacing before evaluation. Pacing is half the mean minimum
 calibrated service across workloads; sequential CLI admission is not
@@ -920,6 +922,28 @@ This does not establish equivalence or a first-fit advantage beyond
 the observed trace averages. Figure~\ref{fig:phase5c-pairs}
 shows all 40 paired differences without pooling regimes.
 
+\paragraph{Exploratory design sensitivity.}
+The 20 archived paired trace differences per regime have sample standard
+deviations of 531.4 ms (burst) and 647.4 ms (paced). To assess sensitivity,
+not to replace the pre-specified bootstrap intervals, assume independent
+normally distributed trace differences with those standard deviations
+as planning values. For a two-sided paired $t$ test with nominal
+$\alpha=0.05$ and 80\% power, the minimum detectable absolute mean
+difference at $n=20$ is approximately 351.0 ms (burst) and 427.5 ms
+(paced). A 150 ms effect, chosen here solely as an illustrative
+planning target, would require about 101 and 149 paired traces,
+respectively (or 122 and 180 under a two-regime Bonferroni allocation
+of $\alpha=0.025$ per regime, at 80\% marginal power).
+These retrospective, single-host sensitivity estimates use the
+noncentral $t$ distribution and uncertain sample variances; they
+neither estimate the power of the original bootstrap procedure nor
+guarantee a conclusive follow-up. A new study should pre-specify a
+practically meaningful effect, the inference and multiplicity plan,
+and fresh paired traces, with independent calibration sessions and
+hosts and sample-size allowance for between-session/host variation
+and dependence. The calculation, assumptions and descriptive
+dispersion are in \texttt{research/paper/phase5c-sensitivity.md}.
+
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.96\linewidth]{figures/phase5c-primary-pairs.pdf}
@@ -949,39 +973,20 @@ Paced & 156.0 & 31.4 & $[-1000.1,1437.2]$ & $[-111.3,437.5]$ & 7/0/13 \\
 \end{tabular}
 \end{table}
 
-\begin{table}[htbp]
-\centering
-\caption{Exploratory Phase 5C context: means of the 20 per-trace
-mean coordinator latencies (ms), CUDA assignments out of 1,200 tasks
-per regime/policy, and median of per-cell median scan durations
-($\mu$s). No secondary inferential rankings are implied.}
-\label{tab:phase5c-exploratory}
-\small
-\begin{tabular}{lrrrrrr}
-\hline
- & \multicolumn{2}{c}{Latency (ms)} & \multicolumn{2}{c}{CUDA count}
- & \multicolumn{2}{c}{Scan ($\mu$s)} \\
-Policy & Burst & Paced & Burst & Paced & Burst & Paced \\
-\hline
-First-fit & 1763.6 & 1348.9 & 213 & 209 & 3.344 & 3.311 \\
-Sampled least-occupied & 1876.2 & 1584.5 & 223 & 223 & 4.507 & 4.574 \\
-Compute-only & 4885.1 & 4730.0 & 518 & 540 & 4.236 & 4.323 \\
-Static EFT & 1912.8 & 1504.9 & 198 & 191 & 4.561 & 4.557 \\
-Adaptive EFT & 1983.9 & 1448.3 & 140 & 117 & 4.627 & 4.571 \\
-Forced CPU & 1736.4 & 1078.5 & 0 & 0 & 3.348 & 3.250 \\
-Forced CUDA & 10319.8 & 9701.3 & 1200 & 1200 & 3.273 & 3.353 \\
-\hline
-\end{tabular}
-\end{table}
-
-Table~\ref{tab:phase5c-exploratory} provides descriptive context for
-the primary outcome. The forced-CUDA control and compute-only variant
-show large observed latency under this workload mix and one-shot
-execution; this is not evidence about the device in isolation.
-CPU-only control, service residuals, admission times and the trace
-instrumentation motivate subsequent mechanism-specific experiments.
-We do not attribute the difference to kernel speed, setup, or queueing
-alone. Across cells, median scoped scan duration ranges from 3.020
+\paragraph{Exploratory controls and instrumentation.}
+The full secondary summaries remain in the artifact, with the
+between-trace dispersion added in the sensitivity supplement; we omit
+the secondary policy-mean table from the main text to avoid implying
+an inferential ranking. In the forced-CUDA control all 60 jobs per
+trace contend for the single CUDA slot: the burst mean latency of
+10.320 s comprises 9.978 s of coordinator-recorded pre-start wait and
+0.342 s of start-to-terminal service, consistent with queue accumulation
+under this one-shot protocol. The service includes process startup and
+execution/observation overhead, not just kernel time. The comparison
+does not isolate the contributions of startup, transfer, dispatch or
+kernel execution, nor establish device inferiority. The compute-only
+variant also has large observed latency under this workload mix.
+Across cells, median scoped scan duration ranges from 3.020
 to 4.916 $\mu$s. That timer includes eligibility checks, ranking and
 trace snapshots and excludes logging, queue traversal outside the
 scan, reservation, network and WAL. Replay reconstructs winners
@@ -1173,8 +1178,10 @@ remain in the record; one passing replay per configuration does
 not establish repeatability or a placement or occupancy benefit.
 The artifact is suitable for scrutiny as a bounded research
 report, not a production release or a claim of scheduler novelty.
-Independent hosts, repeated measurements, startup/tracing ablations
-and matched external schedulers are required before broader
+A follow-up needs a pre-specified meaningful effect and sample-size
+plan informed by the trace dispersion. Independent hosts, repeated
+measurements, startup/tracing ablations and matched external
+schedulers are required before broader
 performance or novelty claims.
 
 \begingroup

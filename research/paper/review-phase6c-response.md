@@ -16,3 +16,15 @@ The output remains a working research report suitable for review as a
 bounded preprint, not a submitted or accepted article. No claim of
 scheduler novelty, broad placement superiority, repeatable natural
 overlap or production readiness is made.
+
+## Follow-up preprint review
+
+| Concern | Revision |
+|---|---|
+| Inconsistent wording | The abstract, introduction and conclusion describe the primary contrast as inconclusive; neither a zero effect nor equivalence or first-fit superiority is claimed. |
+| Design sensitivity | Added a retrospective paired t-test planning calculation from the 40 archived differences, separately by regime, with sample SDs, MDEs, illustrative 150 ms sample sizes and explicit assumptions. The pre-specified bootstrap remains unchanged. |
+| Secondary policy table | Removed the exploratory table from the main manuscript; its original values remain in the frozen results description, with sample SDs in the [supplement](phase5c-sensitivity.md). |
+| Forced-CUDA latency | Added the archived coordinator timing decomposition (9.978 s pre-start wait + 0.342 s start-to-terminal service for burst) and the one-slot, one-shot configuration limitation. No causal attribution to kernel speed. |
+
+No new GPU runs or changes to the frozen Phase 5C files, production code
+or acceptance gates were made.
