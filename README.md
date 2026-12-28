@@ -3,7 +3,34 @@
 [![CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
-> **Project status: v0.8.0 (pre-1.0).**
+## Published research preview — v0.9.0-research.1
+
+IDR's heterogeneous CPU–GPU research track is available as an
+**experimental, source-only pre-release**. It extends the C/POSIX
+runtime with native CUDA workloads, capability and GPU-memory admission,
+cost-aware placement, completion-driven dispatch, and bounded persistent
+CUDA services.
+
+[Research release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1) ·
+[Research branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/research/heterogeneous-runtime-v0.9) ·
+[Working paper (PDF)](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/IDR_Research_Preprint.pdf) ·
+[Final quality audit](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/RELEASE_AUDIT.md) ·
+[Release CI (12/12 passed)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52339863651)
+
+The archived single-host NVIDIA Tesla T4 study completed **280/280
+experimental cells** and **16,800 verified evaluation tasks**. The
+pre-specified placement comparisons were inconclusive; the evidence does
+not establish scheduling superiority or simultaneous kernel execution.
+The release also passed a full supplemental CPU regression under
+AddressSanitizer and UndefinedBehaviorSanitizer (leak detection disabled).
+Report-only analyzer findings and experimental limitations are retained in
+the audit.
+
+The paper is a working research report, not a peer-reviewed publication.
+The versioned tag preserves the audited snapshot; **the v0.8.0 runtime
+described below remains the separate default-branch line**.
+
+> **Default branch: v0.8.0 (pre-1.0).**
 > 
 >
 > This code is a working systems demonstration of durable task
