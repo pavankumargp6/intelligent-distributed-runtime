@@ -1,0 +1,7 @@
+INITIAL: METRICS_REPLY|queue=0|inflight=0|submitted=0|completed=0|failed=0|timed_out=0|unknown=0|avg_queue_wait_ms=0.00|avg_exec_ms=0.00
+Submitting: SUBMIT|4:echo|1|5:first
+Response: SUBMIT_ACK|1|0
+PASS: task accepted, id=1
+OLD CLEANUP LEAVES: ['old-wal.log.manifest', 'old-wal.log.seg.00000000000000000002', 'old-wal.log.seg.00000000000000000003', 'old-wal.log.snap.00000000000000000000.dat', 'old-wal.log.snap.00000000000000000004.dat']
+AFTER REUSING WAL BASENAME: METRICS_REPLY|queue=0|inflight=0|submitted=1|completed=1|failed=0|timed_out=0|unknown=0|avg_queue_wait_ms=0.04|avg_exec_ms=11.08
+PASS: retained snapshots/segments restore prior counters after basename-only cleanup

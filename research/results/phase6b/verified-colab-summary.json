@@ -1,0 +1,79 @@
+{
+  "archives": {
+    "idr-phase6b-colab-audit.zip": "faeeefc22a2ec159de0869ec87d51afda0887fe324b5d3c777d7b78c50f0bb7f",
+    "idr-phase6b-corrected-control.zip": "64964b76101a0ec19d15f99c8a84277b60a15e11f75e63b523c1073f8ae0d7ae"
+  },
+  "base": "971e83905bfb6b8202fea2fc441cff9316263ced",
+  "combined_release_gate_passed": false,
+  "corrected_native_controls": [
+    {
+      "digests": {
+        "cpu": "a8a6137d26f57e45",
+        "cuda": "93833b33fd751a00"
+      },
+      "seed": 16001
+    },
+    {
+      "digests": {
+        "cpu": "2598c91b740e83af",
+        "cuda": "4469490bd422629b"
+      },
+      "seed": 16002
+    },
+    {
+      "digests": {
+        "cpu": "45c7cc78d52fdbcb",
+        "cuda": "11d9b3852cee037d"
+      },
+      "seed": 16003
+    }
+  ],
+  "corrected_tree": "0ed27f7ab22aa5fc484add936a49f527ec9a13ee",
+  "historical": {
+    "bursts": 12,
+    "concurrency_gate_passed": false,
+    "overlap_bursts": 11,
+    "records": 4704,
+    "tasks": 144,
+    "updates": 72
+  },
+  "historical_strict_passed": false,
+  "initial_failures": [
+    "historical-diagnostic",
+    "native-concurrency",
+    "test-auto-adaptive-native"
+  ],
+  "initial_gates": 24,
+  "initial_passed": 21,
+  "initial_tree": "f6ac237f760e4c5c64f94823536ce5a3b9c5fa25",
+  "native_probe": {
+    "backend": "cuda",
+    "compute_capability": "7.5",
+    "device": 0,
+    "driver_version": 13000,
+    "memory_bytes": 15637086208,
+    "mode": "native",
+    "name": "Tesla T4",
+    "runtime_version": 13000
+  },
+  "regression_skips": [
+    "SKIP: a sandbox operation was denied by the environment (EPERM)."
+  ],
+  "zero_overlap": [
+    {
+      "cpu": 8,
+      "cuda": 4,
+      "margin_dispatches": 0,
+      "overlap_us": 0,
+      "p50_us": 4002762.5,
+      "p95_us": 8261979,
+      "p99_us": 8261979,
+      "policy": "adaptive-eft",
+      "span_us": 8306068,
+      "tasks": 12,
+      "throughput_tasks_s": 1.4447269153105897,
+      "trace_seed": 6101,
+      "updates": 12
+    }
+  ]
+}

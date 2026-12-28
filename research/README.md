@@ -6,7 +6,24 @@
 
 This is a working research report on a validated experimental runtime path and a completed single-host placement study, not a published paper or a validated production GPU scheduler. The held-out T4 experiment does not establish superiority of static EFT. HEFT, StarPU, Ray, and Gavel establish that heterogeneous and cost-aware scheduling are existing research areas; novelty requires a more comprehensive literature review and external comparisons. See [related work](related-work.md) and [evaluation protocol](evaluation.md).
 
-## Current status — Phase 6A reproducibility audit
+## Current status — Phase 6B test isolation and controlled native progress
+
+The [Phase 6B audit](results/phase6b/README.md) isolates metrics tests
+from inherited settings and WAL residue. On the physical T4, the
+initial audit passed 21/24 gates; the full regression suite passed
+with one environment-denied sandbox operation skipped, and CUDA
+memchecks passed 3/3. A corrected test-only query sequence passed all
+three controlled native CPU–CUDA lease-progress cases. The corrected
+local CPU audit passes 8/8 gates (no reported skips). The historical
+strict occupancy gate and its diagnostic still fail; 11/12 bursts
+overlap although all 144 tasks and 4,704 workload records replay.
+The failed burst is adaptive-EFT/6101 (6A: confidence-EFT/6101).
+No scheduling code was changed or acceptance threshold weakened.
+The archived Phase 5C study is frozen; the new controlled cases
+establish event-path progress, not simultaneous kernel execution.
+See [independent replay](results/phase6b/verified-colab-summary.json).
+
+### Phase 6A reproducibility audit
 
 The [audit protocol and evidence](results/phase6a/README.md) check the published
 Phase 5C source and archived measurements without retuning the scheduler.

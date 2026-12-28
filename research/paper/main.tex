@@ -5,7 +5,7 @@
 \usepackage[hidelinks]{hyperref}
 \title{Cost-Aware Placement in a Durable CPU--GPU Runtime: A Paired Single-Host Evaluation\\\large Working research report}
 \author{Pavan Kumar G P \\ BMS Institute of Technology and Management, Bengaluru}
-\date{27 December 2026}
+\date{28 December 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -31,7 +31,12 @@ $[-78.1,373.6]$ ms) and +156.0 ms under pacing ($[-111.3,437.5]$ ms).
 Both intervals include zero; static EFT superiority is not established.
 A fresh reproducibility audit regenerates the stored placement results
 byte-for-byte; a native audit passes 31 of 33 gates, but the historical strict
-occupancy criterion and its diagnostic fail (11 of 12 bursts overlap). The contribution is a validated durable runtime path and a bounded,
+occupancy criterion and its diagnostic fail (11 of 12 bursts overlap).
+An isolated-fixture follow-up passes the regression suite and three
+corrected controlled native CPU--CUDA progress cases, but a fresh
+historical replay again fails the overlap criterion. These controls
+do not establish concurrent computation. The contribution is a
+validated durable runtime path and a bounded,
 auditable single-host study, not a novel scheduler or a claim of
 general GPU or placement superiority.
 \end{abstract}
@@ -1023,6 +1028,66 @@ reproduction commands, and figure regeneration script reside in
 pilot work are separate from the original 280 cells. No failed gate
 is removed or silently converted into a pass.
 
+\subsection{Phase 6B: isolation and controlled native lease progress}
+\label{sec:phase6b}
+We address two distinct test concerns without changing production
+scheduling or the archived 280-cell matrix. The protocol and HTTP
+metrics fixtures now use a private temporary working directory and
+WAL family, separately chosen loopback endpoints, explicit readiness
+checks and an environment stripped of inherited IDR settings. The
+protocol fixture requires zero initial counters and exactly one
+submission and completion; the HTTP fixture requires zero counters,
+successful GET and POST, and a live coordinator. Four simultaneous
+fixtures with deliberately contaminated inherited settings and four
+invalid HTTP-port overrides pass on Colab. A separate local
+diagnostic reproduces retained manifest, segment and snapshot files
+after removing only the WAL basename: restarting restores one
+submission and completion prior to any new submission. This is a
+plausible mechanism for the Phase 6A counter discrepancy, not proof
+of its original cause or evidence of incorrect WAL recovery.
+
+The initial native audit (Tesla T4, CUDA 13.0; source tree
+\texttt{f6ac237f}) passes 21 of 24 gates with zero build warnings.
+The full regression suite exits successfully with one EPERM
+sandbox skip; all three CUDA Compute Sanitizer memchecks and eight
+of nine inherited native gates pass. Raw Phase 5C replay and compact
+aggregate verification pass. The three nonzero exits are the new
+native control's terminal query, the unchanged historical strict
+occupancy test, and its diagnostic. The first control failure is
+consistent with second-granularity signed-query replay protection;
+we retain the failure rather than infer a runtime defect. The test
+is corrected by waiting 1.1 s between identical pending and terminal
+queries, without changing authentication (tree \texttt{0ed27f7a}).
+Only the new native control is rerun on that corrected tree.
+
+The corrected experiment uses three fixed seeds (16001--16003).
+A test-owned CPU wrapper runs native reduction (65,537 elements)
+and holds process exit; a dedicated budgeted CUDA worker runs
+native matrix multiplication (dimension 33) on the event-driven
+path. Each CUDA task completes while the CPU lease is still pending;
+the CPU task is then released and reaches a successful terminal
+state. All three cases pass, with six native workload digests
+independently rechecked against CPU references and coordinator
+dispatch/result order replayed. This is a controlled progress
+property of outstanding leases, not natural worker overlap,
+simultaneous kernels, GPU occupancy, or a placement-policy comparison.
+
+The historical polling harness again replays all 144 tasks, 4,704
+workload records and 72 adaptive updates, but overlap is positive
+in only 11 of 12 bursts. The zero-overlap burst is adaptive-EFT,
+seed 6101 (eight CPU, four CUDA tasks), whereas Phase 6A failed
+confidence-EFT at the same seed. Both failures are preserved; they
+do not determine the cause of absent overlap. We do not substitute
+the controlled event-path test for the strict historical criterion
+or convert its nonzero exit into success. The full audit and
+corrected-control archives, source diff, log hashes and independent
+verifier are retained in \texttt{research/results/phase6b/}.
+The corrected local CPU audit passes all eight gates with zero build
+warnings and no reported skips, including the full regression suite,
+namespace-isolation and fail-closed sandbox tests, and archived raw
+and aggregate replay. The EPERM skip in the hosted audit is still
+explicitly retained. The combined release gate remains failed.
+
 \section{Threats to validity and limitations}
 Synthetic service times may not represent real accelerator behavior, memory contention or data locality. Phase 2 drift is imposed by job index and residual margins are heuristic, not calibrated probabilistic guarantees. All cells reuse trace seeds; marginal intervals are descriptive and not multiplicity-adjusted. Neither simulation measures real scheduling overhead. Phases 5B/5C measure bounded per-task candidate-scan overhead, not full durable scheduling latency. Phase 5C completes a single-host held-out matrix with one execution per policy/trace/regime, fresh calibration and randomized order. Nominal intervals do not model variation across hosts, repetitions of the same trace, calibration sessions or workload distributions. Trace logging, one-shot process startup and CLI admission can affect timing; the study is not an ablation of those effects. The full raw archive and compact aggregate bundle are retained, with independent archive replay on Colab and locally. Inherited arbitrary service-time fixtures, no exploration, all-device eligibility and identical lanes are simplifying assumptions; the six-policy sweep is exploratory and not a confirmatory novelty claim. Measured results from integrated and discrete GPUs must not be generalized without evidence. Host-reported totals may exceed cgroup/affinity limits. Queue estimates can become stale and transfers may overlap with execution. Results from a laptop or a single accelerator cannot establish cluster scalability. Existing IDR high availability is experimental; this work does not prove consensus correctness or production readiness.
 
@@ -1040,7 +1105,9 @@ one-seed prefix cannot substitute for the full result. The
 auditable single-host experiment and validated runtime path are the
 contribution. The audit validates the stored analysis but does not
 establish repeatable native occupancy or a clean release gate.
-Independent hosts, repeated runs, measured
+The Phase 6B controlled native cases demonstrate lease progress
+without establishing natural overlap; the strict legacy gate remains
+failed. Independent hosts, repeated runs, measured
 startup/tracing ablations, matched external schedulers and broader
 literature comparison are required before general superiority or
 novelty claims.

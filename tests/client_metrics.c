@@ -16,8 +16,7 @@
 #include "auth.h"
 #include "auth_config.h"
 
-#define RUNTIME_ADDRESS "127.0.0.1"
-#define RUNTIME_SERVER_PORT 5001
+#include "runtime_endpoint.h"
 
 int main(void)
 {
@@ -40,14 +39,21 @@ int main(void)
     struct sockaddr_in addr = {0};
     addr.sin_family = AF_INET;
 
-    if (inet_pton(AF_INET, RUNTIME_ADDRESS, &addr.sin_addr) <= 0)
+    if (inet_pton(AF_INET, runtime_connect_host(), &addr.sin_addr) <= 0)
     {
         perror("inet_pton");
         close(fd);
         return 1;
     }
 
-    addr.sin_port = htons(RUNTIME_SERVER_PORT);
+    int port = runtime_connect_port();
+    if (port < 0)
+    {
+        fprintf(stderr, "Invalid coordinator port.\n");
+        close(fd);
+        return 1;
+    }
+    addr.sin_port = htons((unsigned short)port);
 
     if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0)
     {

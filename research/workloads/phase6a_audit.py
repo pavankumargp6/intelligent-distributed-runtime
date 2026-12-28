@@ -119,7 +119,9 @@ def main():
                 summary['gpu'] = probe
             # Only the regression fixture changes. Production and experiment files remain pinned.
             fixture = repo / 'tests/metrics_http_test.sh'
-            corrected = Path(__file__).resolve().parents[2] / 'tests/metrics_http_test.sh'
+            corrected = root / 'phase6a-metrics-http.sh'
+            corrected.write_bytes(subprocess.check_output(
+                ['git', 'show', '971e83905bfb6b8202fea2fc441cff9316263ced:tests/metrics_http_test.sh'], cwd=repo))
             require(sha(fixture) == ORIGINAL_HTTP_TEST, 'unexpected pinned HTTP test')
             require(sha(corrected) == AUDITED_HTTP_TEST, 'unexpected audit HTTP test')
             shutil.copyfile(corrected, fixture)

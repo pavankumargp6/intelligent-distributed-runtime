@@ -412,7 +412,7 @@ test-phase5c:
 
 .PHONY: test-phase5c
 
-test: test-stream-admission test-stream-runtime test-event-dispatch test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
+test: test-metrics-isolation test-phase6b-concurrency-cpu test-stream-admission test-stream-runtime test-event-dispatch test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \
@@ -610,7 +610,7 @@ soak-smoke: $(COORDINATOR_BIN) $(WORKER_BIN) $(BUILD)/soak_load \
 
 
 
-$(BUILD)/client_metrics: tests/client_metrics.c $(COMMON_SRCS) src/log.c
+$(BUILD)/client_metrics: tests/client_metrics.c $(COMMON_SRCS) src/log.c | $(BUILD)
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) tests/client_metrics.c $(COMMON_SRCS) src/log.c $(TLS_LIBS) -o $@
 
 BENCH_SRCS = \
@@ -695,3 +695,13 @@ bench-phase5b-decision: | $(BUILD)
 	    src/task_manager.c src/worker_pool.c src/worker_registry.c src/worker_resources.c \
 	    src/task_metrics.c src/log.c -o $(BUILD)/phase5b-decision-bench
 	$(BUILD)/phase5b-decision-bench
+
+.PHONY: test-metrics-isolation test-phase6b-concurrency-cpu test-phase6b-concurrency-native
+test-metrics-isolation: all $(BUILD)/client_metrics
+	python3 tests/metrics_isolation_test.py
+
+test-phase6b-concurrency-cpu: all workloads
+	python3 $(WORKLOAD_DIR)/phase6b_concurrency.py --build $(BUILD) --output "$$(mktemp -d)/cpu-control" --cpu-control
+
+test-phase6b-concurrency-native: all workloads workloads-cuda
+	python3 $(WORKLOAD_DIR)/phase6b_concurrency.py --build $(BUILD) --output "$$(mktemp -d)/native-control"

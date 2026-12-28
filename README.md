@@ -93,6 +93,24 @@ replayed. All three original analysis files reproduce byte-for-byte.
 This is a completed audit with a **failed release gate**, not an
 all-green release or a new placement-speed claim.
 
+**Phase 6B — isolated metrics tests and controlled heterogeneous progress.**
+Metrics regression fixtures now use private temporary WAL families,
+loopback endpoints and sanitized environments; four simultaneous
+fixtures and four invalid override checks pass on Colab. A separate
+local diagnostic reproduces stale counters when only the WAL basename
+is removed. The T4 audit passes 21/24 original gates (zero build
+warnings, full regression with one EPERM skip, and 3/3 CUDA memchecks).
+After correcting a timestamp-sensitive query in the new test fixture,
+3/3 controlled native CPU–CUDA cases pass, with six independently
+verified workload digests. A corrected local CPU audit passes all
+8 gates, including the full regression suite without skips. The
+historical strict polling criterion
+still fails (11/12 bursts overlap, all 144 tasks and 4,704 records
+verified). The zero-overlap burst differs from the Phase 6A failure.
+This establishes controlled lease progress, not natural concurrency,
+performance improvement or an all-green release. Phase 5C is unchanged.
+
+- [Phase 6B test isolation, native controls and evidence](research/results/phase6b/README.md)
 - [Phase 6A reproducibility and regression audit](research/results/phase6a/README.md)
 - [Research roadmap and milestones](research/README.md)
 - [Phase 5B protocol and reproduction](research/workloads/phase5b-placement.md)
