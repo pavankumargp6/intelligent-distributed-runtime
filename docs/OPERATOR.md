@@ -4,9 +4,11 @@
 control plane around the existing C runtime; it does not replace IDR's
 scheduler, change WAL/recovery semantics, add CUDA support to the image, or
 alter any archived research evidence. The previously published v0.9
-research tag is frozen. The native binary version remains
-`1.0.0-dev.7a` because this phase adds a separate control plane, not a
-new native runtime build version.
+research tag is frozen. The initial operator change retained native
+version `1.0.0-dev.7a`; a subsequent transport recovery correction bumps
+the development binary to `1.0.0-dev.7b.1`. See
+[the validation ledger](PHASE7B_VALIDATION.md) for the CI failure and
+reproduction; the control-plane implementation is unchanged.
 
 ## Architecture
 

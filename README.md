@@ -82,10 +82,16 @@ The existing research evidence remains scoped to its archived source trees.
   recorded in [the Phase 7B validation ledger](docs/PHASE7B_VALIDATION.md).
 
 `KubernetesReady` is not runtime worker-registration or task verification.
-The live Phase 7B kind gate must pass on the published commit before its
-end-to-end cluster lifecycle is considered checked. Scaling and image
-changes are quiescent development operations; no GPU, AI inference, HA,
-or throughput improvement is claimed.
+The [first Phase 7B CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52947086975)
+passed the full operator kind lifecycle, Go/API-server and native jobs.
+The separate Helm kind job failed when one worker did not become active
+after coordinator replacement. Development version `1.0.0-dev.7b.1`
+bounds stalled persistent worker control-plane connect/send/receive calls
+in both dispatch modes (4 seconds per stalled syscall); focused fault
+fixtures reproduce the original non-progress and exercise recovery.
+All four CI gates must pass on the correction. Scaling and image changes
+are quiescent development operations; no GPU, AI inference, HA, or
+throughput improvement is claimed.
 
 ## What IDR demonstrates
 

@@ -412,7 +412,7 @@ test-phase5c:
 
 .PHONY: test-phase5c
 
-test: test-metrics-isolation test-phase6b-concurrency-cpu test-stream-admission test-stream-runtime test-event-dispatch test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
+test: test-worker-transport-recovery test-metrics-isolation test-phase6b-concurrency-cpu test-stream-admission test-stream-runtime test-event-dispatch test-persistent-protocol test-gpu-memory test-connection-pool test-scheduler-order test-cuda-routing test-auto-placement test-auto-adaptive test-device test-simulator test-confidence test-workloads
 	@echo "===== network protocol unit test ====="
 	$(CC) $(CFLAGS) $(TLS_CFLAGS) src/network_protocol_test.c \
 	    src/network_protocol.c src/runtime_endpoint.c -pthread \
@@ -712,3 +712,7 @@ test-phase6c-auto-cpu: all workloads
 
 test-phase6c-auto-native: all workloads workloads-cuda
 	python3 $(WORKLOAD_DIR)/phase6c_auto_control.py --build $(BUILD) --output "$$(mktemp -d)/native-control"
+
+.PHONY: test-worker-transport-recovery
+test-worker-transport-recovery: all workloads
+	python3 tests/test_worker_transport_recovery.py

@@ -18,11 +18,30 @@
 #include "wire_fields.h"
 #include "log.h"
 
-static int connect_to_runtime(const char *host, int port)
+/* Legacy polling control traffic must recover from stale TCP sessions and
+ * an unreachable replacement endpoint, just as event dispatch already
+ * bounds its I/O. Keep the existing event I/O value separate. */
+#define IDR_POLL_IO_SECONDS 4
+
+static int connect_to_runtime(const char *host, int port, int event_dispatch)
 {
     int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0)
     {
+        return -1;
+    }
+
+    /* Set timeouts before connect: on Linux SO_SNDTIMEO also bounds
+     * blocking connect(). A timed-out connect is discarded, never reused.
+     * SO_RCVTIMEO/SO_SNDTIMEO bound stalled send/receive syscalls, not
+     * the total elapsed time of a deliberately slowly fragmented frame. */
+    struct timeval tv = {
+        .tv_sec = event_dispatch ? IDR_EVENT_IO_SECONDS : IDR_POLL_IO_SECONDS
+    };
+    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) < 0 ||
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)) < 0)
+    {
+        close(fd);
         return -1;
     }
 
@@ -78,19 +97,12 @@ int worker_connect(struct WorkerConnection *conn,
     conn->worker_id = saved_worker_id;
     conn->event_dispatch = saved_event;
 
-    int fd = connect_to_runtime(host, port);
+    int fd = connect_to_runtime(host, port, conn->event_dispatch);
     if (fd < 0)
     {
         return 0;
     }
 
-    if (conn->event_dispatch) {
-        struct timeval tv={.tv_sec=IDR_EVENT_IO_SECONDS};
-        if (setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof tv)<0 ||
-            setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&tv,sizeof tv)<0) {
-            close(fd); return 0;
-        }
-    }
     conn->fd = fd;
     conn->connected = 1;
     return 1;

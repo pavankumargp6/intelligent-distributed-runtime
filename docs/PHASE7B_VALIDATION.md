@@ -65,3 +65,55 @@ candidate must pass before declaring Phase 7B complete.
 The API-only test has no kubelet, controller-manager or scheduled Pods.
 The CPU control and Phase 7A evidence are not new GPU, AI inference,
 placement or production scalability evidence.
+
+
+## Published Phase 7B CI and transport follow-up (2026-12-31)
+
+Commit `69dbb144a90fc0fd28e6229be8f21a8697f745ba`,
+[workflow run 52947086975](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52947086975):
+three of four jobs passed. In particular, the live operator kind job
+completed its verified native digest, scale-up/drift repair, quiescent
+scale-down, Service recreation/worker rollout, coordinator StatefulSet
+recovery with retained WAL/PVC, and owner garbage collection. The Go/API
+and native regressions also passed. The independent Phase 7A Helm smoke
+failed at the post-coordinator-replacement gate: **Two distinct active
+workers not observed**. The recovered coordinator repeatedly reported only
+one worker. Worker 2 logged `task_request_failed` and no subsequent
+progress. This demonstrates non-progress, not the precise stalled syscall.
+
+The follow-up covers a concrete vulnerability in the polling control
+transport: blocking connect/send/receive had no timeout. Two new Linux
+loopback fixtures failed against the original published binary:
+
+- A full TCP accept queue: `Timed out: bounded connect to full accept queue`.
+- A transparent proxy held the old authenticated worker connection open
+  and blackholed traffic while the real coordinator restarted: `worker did
+  not abandon the blackholed connection`.
+
+Both pass against the corrected native worker with four-second stalled
+syscall timeouts; the proxy fixture uses real authentication, verifies the
+first durable task after coordinator restart and completes a second task
+with the same worker process and verified numerical digest. The new
+`make test-worker-transport-recovery` target is part of `make test`.
+The original kind acceptance threshold is unchanged; its timeout
+diagnostic now includes the last observed worker registry. This is a
+development native transport behavior change, not a new CUDA experiment
+or a change to research artifacts. It does not guarantee absolute
+frame/RPC latency under partial traffic; separate child-result TCP
+connections are not changed.
+
+The correction must pass all four exact-commit cloud-native CI jobs;
+the initial operator kind success is retained historical evidence, not
+proof that the replacement commit already passed.
+
+Local follow-up checks on the corrected development tree (Linux, CPU only):
+clean native build without compiler warnings; both transport fault fixtures
+passed; full `make test` passed; `make test-workloads-runtime test-phase5c
+test-phase6c-auto-cpu` passed (three verified workload digests, six analysis
+tests, eight controlled CPU cases). All five worker-entrypoint tests and
+the authenticated Phase 7A loopback recovery passed, including the
+replacement worker identity, retained result, monotonic task ID and new
+verified completion. `scripts/verify_research.sh` reproduced archived
+checksums, the 240 paired contrasts and both retained Phase 6C summaries.
+Helm lint, embedded-chart parity and shell syntax checks passed.
+No new native CUDA or live Kubernetes run is claimed for the correction.

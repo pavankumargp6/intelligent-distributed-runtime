@@ -89,7 +89,7 @@ helm upgrade --install idr "$chart" -n "$namespace" \
 k() { kubectl -n "$namespace" "$@"; }
 exec_coord() { k exec idr-coordinator-0 -- "$@"; }
 wait_workers() {
-    local n raw
+    local n raw=""
     for n in $(seq 1 60); do
         raw="$(exec_coord idrctl --json workers 2>/dev/null)" || raw=''
         if printf '%s\n' "$raw" | python3 -c '
@@ -105,7 +105,8 @@ except (ValueError, KeyError, AssertionError, TypeError):
         fi
         sleep 2
     done
-    echo "Two distinct active workers not observed" >&2
+    echo "Two distinct active workers not observed; last registry response:" >&2
+    printf '%s\n' "$raw" >&2
     return 1
 }
 wait_replacement() {

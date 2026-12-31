@@ -3,11 +3,27 @@
 **Development preview**, not a production cluster scheduler or a GPU
 evaluation. The new development line retains the C runtime and the frozen
 v0.9 research release; no archived source or results are changed.
-The only native source change is a pre-authentication command-classifier
+The initial Phase 7A native source change was a pre-authentication command-classifier
 fix in `src/runtime_server.c`: signed argument-free admin commands (such
 as WORKERS) are recognized at an exact keyword boundary; HMAC verification
 and exact unsigned dispatch remain mandatory. This fixes secure
 administration without changing scheduling, WAL or research algorithms.
+
+The Phase 7B follow-up also changes `src/worker_connection.c`: the
+[published Phase 7B Helm-kind job](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52947086975/job/163927232851)
+lost progress of one polling worker after coordinator replacement. A
+blackholed TCP fixture reproduced the same failure class locally; the log
+does not establish the exact blocked system call on that runner. Legacy
+polling control-plane sockets now use four-second send/receive timeouts
+and both modes set the timeout before connecting (Linux blocking connect).
+The existing event-mode four-second I/O timeout is retained. On transport
+failure the existing retry/re-registration path handles the fresh socket.
+The correction changes failure timing, not HMAC, admission, scheduling,
+lease/accept/result rules or stored evidence. These are per-stalled-syscall
+timeouts, not an absolute request deadline or a change to separate
+fork-child result-reporting sockets. The new regression gate is
+`make test-worker-transport-recovery`; the original strict two-active-worker
+Helm recovery gate remains required.
 
 ## Deployment design
 - A single coordinator StatefulSet uses one persistent volume claim for
