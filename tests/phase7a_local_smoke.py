@@ -112,6 +112,18 @@ def main():
             return None
 
         try:
+            # Reproduce the kubelet Service-link collision captured in the
+            # original kind CI. The runtime must still reject a nonnumeric
+            # configured endpoint; the chart, not the parser, prevents it.
+            collision = subprocess.run(
+                [str(BUILD / "runtime_server")],
+                env={**env, "IDR_COORDINATOR_PORT": "tcp://10.96.0.15:5001"},
+                cwd=tmp, text=True, capture_output=True, timeout=5,
+            )
+            assert collision.returncode != 0, collision.stdout + collision.stderr
+            assert '"event":"config_invalid_value"' in collision.stdout + collision.stderr
+            assert "tcp://10.96.0.15:5001" in collision.stdout + collision.stderr
+            print("PASS: service-link port collision reproduced and rejected")
             coord = launch([str(BUILD / "runtime_server")], "coordinator-0.log")
             workers = [
                 launch(["sh", str(WRAPPER)], f"worker-{i}.log", IDR_WORKER_POD_NAME=f"idr-workers-{i}")

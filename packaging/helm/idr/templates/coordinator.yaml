@@ -19,6 +19,8 @@ spec:
         {{- include "idr.labels" . | nindent 8 }}
         app.kubernetes.io/component: coordinator
     spec:
+      # Discover Services via DNS, not kubelet-generated *_PORT variables.
+      enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ add .Values.coordinator.drainSeconds 15 }}
       securityContext:
@@ -34,6 +36,9 @@ spec:
             {{- include "idr.authEnv" . | nindent 12 }}
             - {name: IDR_BIND_ADDR, value: "0.0.0.0"}
             - {name: IDR_PORT, value: "5001"}
+            # Administrative clients run via kubectl exec in this Pod.
+            - {name: IDR_COORDINATOR_HOST, value: "127.0.0.1"}
+            - {name: IDR_COORDINATOR_PORT, value: "5001"}
             - {name: IDR_METRICS_BIND, value: "0.0.0.0"}
             - {name: IDR_METRICS_PORT, value: "8080"}
             - {name: IDR_WAL_PATH, value: "/var/lib/idr/idr.wal"}

@@ -24,6 +24,18 @@ administration without changing scheduling, WAL or research algorithms.
   stable virtual IPv4 address to the existing worker. If the Service itself
   is deleted/recreated, restart the workers so they resolve it again.
   Observe registration through `idrctl --json workers`, not merely Pod Ready.
+- Service-link environment variable injection is disabled in both Pod
+  templates (`enableServiceLinks: false`). The initial Phase 7A kind
+  [CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52937038350)
+  failed: the Service named `idr-coordinator` injected
+  `IDR_COORDINATOR_PORT=tcp://<ClusterIP>:5001` into the coordinator
+  container, while IDR validates the endpoint as an integer. The existing
+  validator's diagnostic mentions `IDR_PORT` even when a different
+  integer setting is invalid. Both roles now specify the numeric
+  coordinator port; local clients in the coordinator Pod use loopback.
+  The native regression job passed in that run. The correction is
+  packaging-only; the invalid endpoint remains rejected. A new passing
+  kind run is required before declaring the deployment/recovery gate green.
 - Kubernetes probes use the coordinator's existing `/health` and
   `/ready` endpoints. Workers do not implement an independent health
   endpoint; Pod readiness is not a worker registration assertion.

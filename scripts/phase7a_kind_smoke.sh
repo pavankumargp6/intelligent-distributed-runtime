@@ -62,6 +62,26 @@ kubectl -n "$namespace" create secret generic idr-auth \
 helm template idr "$chart" --namespace "$namespace" \
     --set-string "image.tag=${image#*:}" --set image.pullPolicy=Never |
     kubectl -n "$namespace" apply --dry-run=server -f -
+# Check both server-admitted pod templates before waiting for readiness.
+# Service links can otherwise inject a legacy *_PORT=tcp://... value that
+# collides with IDR's integer endpoint configuration.
+for role in coordinator workers; do
+    helm template idr "$chart" --namespace "$namespace" \
+        --set-string "image.tag=${image#*:}" --set image.pullPolicy=Never \
+        --show-only "templates/$role.yaml" |
+        kubectl -n "$namespace" apply --dry-run=server -o json -f - |
+        python3 -c '
+import json, sys
+pod = json.load(sys.stdin)["spec"]["template"]["spec"]
+assert pod["enableServiceLinks"] is False
+env = {e["name"]: e.get("value") for e in pod["containers"][0]["env"]}
+assert env["IDR_COORDINATOR_PORT"] == "5001"
+if sys.argv[1] == "coordinator":
+    assert env["IDR_PORT"] == "5001"
+    assert env["IDR_COORDINATOR_HOST"] == "127.0.0.1"
+print("PASS: server-admitted explicit endpoint and disabled Service links", sys.argv[1])
+' "$role"
+done
 helm upgrade --install idr "$chart" -n "$namespace" \
     --set-string "image.tag=${image#*:}" --set image.pullPolicy=Never \
     --wait --timeout 4m

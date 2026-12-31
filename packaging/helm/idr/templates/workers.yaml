@@ -19,6 +19,8 @@ spec:
         {{- include "idr.labels" . | nindent 8 }}
         app.kubernetes.io/component: worker
     spec:
+      # Discover Services via DNS, not kubelet-generated *_PORT variables.
+      enableServiceLinks: false
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
       securityContext:

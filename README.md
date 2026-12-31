@@ -52,6 +52,10 @@ tag, archived results, and main branch are not modified.
   IPv4 Service discovery and coordinator HTTP probes.
 - Exact keyword classification fix for authenticated argument-free
   admin commands; existing HMAC and dispatch checks are retained.
+- DNS-based Service discovery with kubelet Service links disabled;
+  explicit numeric coordinator endpoints avoid the environment-variable
+  collision observed in the [initial kind CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52937038350).
+  That run passed native CPU regressions but failed coordinator startup.
 - Disposable kind test for authenticated workload completion, digest
   verification, command rejection, worker replacement and completed-state
   recovery after a coordinator Pod replacement.
