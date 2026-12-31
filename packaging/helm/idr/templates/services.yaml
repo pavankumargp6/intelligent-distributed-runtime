@@ -1,0 +1,49 @@
+# Stable IPv4 virtual IP for worker-to-coordinator connections.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "idr.name" . }}-coordinator
+  labels:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: coordinator
+spec:
+  type: ClusterIP
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv4]
+  selector:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: coordinator
+  ports:
+    - {name: protocol, port: 5001, targetPort: protocol}
+    - {name: metrics, port: 8080, targetPort: metrics}
+---
+# Headless governing Service for the coordinator StatefulSet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "idr.name" . }}-coordinator-peer
+  labels:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: coordinator
+spec:
+  clusterIP: None
+  selector:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: coordinator
+  ports:
+    - {name: protocol, port: 5001, targetPort: protocol}
+---
+# Governing Service for stable worker identity only; workers listen on
+# no ports. IDR's worker connections are outbound.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "idr.name" . }}-workers
+  labels:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  clusterIP: None
+  selector:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker

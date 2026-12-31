@@ -40,6 +40,28 @@ publication is claimed here.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
+## Cloud-native development — Phase 7A
+
+This experimental **v1.0 development branch** adds CPU-only Kubernetes
+packaging on top of the existing researched runtime. The v0.9 research
+tag, archived results, and main branch are not modified.
+
+- Helm chart with one durable coordinator, a retained WAL PVC, and
+  ordinal-identified native CPU workers.
+- Restricted non-root containers, existing Secret references, internal
+  IPv4 Service discovery and coordinator HTTP probes.
+- Exact keyword classification fix for authenticated argument-free
+  admin commands; existing HMAC and dispatch checks are retained.
+- Disposable kind test for authenticated workload completion, digest
+  verification, command rejection, worker replacement and completed-state
+  recovery after a coordinator Pod replacement.
+- [Kubernetes deployment and test guide](docs/KUBERNETES.md) ·
+  [cloud-native CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/cloud-native.yml).
+
+The CPU-only suite makes no new GPU, AI inference, scaling, or performance
+claims. Native cluster acceptance is determined by the workflow result;
+the existing research evidence remains scoped to its archived source trees.
+
 ## What IDR demonstrates
 
 - **Linux systems:** sockets, framed TCP, `poll`, `fork/execvp`, durable

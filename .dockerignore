@@ -8,3 +8,7 @@ dist
 *.wal.*
 tests/fuzz/out
 tests/fuzz/corpus/generated
+
+# Archived research evidence is not part of the runtime image.
+research/results
+research/paper

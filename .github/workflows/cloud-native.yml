@@ -1,0 +1,44 @@
+name: Cloud-native Phase 7A
+
+on:
+  push:
+    branches: [development/cloud-native-ai-v1.0]
+  pull_request:
+    branches: [development/cloud-native-ai-v1.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-regression:
+    name: Native CPU regressions (no GPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and validate native workloads
+        run: |
+          make -j2 all workloads
+          make test
+          make test-workloads-runtime test-phase5c test-phase6c-auto-cpu
+          bash scripts/verify_research.sh
+      - name: Test Kubernetes worker identity adapter
+        run: |
+          python3 tests/test_phase7a_worker_entrypoint.py
+          python3 tests/phase7a_local_smoke.py
+
+  kind:
+    name: CPU Docker, Helm, kind deployment and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check runner tools
+        run: |
+          docker version
+          kind version
+          kubectl version --client
+          helm version --short
+      - name: Render and run isolated CPU-only smoke test
+        run: bash scripts/phase7a_kind_smoke.sh

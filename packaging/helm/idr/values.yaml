@@ -1,0 +1,35 @@
+# Development image: build and load it into your cluster before installing.
+image:
+  repository: idr
+  tag: phase7a
+  pullPolicy: IfNotPresent
+
+# Create this Secret yourself with the two keys below. No credentials are
+# generated, embedded in values, or managed by Helm.
+auth:
+  existingSecret: idr-auth
+
+coordinator:
+  storage:
+    size: 1Gi
+    # Empty string means use the default dynamic StorageClass.
+    storageClass: ""
+  drainSeconds: 20
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+worker:
+  replicas: 2
+  # Each dedicated native CPU worker has one execution slot.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi

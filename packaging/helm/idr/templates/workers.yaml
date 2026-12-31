@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "idr.name" . }}-workers
+  labels:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  serviceName: {{ include "idr.name" . }}-workers
+  replicas: {{ .Values.worker.replicas }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "idr.labels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "idr.labels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- include "idr.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "idr.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/usr/local/bin/idr-k8s-worker"]
+          workingDir: /tmp
+          securityContext:
+            {{- include "idr.containerSecurityContext" . | nindent 12 }}
+          env:
+            {{- include "idr.authEnv" . | nindent 12 }}
+            - name: IDR_WORKER_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: IDR_COORDINATOR_SERVICE
+              value: {{ printf "%s-coordinator" (include "idr.name" .) | quote }}
+            - {name: IDR_COORDINATOR_PORT, value: "5001"}
+            - {name: IDR_INSECURE, value: "0"}
+            - {name: IDR_CPU_WORKLOAD_BINARY, value: "/usr/local/bin/idr-workload"}
+            - {name: IDR_AGENT_INTERVAL_SECONDS, value: "1"}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}

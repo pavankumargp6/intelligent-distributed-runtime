@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "auth", "coordinator", "worker"],
+  "properties": {
+    "image": {
+      "type": "object", "additionalProperties": false,
+      "required": ["repository", "tag", "pullPolicy"],
+      "properties": {
+        "repository": {"type": "string", "minLength": 1},
+        "tag": {"type": "string", "minLength": 1},
+        "pullPolicy": {"enum": ["Always", "IfNotPresent", "Never"]}
+      }
+    },
+    "auth": {
+      "type": "object", "additionalProperties": false,
+      "required": ["existingSecret"],
+      "properties": {
+        "existingSecret": {
+          "type": "string", "minLength": 1, "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+        }
+      }
+    },
+    "coordinator": {
+      "type": "object", "additionalProperties": false,
+      "required": ["storage", "drainSeconds", "resources"],
+      "properties": {
+        "storage": {
+          "type": "object", "additionalProperties": false,
+          "required": ["size", "storageClass"],
+          "properties": {
+            "size": {"type": "string", "minLength": 1},
+            "storageClass": {"type": "string"}
+          }
+        },
+        "drainSeconds": {"type": "integer", "minimum": 1, "maximum": 120},
+        "resources": {"type": "object"}
+      }
+    },
+    "worker": {
+      "type": "object", "additionalProperties": false,
+      "required": ["replicas", "resources"],
+      "properties": {
+        "replicas": {"type": "integer", "minimum": 1, "maximum": 32},
+        "resources": {"type": "object"}
+      }
+    }
+  }
+}

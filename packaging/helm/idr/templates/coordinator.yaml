@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "idr.name" . }}-coordinator
+  labels:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: coordinator
+spec:
+  # Never scale this single-writer WAL deployment. HA is not enabled.
+  replicas: 1
+  serviceName: {{ include "idr.name" . }}-coordinator-peer
+  selector:
+    matchLabels:
+      {{- include "idr.labels" . | nindent 6 }}
+      app.kubernetes.io/component: coordinator
+  template:
+    metadata:
+      labels:
+        {{- include "idr.labels" . | nindent 8 }}
+        app.kubernetes.io/component: coordinator
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ add .Values.coordinator.drainSeconds 15 }}
+      securityContext:
+        {{- include "idr.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: coordinator
+          image: {{ include "idr.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["coordinator"]
+          securityContext:
+            {{- include "idr.containerSecurityContext" . | nindent 12 }}
+          env:
+            {{- include "idr.authEnv" . | nindent 12 }}
+            - {name: IDR_BIND_ADDR, value: "0.0.0.0"}
+            - {name: IDR_PORT, value: "5001"}
+            - {name: IDR_METRICS_BIND, value: "0.0.0.0"}
+            - {name: IDR_METRICS_PORT, value: "8080"}
+            - {name: IDR_WAL_PATH, value: "/var/lib/idr/idr.wal"}
+            - {name: IDR_INSECURE, value: "0"}
+            - {name: IDR_HA_ENABLED, value: "0"}
+            - {name: IDR_ALLOWED_COMMANDS, value: "/usr/local/bin/idr-workload"}
+            - {name: IDR_WORKER_POOL_CAPACITY, value: "32"}
+            - {name: IDR_WORKER_REGISTRY_CAPACITY, value: "32"}
+            - name: IDR_DRAIN_TIMEOUT_SECONDS
+              value: {{ .Values.coordinator.drainSeconds | quote }}
+          ports:
+            - {name: protocol, containerPort: 5001}
+            - {name: metrics, containerPort: 8080}
+          startupProbe:
+            httpGet: {path: /health, port: metrics}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: metrics}
+            periodSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /health, port: metrics}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.coordinator.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/idr}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.coordinator.storage.storageClass }}
+        storageClassName: {{ .Values.coordinator.storage.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.coordinator.storage.size | quote }}

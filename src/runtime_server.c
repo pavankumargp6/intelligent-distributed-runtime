@@ -159,8 +159,18 @@ static int is_loopback_address(const char *addr)
            strcmp(addr, "localhost") == 0;
 }
 
+/* Bare admin commands can arrive as KEYWORD|timestamp|MAC in secure
+ * mode. Classify only the exact keyword boundary before verification.
+ * Dispatch still requires an exact unsigned command after verification. */
+static int admin_keyword(const char *message, const char *keyword)
+{
+    size_t n = strlen(keyword);
+    return strncmp(message, keyword, n) == 0 &&
+           (message[n] == '\0' || message[n] == '|');
+}
+
 /*
- * Classify an unsigned message by type. Sets expected_dir,
+ * Classify a wire message by its first keyword. Sets expected_dir,
  * expected_role and is_worker_message on success. Returns 1 on
  * a recognized message, 0 on unknown.
  *
@@ -193,15 +203,14 @@ static int classify_message(const char *message,
     }
     if (strncmp(message, "SUBMIT|", 7) == 0 ||
         strncmp(message, "QUERY|", 6) == 0 ||
-        strcmp(message, "METRICS") == 0 ||
-        strcmp(message, "WORKERS") == 0 ||
-        strcmp(message, "TASKS") == 0 ||
-        strcmp(message, "DRAIN") == 0 ||
-        strcmp(message, "RESUME") == 0 ||
-        strcmp(message, "SNAPSHOT") == 0 ||
-        strcmp(message, "HA_STATUS") == 0 ||
-        (strncmp(message, "STATUS", 6) == 0 &&
-         (message[6] == '\0' || message[6] == '|')))
+        admin_keyword(message, "METRICS") ||
+        admin_keyword(message, "WORKERS") ||
+        admin_keyword(message, "TASKS") ||
+        admin_keyword(message, "DRAIN") ||
+        admin_keyword(message, "RESUME") ||
+        admin_keyword(message, "SNAPSHOT") ||
+        admin_keyword(message, "HA_STATUS") ||
+        admin_keyword(message, "STATUS"))
 
     {
         *expected_dir = AUTH_DIR_CLIENT_TO_COORD;

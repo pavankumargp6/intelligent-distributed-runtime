@@ -20,8 +20,11 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
-COPY . .
-RUN make
+COPY Makefile VERSION ./
+COPY src ./src
+COPY tests ./tests
+COPY research/workloads ./research/workloads
+RUN make -j2 all workloads
 
 FROM debian:bookworm-slim
 
@@ -34,8 +37,12 @@ RUN apt-get update \
 COPY --from=build /src/build/runtime_server /usr/local/bin/runtime_server
 COPY --from=build /src/build/worker_agent /usr/local/bin/worker_agent
 COPY --from=build /src/build/idrctl /usr/local/bin/idrctl
+COPY --from=build /src/build/client_submit /usr/local/bin/client_submit
+COPY --from=build /src/build/client_query /usr/local/bin/client_query
+COPY --from=build /src/build/idr-workload /usr/local/bin/idr-workload
 COPY packaging/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod 0755 /usr/local/bin/entrypoint.sh
+COPY packaging/kubernetes/worker-entrypoint.sh /usr/local/bin/idr-k8s-worker
+RUN chmod 0755 /usr/local/bin/entrypoint.sh /usr/local/bin/idr-k8s-worker
 
 USER idr
 WORKDIR /var/lib/idr

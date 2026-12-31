@@ -176,6 +176,11 @@ docker compose -f packaging/docker-compose.yml up --build
 Container state lives in the `idr-data` volume. Back it up with the
 procedure in `docs/runbooks/backup-restore.md`.
 
+## Kubernetes (Phase 7A development branch)
+
+See [Kubernetes-native CPU deployment](KUBERNETES.md) for the experimental
+Helm chart, isolated kind smoke test, and single-writer storage limits.
+
 ## 6. Verify the deployment
 
 ```bash
