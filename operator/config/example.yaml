@@ -1,0 +1,9 @@
+apiVersion: runtime.pavankumargp6.github.io/v1alpha1
+kind: IDRCluster
+metadata:
+  name: idr
+spec:
+  image: idr:phase7b
+  imagePullPolicy: Never
+  workerReplicas: 2
+  existingSecret: idr-auth

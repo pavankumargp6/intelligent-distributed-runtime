@@ -40,7 +40,7 @@ publication is claimed here.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
-## Cloud-native development — Phase 7A
+## Cloud-native development — Phases 7A and 7B
 
 This experimental **v1.0 development branch** adds CPU-only Kubernetes
 packaging on top of the existing researched runtime. The v0.9 research
@@ -63,8 +63,29 @@ tag, archived results, and main branch are not modified.
   [cloud-native CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/cloud-native.yml).
 
 The CPU-only suite makes no new GPU, AI inference, scaling, or performance
-claims. Native cluster acceptance is determined by the workflow result;
-the existing research evidence remains scoped to its archived source trees.
+claims. The corrected [Phase 7A CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52940746917)
+passed both the native regression and live kind deployment/recovery jobs.
+The existing research evidence remains scoped to its archived source trees.
+
+### Phase 7B: declarative Kubernetes operator (Go)
+
+- Namespaced `IDRCluster` v1alpha1 CRD, 1–32 native CPU workers, and
+  one durable coordinator. Client-go informer, rate-limited reconciliation,
+  periodic self-healing, and generation-aware Kubernetes readiness status.
+- Reuses the Phase 7A Helm-generated deployment; refuses foreign children
+  and stale claims. Retains the coordinator's WAL claim; worker Pod rollout
+  follows coordinator Service recreation.
+- Restricted namespace RBAC, non-root operator image, Go unit and race
+  tests, real Kubernetes API-server/etcd integration, and a separate
+  end-to-end kind operator workload/lifecycle gate.
+- [Operator architecture, demo and reproduction](docs/OPERATOR.md). Local native and real-API validation results are
+  recorded in [the Phase 7B validation ledger](docs/PHASE7B_VALIDATION.md).
+
+`KubernetesReady` is not runtime worker-registration or task verification.
+The live Phase 7B kind gate must pass on the published commit before its
+end-to-end cluster lifecycle is considered checked. Scaling and image
+changes are quiescent development operations; no GPU, AI inference, HA,
+or throughput improvement is claimed.
 
 ## What IDR demonstrates
 

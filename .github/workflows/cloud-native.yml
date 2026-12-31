@@ -1,4 +1,4 @@
-name: Cloud-native Phase 7A
+name: Cloud-native Phase 7A and 7B
 
 on:
   push:
@@ -42,3 +42,39 @@ jobs:
           helm version --short
       - name: Render and run isolated CPU-only smoke test
         run: bash scripts/phase7a_kind_smoke.sh
+
+  operator-api:
+    name: Go operator unit, race and real API-server tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache-dependency-path: operator/go.sum
+      - name: Verify module and run Go tests
+        working-directory: operator
+        run: |
+          go mod verify
+          go vet ./...
+          go test -race -count=1 ./...
+          CGO_ENABLED=0 go build ./cmd/idr-operator
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check embedded chart parity
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+          bash scripts/check_phase7b_chart.sh
+      - name: Actual API server and etcd integration
+        run: bash scripts/phase7b_envtest.sh
+
+  operator-kind:
+    name: Kubernetes operator lifecycle and durable workload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated native CPU operator smoke
+        run: bash scripts/phase7b_kind_smoke.sh

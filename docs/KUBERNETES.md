@@ -34,8 +34,9 @@ administration without changing scheduling, WAL or research algorithms.
   integer setting is invalid. Both roles now specify the numeric
   coordinator port; local clients in the coordinator Pod use loopback.
   The native regression job passed in that run. The correction is
-  packaging-only; the invalid endpoint remains rejected. A new passing
-  kind run is required before declaring the deployment/recovery gate green.
+  packaging-only; the invalid endpoint remains rejected. The corrected
+  [kind and native CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52940746917)
+  passed both acceptance jobs.
 - Kubernetes probes use the coordinator's existing `/health` and
   `/ready` endpoints. Workers do not implement an independent health
   endpoint; Pod readiness is not a worker registration assertion.
@@ -158,5 +159,5 @@ and storage/HA validation.
 This phase does not benchmark Kubernetes, GPUs, inference, or cluster
 scale. No new hardware claims are added to the research manuscript.
 See the original [release notes](../research/RELEASE_NOTES.md) for
-archived research evidence. Phase 7B will introduce a Go controller
-only after the packaging/recovery acceptance gates are satisfied.
+archived research evidence. Phase 7B builds on the completed packaging/recovery gates; see the
+[Go operator guide](OPERATOR.md).
