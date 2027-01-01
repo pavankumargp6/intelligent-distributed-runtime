@@ -162,6 +162,19 @@ This is a small generated-weight model serving prototype, not a trained
 model, a production inference server, or a durable scheduler integration.
 It does not change existing research algorithms or evidence.
 
+### Phase 7E: model checkpoint integrity (tested candidate, publication pending)
+
+The candidate adds versioned, SHA-256-pinned FP32 checkpoint loading for
+the fixed 32 → 64 → 8 MLP, fail-closed artifact validation before native
+engine startup, and checkpoint digest identity in HTTP responses. The
+six Phase 7E tests and six Phase 7D regression tests passed on each
+Colab backend (CPU and physical Tesla T4, CUDA 13.0). Each checkpoint
+backend verified 86 independent-reference rows and 32 loopback HTTP
+requests. Local full CPU regression, sanitizer inference tests (leak
+detection disabled), and frozen research replay passed. The full
+inherited GPU audit and candidate CI are separate gates; code publication
+is pending. No trained-model or production performance claim is made.
+
 ## What IDR demonstrates
 
 - **Cloud-native AI infrastructure:** Helm deployment, durable coordinator
