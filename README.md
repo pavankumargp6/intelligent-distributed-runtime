@@ -45,7 +45,8 @@ publication is claimed here.
 
 This experimental **v1.0 development branch** adds Kubernetes
 packaging on top of the existing researched runtime. The v0.9 research
-tag, archived results, and main branch are not modified.
+tag and archived results remain unchanged. The default branch retains its
+v0.8.0 runtime; its README links to this development track.
 
 - Helm chart with one durable coordinator, a retained WAL PVC, and
   ordinal-identified native CPU workers.
@@ -150,8 +151,12 @@ sanitizer checks also passed. A fresh physical audit passed 12 of 13
 inherited CUDA gates, including the unchanged strict event-driven
 adaptive replay (12/12 overlapping bursts, 144 tasks, 4,704 records).
 The historical polling-overlap gate still failed; it is retained in
-the validation ledger. The new image-build gates await Phase 7D branch
-CI; live Kubernetes GPU allocation has not been exercised.
+the validation ledger. The [published Phase 7D CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53139896811)
+passed all five jobs on commit `0defd00`, including both new CPU/CUDA
+inference image compilation checks, native CPU regressions, Helm/kind
+recovery, operator lifecycle, and Go race/API-server checks. CI did not
+execute CUDA on physical hardware; live GPU Kubernetes allocation has
+not been exercised.
 
 This is a small generated-weight model serving prototype, not a trained
 model, a production inference server, or a durable scheduler integration.
@@ -159,6 +164,9 @@ It does not change existing research algorithms or evidence.
 
 ## What IDR demonstrates
 
+- **Cloud-native AI infrastructure:** Helm deployment, durable coordinator
+  recovery, Go Kubernetes operator, optional NVIDIA GPU workers, and a
+  separate bounded CPU/CUDA inference service.
 - **Linux systems:** sockets, framed TCP, `poll`, `fork/execvp`, durable
   acknowledgments, WAL 2.0, crash recovery, and explicit uncertain outcomes.
 - **Heterogeneous dispatch:** native CPU/CUDA workloads, capability and
