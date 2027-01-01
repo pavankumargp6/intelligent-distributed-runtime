@@ -1,7 +1,57 @@
 # Intelligent Distributed Runtime (IDR)
 
 [![CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml)
-[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
+[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)[![Cloud-native CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/cloud-native.yml/badge.svg?branch=development%2Fcloud-native-ai-v1.0)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/cloud-native.yml?query=branch%3Adevelopment%2Fcloud-native-ai-v1.0)
+
+**Durable distributed execution, heterogeneous CPU–GPU scheduling, and experimental cloud-native AI infrastructure.**
+
+| Track | Status | Starting point |
+|---|---|---|
+| Default runtime | v0.8.0 — C/POSIX systems demonstration | Source and usage below |
+| Heterogeneous research | v0.9.0-research.1 — published research preview | [Release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1) |
+| Cloud-native AI | v1.0 development — Phase 7D, CI 5/5 passed | [Development branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/development/cloud-native-ai-v1.0) |
+
+## Cloud-native AI infrastructure — v1.0 development
+
+The separate development branch extends IDR with Kubernetes orchestration
+and native CPU/CUDA inference. It is experimental and is **not** merged
+into the default runtime or the frozen research release.
+
+| Phase | Implemented capability | Documentation |
+|---|---|---|
+| 7A | Helm deployment, retained WAL PVC, CPU workers and recovery | [Kubernetes guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/KUBERNETES.md) |
+| 7B | Go operator, declarative IDRCluster CRD, reconciliation and lifecycle tests | [Operator guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/OPERATOR.md) |
+| 7C | Optional NVIDIA GPU worker pool, device probing and bounded CUDA admission | [GPU deployment guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/GPU_KUBERNETES.md) |
+| 7D | Persistent FP32 CPU/CUDA inference, resident model weights, bounded batching, HTTP endpoints and backpressure | [Inference guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/INFERENCE.md) |
+
+**Phase 7D validation:** [GitHub Actions — all five jobs passed](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53139896811)
+on commit [`0defd00`](https://github.com/pavankumargp6/intelligent-distributed-runtime/commit/0defd005ee8548ca83b1a3e16a654df11ac074f6),
+including CPU/CUDA inference image compilation, native CPU regressions,
+Helm/kind recovery, operator lifecycle, and Go race/API-server tests.
+
+Physical Google Colab Tesla T4 (CUDA 13.0) testing passed all six native
+inference checks, 129 independent-reference rows and 80 batcher/HTTP
+requests. The inherited physical audit passed 12 of 13 gates; the strict
+event-driven replay passed 12/12 bursts (144 tasks, 4,704 records), while
+the historical polling-overlap failure remains documented. CPU median
+RPC latency was lower than CUDA at each tested batch size in the small
+exploratory inference fixture; no general GPU speedup is claimed.
+
+The inference engine uses generated weights, not a pretrained model, and
+is a separate serving prototype rather than a durable scheduler
+integration. Live GPU Kubernetes device-plugin allocation and production
+model serving remain unvalidated. See the [Phase 7D validation ledger](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/PHASE7D_VALIDATION.md)
+for results, limitations and provenance.
+
+To try the inference CPU tests, use the development branch:
+
+```bash
+git clone --branch development/cloud-native-ai-v1.0 https://github.com/pavankumargp6/intelligent-distributed-runtime.git
+cd intelligent-distributed-runtime
+make test-phase7d-cpu
+```
+
+
 
 ## Published research preview — v0.9.0-research.1
 
