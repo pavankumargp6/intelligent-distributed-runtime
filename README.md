@@ -9,7 +9,7 @@
 |---|---|---|
 | Default runtime | v0.8.0 — C/POSIX systems demonstration | Source and usage below |
 | Heterogeneous research | v0.9.0-research.1 — published research preview | [Release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1) |
-| Cloud-native AI | v1.0 development — Phase 7D, CI 5/5 passed | [Development branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/development/cloud-native-ai-v1.0) |
+| Cloud-native AI | v1.0 development — Phase 7D published (CI 5/5); Phase 7E candidate tested | [Development branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/development/cloud-native-ai-v1.0) |
 
 ## Cloud-native AI infrastructure — v1.0 development
 
@@ -23,6 +23,8 @@ into the default runtime or the frozen research release.
 | 7B | Go operator, declarative IDRCluster CRD, reconciliation and lifecycle tests | [Operator guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/OPERATOR.md) |
 | 7C | Optional NVIDIA GPU worker pool, device probing and bounded CUDA admission | [GPU deployment guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/GPU_KUBERNETES.md) |
 | 7D | Persistent FP32 CPU/CUDA inference, resident model weights, bounded batching, HTTP endpoints and backpressure | [Inference guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/INFERENCE.md) |
+
+**Phase 7E candidate (not yet published):** Adds digest-pinned, versioned FP32 model checkpoint loading to the separate native CPU/CUDA MLP service, with fail-closed validation and model identity in HTTP responses. The candidate passed six checkpoint tests each on Colab CPU and physical Tesla T4 (CUDA 13.0), plus six Phase 7D regression tests per backend. Each checkpoint backend verified 86 independent-reference rows and 32 loopback HTTP requests. Local full CPU regression and research replay passed. The full inherited GPU audit and candidate CI are separate gates; publication is pending. This does not establish general model compatibility or production serving performance.
 
 **Phase 7D validation:** [GitHub Actions — all five jobs passed](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53139896811)
 on commit [`0defd00`](https://github.com/pavankumargp6/intelligent-distributed-runtime/commit/0defd005ee8548ca83b1a3e16a654df11ac074f6),
