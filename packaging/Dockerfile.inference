@@ -21,7 +21,7 @@ RUN make inference-cuda CUDA_ARCH="-gencode arch=compute_75,code=sm_75 -gencode 
 FROM ${CPU_IMAGE} AS cpu
 RUN apt-get update && apt-get install -y --no-install-recommends python3 libstdc++6 && rm -rf /var/lib/apt/lists/*
 COPY --from=cpu-build /src/build/idr-inference /usr/local/bin/idr-inference
-COPY inference/service.py /app/service.py
+COPY inference/service.py inference/checkpoint.py /app/
 WORKDIR /app
 USER 10001:10001
 ENTRYPOINT ["python3", "/app/service.py", "--binary", "/usr/local/bin/idr-inference", "--backend", "cpu"]
@@ -29,7 +29,7 @@ ENTRYPOINT ["python3", "/app/service.py", "--binary", "/usr/local/bin/idr-infere
 FROM ${CUDA_RUNTIME_IMAGE} AS cuda
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --from=cuda-build /src/build/idr-inference-cuda /usr/local/bin/idr-inference
-COPY inference/service.py /app/service.py
+COPY inference/service.py inference/checkpoint.py /app/
 WORKDIR /app
 USER 10001:10001
 ENTRYPOINT ["python3", "/app/service.py", "--binary", "/usr/local/bin/idr-inference", "--backend", "cuda"]

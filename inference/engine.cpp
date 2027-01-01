@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -21,6 +22,31 @@ constexpr int workspace = max_batch * (inputs + hidden + outputs);
 constexpr size_t bytes = sizeof(float) * (weights + workspace);
 constexpr size_t max_line = 32768;
 using Model = std::array<float, weights>;
+static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559,
+              "checkpoint protocol requires IEEE-754 binary32");
+
+// Payload is exact little-endian binary32 encoded as lowercase hex, not
+// a filesystem path or unchecked serialized object.
+int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+bool decode_checkpoint(const std::string &hex, Model &model) {
+    if (hex.size() != weights * 8u) return false;
+    for (size_t i = 0; i < model.size(); ++i) {
+        uint32_t bits = 0;
+        for (unsigned j = 0; j < 4; ++j) {
+            const int hi = hex_digit(hex[i * 8 + j * 2]);
+            const int lo = hex_digit(hex[i * 8 + j * 2 + 1]);
+            if (hi < 0 || lo < 0) return false;
+            bits |= static_cast<uint32_t>(hi * 16 + lo) << (8 * j);
+        }
+        std::memcpy(&model[i], &bits, sizeof(bits));
+        if (!std::isfinite(model[i]) || std::fabs(model[i]) > 4) return false;
+    }
+    return true;
+}
 
 Model make_model(uint32_t seed) {
     Model model{};
@@ -76,7 +102,11 @@ public:
     uint32_t seed() const { return seed_; }
     bool fits() const { return !gpu_ || budget_ >= bytes; }
     void load(uint32_t seed) {
-        auto next = std::make_unique<Model>(make_model(seed));
+        load_model(make_model(seed));
+        seed_ = seed;
+    }
+    void load_model(const Model &model) {
+        auto next = std::make_unique<Model>(model);
 #ifdef IDR_INFERENCE_CUDA
         if (gpu_) {
             check(cudaMalloc(reinterpret_cast<void **>(&arena_), bytes));
@@ -84,7 +114,6 @@ public:
         }
 #endif
         model_ = std::move(next);
-        seed_ = seed;
     }
     void unload() {
 #ifdef IDR_INFERENCE_CUDA
@@ -166,6 +195,16 @@ int serve(Engine &engine, bool gpu) {
             if (!engine.fits()) { err("budget"); continue; }
             engine.load(static_cast<uint32_t>(seed));
             std::cout << "OK " << engine.seed() << std::endl;
+        } else if (command == "LOAD_CHECKPOINT") {
+            std::string hex;
+            if (engine.loaded()) { err("loaded"); continue; }
+            if (!engine.fits()) { err("budget"); continue; }
+            Model decoded{};
+            if (!(s >> hex) || !end(s) || !decode_checkpoint(hex, decoded)) {
+                err("checkpoint"); continue;
+            }
+            engine.load_model(decoded);
+            std::cout << "OK CHECKPOINT" << std::endl;
         } else if (command == "UNLOAD" && end(s)) {
             if (!engine.loaded()) { err("not_loaded"); continue; }
             engine.unload();

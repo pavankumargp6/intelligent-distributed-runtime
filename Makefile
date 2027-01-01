@@ -747,3 +747,11 @@ test-phase7d-cpu: inference
 
 test-phase7d-native: inference inference-cuda
 	python3 inference/test_inference.py --binary $(BUILD)/idr-inference-cuda --backend cuda
+
+# Phase 7E: checksum-pinned portable model checkpoint (native CPU/CUDA).
+.PHONY: test-phase7e-cpu test-phase7e-native
+test-phase7e-cpu: inference
+	python3 inference/test_checkpoint.py --binary $(BUILD)/idr-inference --backend cpu
+
+test-phase7e-native: inference-cuda
+	python3 inference/test_checkpoint.py --binary $(BUILD)/idr-inference-cuda --backend cuda

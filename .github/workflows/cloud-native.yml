@@ -1,4 +1,4 @@
-name: Cloud-native Phase 7A–7D
+name: Cloud-native Phase 7A–7E
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
         run: |
           make test-phase7c-cpu
           python3 tests/phase7a_local_smoke.py
-          make test-phase7d-cpu
+          make test-phase7d-cpu test-phase7e-cpu
       - name: Compile separate CPU inference image
         run: docker build -f packaging/Dockerfile.inference --target cpu -t idr-inference:cpu .
 

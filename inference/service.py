@@ -11,6 +11,8 @@ import subprocess
 import threading
 import time
 
+from checkpoint import load_checkpoint
+
 INPUTS, OUTPUTS, MAX_BATCH = 32, 8, 32
 ARENA_BYTES = 23840
 MAX_BODY = 4096
@@ -72,6 +74,10 @@ class Engine:
         if self.exchange(f"LOAD {seed}") != f"OK {seed}":
             raise RuntimeError("model load rejected")
 
+    def load_checkpoint(self, checkpoint):
+        if self.exchange("LOAD_CHECKPOINT " + checkpoint.payload.hex()) != "OK CHECKPOINT":
+            raise RuntimeError("checkpoint load rejected")
+
     def run(self, rows):
         reply = self.exchange("RUN " + str(len(rows)) + " " +
                               " ".join(format(v, ".9g") for row in rows for v in row)).split()
@@ -91,11 +97,13 @@ class Engine:
 
 
 class Batcher:
-    def __init__(self, engine, seed, capacity=64, max_batch=8, wait_ms=5):
+    def __init__(self, engine, seed, capacity=64, max_batch=8, wait_ms=5, *,
+                 model_sha256=None):
         if not 1 <= capacity <= 256 or not 1 <= max_batch <= MAX_BATCH or not 0 <= wait_ms <= 50:
             raise ValueError("invalid limits")
         self.engine = engine
-        self.seed = seed
+        self.identity = ({"model_seed": seed} if model_sha256 is None else
+                         {"model_sha256": model_sha256})
         self.capacity = capacity
         self.max_batch = max_batch
         self.wait = wait_ms / 1000
@@ -124,7 +132,7 @@ class Batcher:
     def snapshot(self):
         with self.lock:
             return {**self.stats, "ready": not (self.closed or self.failed),
-                    "pending": self.pending.qsize(), "model_seed": self.seed}
+                    "pending": self.pending.qsize(), **self.identity}
 
     def _run(self):
         while not self.stop.is_set() or not self.pending.empty():
@@ -160,7 +168,7 @@ class Batcher:
                 self.stats["batches"] += 1
                 self.stats["max_batch"] = max(self.stats["max_batch"], len(batch))
             for (_, future), result in zip(batch, results):
-                future.set_result({"logits": result, "model_seed": self.seed,
+                future.set_result({"logits": result, **self.identity,
                                    "batch_size": len(batch)})
 
     def close(self):
@@ -252,16 +260,32 @@ def main():
     parser.add_argument("--binary", default="build/idr-inference")
     parser.add_argument("--backend", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--budget", type=int, default=ARENA_BYTES)
-    parser.add_argument("--seed", type=int, default=42)
+    model = parser.add_mutually_exclusive_group()
+    model.add_argument("--seed", type=int)
+    model.add_argument("--checkpoint")
+    parser.add_argument("--checkpoint-sha256")
     parser.add_argument("--port", type=int, default=8081)
     parser.add_argument("--capacity", type=int, default=64)
     parser.add_argument("--max-batch", type=int, default=8)
     parser.add_argument("--wait-ms", type=int, default=5)
     args = parser.parse_args()
+    if (args.checkpoint is None) != (args.checkpoint_sha256 is None):
+        parser.error("--checkpoint and --checkpoint-sha256 must be provided together")
+    seed = 42 if args.seed is None else args.seed
+    if not 0 <= seed <= 0xffffffff:
+        parser.error("seed outside uint32 range")
+    # Verify artifact before spawning or allocating the engine; never fall
+    # back to generated weights if verification or device admission fails.
+    checkpoint = (load_checkpoint(args.checkpoint, args.checkpoint_sha256)
+                  if args.checkpoint is not None else None)
     engine = Engine(args.binary, args.backend, args.budget)
     try:
-        engine.load(args.seed)
-        batcher = Batcher(engine, args.seed, args.capacity, args.max_batch, args.wait_ms)
+        if checkpoint:
+            engine.load_checkpoint(checkpoint)
+        else:
+            engine.load(seed)
+        batcher = Batcher(engine, seed, args.capacity, args.max_batch, args.wait_ms,
+                          model_sha256=checkpoint.sha256 if checkpoint else None)
     except BaseException:
         engine.close()
         raise

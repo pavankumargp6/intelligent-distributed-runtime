@@ -41,7 +41,7 @@ publication is claimed here.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
-## Cloud-native development — Phases 7A–7D
+## Cloud-native development — Phases 7A–7E
 
 This experimental **v1.0 development branch** adds Kubernetes
 packaging on top of the existing researched runtime. The v0.9 research
@@ -162,24 +162,36 @@ This is a small generated-weight model serving prototype, not a trained
 model, a production inference server, or a durable scheduler integration.
 It does not change existing research algorithms or evidence.
 
-### Phase 7E: model checkpoint integrity (tested candidate, publication pending)
+### Phase 7E: versioned model checkpoint integrity
 
-The candidate adds versioned, SHA-256-pinned FP32 checkpoint loading for
-the fixed 32 → 64 → 8 MLP, fail-closed artifact validation before native
-engine startup, and checkpoint digest identity in HTTP responses. The
-six Phase 7E tests and six Phase 7D regression tests passed on each
-Colab backend (CPU and physical Tesla T4, CUDA 13.0). Each checkpoint
-backend verified 86 independent-reference rows and 32 loopback HTTP
-requests. Local full CPU regression, sanitizer inference tests (leak
-detection disabled), and frozen research replay passed. The full
-inherited GPU audit and candidate CI are separate gates; code publication
-is pending. No trained-model or production performance claim is made.
+- SHA-256-pinned portable FP32 checkpoints (fixed 32 → 64 → 8 MLP),
+  bounded JSON conversion, strict byte-format and weight validation before
+  engine initialization, with no implicit fallback to fixture weights.
+- Existing native CPU/CUDA execution and bounded batcher; HTTP health and
+  inference responses report the verified model digest in checkpoint mode.
+- [Checkpoint format and reproduction](docs/MODEL_CHECKPOINT.md) ·
+  [Phase 7E validation ledger](docs/PHASE7E_VALIDATION.md).
+
+Both six-test Phase 7D and six-test Phase 7E suites passed on Colab CPU
+and physical NVIDIA Tesla T4 (CUDA 13.0); each checkpoint backend verified
+86 independent-reference rows and 32 loopback HTTP responses. Local
+CPU regressions, frozen research replay, sanitizer inference and native
+checks (leak detection disabled), real Kubernetes API tests, and chart
+validation passed.
+The unchanged inherited physical audit passed 13/13 native gates.
+Both strict adaptive polling and event-driven replays passed in this
+run; prior polling failures remain documented and repeatability is not
+established.
+The CPU/CUDA image builds and kind lifecycle jobs are required in
+cloud-native CI; no fresh candidate CI or live GPU Kubernetes allocation
+is claimed by this ledger. The prototype is not a trained-model or
+production serving benchmark and does not alter the frozen v0.9 study.
 
 ## What IDR demonstrates
 
 - **Cloud-native AI infrastructure:** Helm deployment, durable coordinator
   recovery, Go Kubernetes operator, optional NVIDIA GPU workers, and a
-  separate bounded CPU/CUDA inference service.
+  separate bounded CPU/CUDA inference service with digest-pinned checkpoints.
 - **Linux systems:** sockets, framed TCP, `poll`, `fork/execvp`, durable
   acknowledgments, WAL 2.0, crash recovery, and explicit uncertain outcomes.
 - **Heterogeneous dispatch:** native CPU/CUDA workloads, capability and
