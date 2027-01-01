@@ -71,7 +71,7 @@ func TestDesiredUsesChartAndSafeIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(children) != 5 {
+	if len(children) != 7 {
 		t.Fatal(len(children))
 	}
 	seen := map[string]int{}
@@ -90,7 +90,11 @@ func TestDesiredUsesChartAndSafeIdentity(t *testing.T) {
 		}
 		containers := pod["containers"].([]interface{})
 		container := containers[0].(map[string]interface{})
-		if container["image"] != "idr:custom" || container["imagePullPolicy"] != "Never" {
+		wantImage, wantPolicy := "idr:custom", "Never"
+		if o.GetName() == "example-gpu-workers" {
+			wantImage, wantPolicy = "idr-cuda:phase7c", "IfNotPresent"
+		}
+		if container["image"] != wantImage || container["imagePullPolicy"] != wantPolicy {
 			t.Fatal(container)
 		}
 		credentials := 0
@@ -128,11 +132,15 @@ func TestDesiredUsesChartAndSafeIdentity(t *testing.T) {
 			if _, ok := claim["metadata"].(map[string]interface{})["ownerReferences"]; ok {
 				t.Fatal("PVC must not be owned by CR")
 			}
+		} else if o.GetName() == "example-gpu-workers" {
+			if replicas != 0 {
+				t.Fatal(replicas)
+			}
 		} else if replicas != 3 {
 			t.Fatal(replicas)
 		}
 	}
-	if len(seen) != 3 || seen["example-coordinator"] != 2 || seen["example-workers"] != 2 || seen["example-coordinator-peer"] != 1 {
+	if len(seen) != 4 || seen["example-gpu-workers"] != 2 || seen["example-coordinator"] != 2 || seen["example-workers"] != 2 || seen["example-coordinator-peer"] != 1 {
 		t.Fatal(seen)
 	}
 }
@@ -168,4 +176,42 @@ func TestReplicaStatusRejectsStaleRollout(t *testing.T) {
 	if _, ok := replicaStatus(o, 2); !ok {
 		t.Fatal("rejected fully observed rollout")
 	}
+}
+
+func TestGPUConfiguration(t *testing.T) {
+	for _, bad := range []interface{}{int64(-1), int64(33), "1", float64(1.5)} {
+		cr := sample("sample")
+		_ = unstructured.SetNestedField(cr.Object, bad, "spec", "gpuWorkerReplicas")
+		if _, err := readSpec(cr); err == nil {
+			t.Fatalf("accepted invalid GPU replica count %v", bad)
+		}
+	}
+	cr := sample("sample")
+	_ = unstructured.SetNestedField(cr.Object, int64(32), "spec", "gpuWorkerReplicas")
+	_ = unstructured.SetNestedField(cr.Object, "gpu:tag", "spec", "gpuImage")
+	_ = unstructured.SetNestedField(cr.Object, "Never", "spec", "gpuImagePullPolicy")
+	conf, err := readSpec(cr)
+	if err != nil || conf.gpuReplicas != 32 || conf.gpuImage != "gpu:tag" || conf.gpuPullPolicy != "Never" {
+		t.Fatal(conf, err)
+	}
+	children, err := desired(cr, conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range children {
+		if c.resource != StatefulSets || c.object.GetName() != "sample-gpu-workers" {
+			continue
+		}
+		count, _, _ := unstructured.NestedInt64(c.object.Object, "spec", "replicas")
+		if count != 32 {
+			t.Fatal(count)
+		}
+		containers, _, _ := unstructured.NestedSlice(c.object.Object, "spec", "template", "spec", "containers")
+		gc := containers[0].(map[string]interface{})
+		if gc["image"] != "gpu:tag" || gc["imagePullPolicy"] != "Never" {
+			t.Fatal(gc)
+		}
+		return
+	}
+	t.Fatal("GPU worker template missing")
 }

@@ -58,6 +58,24 @@ spec:
     app.kubernetes.io/instance: "idr-template"
     app.kubernetes.io/component: worker
 ---
+# Source: idr/templates/services.yaml
+# Governing Service for stable worker identity only; workers listen on
+# no ports. IDR's worker connections are outbound.
+apiVersion: v1
+kind: Service
+metadata:
+  name: idr-template-gpu-workers
+  labels:
+    app.kubernetes.io/name: idr
+    app.kubernetes.io/instance: "idr-template"
+    app.kubernetes.io/component: gpu-worker
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: idr
+    app.kubernetes.io/instance: "idr-template"
+    app.kubernetes.io/component: gpu-worker
+---
 # Source: idr/templates/coordinator.yaml
 apiVersion: apps/v1
 kind: StatefulSet
@@ -123,11 +141,12 @@ spec:
             - {name: IDR_METRICS_BIND, value: "0.0.0.0"}
             - {name: IDR_METRICS_PORT, value: "8080"}
             - {name: IDR_WAL_PATH, value: "/var/lib/idr/idr.wal"}
+            - {name: NVIDIA_VISIBLE_DEVICES, value: "void"}
             - {name: IDR_INSECURE, value: "0"}
             - {name: IDR_HA_ENABLED, value: "0"}
-            - {name: IDR_ALLOWED_COMMANDS, value: "/usr/local/bin/idr-workload"}
-            - {name: IDR_WORKER_POOL_CAPACITY, value: "32"}
-            - {name: IDR_WORKER_REGISTRY_CAPACITY, value: "32"}
+            - {name: IDR_ALLOWED_COMMANDS, value: "/usr/local/bin/idr-workload,/usr/local/bin/idr-workload-cuda"}
+            - {name: IDR_WORKER_POOL_CAPACITY, value: "64"}
+            - {name: IDR_WORKER_REGISTRY_CAPACITY, value: "64"}
             - name: IDR_DRAIN_TIMEOUT_SECONDS
               value: "20"
           ports:
@@ -166,6 +185,86 @@ spec:
         resources:
           requests:
             storage: "1Gi"
+---
+# Source: idr/templates/gpu-workers.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: idr-template-gpu-workers
+  labels:
+    app.kubernetes.io/name: idr
+    app.kubernetes.io/instance: "idr-template"
+    app.kubernetes.io/component: gpu-worker
+spec:
+  serviceName: idr-template-gpu-workers
+  replicas: 0
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: idr
+      app.kubernetes.io/instance: "idr-template"
+      app.kubernetes.io/component: gpu-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: idr
+        app.kubernetes.io/instance: "idr-template"
+        app.kubernetes.io/component: gpu-worker
+    spec:
+      # Discover Services via DNS, not kubelet-generated *_PORT variables.
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: "idr-cuda:phase7c"
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/idr-k8s-worker"]
+          workingDir: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: IDR_WORKER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: "idr-auth"
+                  key: worker-secret
+            - name: IDR_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: "idr-auth"
+                  key: client-secret
+            - name: IDR_WORKER_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: IDR_COORDINATOR_SERVICE
+              value: "idr-template-coordinator"
+            - {name: IDR_COORDINATOR_PORT, value: "5001"}
+            - {name: IDR_INSECURE, value: "0"}
+            - {name: IDR_K8S_WORKER_POOL, value: "cuda"}
+            - {name: IDR_CUDA_WORKLOAD_BINARY, value: "/usr/local/bin/idr-workload-cuda"}
+            - {name: IDR_CUDA_MEMORY_BUDGET_BYTES, value: "67108864"}
+            - {name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility"}
+            - {name: IDR_AGENT_INTERVAL_SECONDS, value: "1"}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi, nvidia.com/gpu: "1"}
+            limits: {cpu: "2", memory: 1Gi, nvidia.com/gpu: "1"}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 # Source: idr/templates/workers.yaml
 apiVersion: apps/v1
@@ -233,6 +332,8 @@ spec:
               value: "idr-template-coordinator"
             - {name: IDR_COORDINATOR_PORT, value: "5001"}
             - {name: IDR_INSECURE, value: "0"}
+            - {name: IDR_K8S_WORKER_POOL, value: "cpu"}
+            - {name: NVIDIA_VISIBLE_DEVICES, value: "void"}
             - {name: IDR_CPU_WORKLOAD_BINARY, value: "/usr/local/bin/idr-workload"}
             - {name: IDR_AGENT_INTERVAL_SECONDS, value: "1"}
           resources:

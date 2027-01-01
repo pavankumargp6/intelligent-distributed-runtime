@@ -33,3 +33,10 @@ worker:
     limits:
       cpu: "1"
       memory: 512Mi
+
+# One device-plugin allocated NVIDIA GPU per replica. Disabled by default.
+# This is a separate image, not a CPU fallback or simulated GPU.
+gpuWorker:
+  replicas: 0
+  image: idr-cuda:phase7c
+  imagePullPolicy: IfNotPresent

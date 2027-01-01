@@ -716,3 +716,16 @@ test-phase6c-auto-native: all workloads workloads-cuda
 .PHONY: test-worker-transport-recovery
 test-worker-transport-recovery: all workloads
 	python3 tests/test_worker_transport_recovery.py
+
+.PHONY: test-phase7c-cpu test-phase7c-native
+test-phase7c-cpu: all workloads
+	python3 tests/test_phase7a_worker_entrypoint.py
+	python3 tests/phase7c_gpu_smoke.py
+
+test-phase7c-native: all workloads workloads-cuda
+	python3 tests/phase7c_gpu_smoke.py --native
+
+# Same research grid and strict overlap verifier; distinct event transport.
+.PHONY: test-phase7c-event-adaptive-native
+test-phase7c-event-adaptive-native: all workloads workloads-cuda
+	python3 tests/phase7c_event_adaptive_native.py --build $(BUILD) --output "$$(mktemp -d)/native-event"

@@ -54,6 +54,17 @@ printf '10.96.0.15 STREAM idr-coordinator\n10.96.0.15 DGRAM idr-coordinator\n'
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), f"{worker}|10.96.0.15")
 
+    def test_gpu_ids_are_disjoint(self):
+        for ordinal, worker in [(0, 33), (1, 34), (31, 64)]:
+            result = self.invoke(IDR_WORKER_POD_NAME=f"idr-gpu-workers-{ordinal}", IDR_K8S_WORKER_POOL="cuda")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), f"{worker}|10.96.0.15")
+
+    def test_invalid_pool(self):
+        result = self.invoke(IDR_K8S_WORKER_POOL="gpu")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+
     def test_invalid_ids(self):
         for name in ["idr-workers-x", "idr-workers-", "idr-workers-01",
                      "idr-workers-32", "idr-workers-9999999999999999"]:

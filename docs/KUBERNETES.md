@@ -33,14 +33,15 @@ Helm recovery gate remains required.
   StatefulSet governing headless Services provide stable Pod identities.
 - Worker StatefulSet ordinal 0 maps to ID 1, ordinal 1 to ID 2, and so
   on up to 32. Each worker registers as a dedicated native CPU worker
-  with one execution slot. The chart deliberately does not enable CUDA,
-  GPU emulation, auto placement, or synthetic model inference.
+  with one execution slot. The chart is CPU-only by default. Phase 7C adds an optional dedicated
+  NVIDIA GPU pool (see [GPU deployment](GPU_KUBERNETES.md)); no GPU
+  emulation, auto placement or model inference is enabled.
 - The current runtime connects to numeric IPv4 endpoints. A packaging-only
   worker entrypoint resolves the coordinator Service once and passes its
   stable virtual IPv4 address to the existing worker. If the Service itself
   is deleted/recreated, restart the workers so they resolve it again.
   Observe registration through `idrctl --json workers`, not merely Pod Ready.
-- Service-link environment variable injection is disabled in both Pod
+- Service-link environment variable injection is disabled in all Pod
   templates (`enableServiceLinks: false`). The initial Phase 7A kind
   [CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52937038350)
   failed: the Service named `idr-coordinator` injected
@@ -137,7 +138,8 @@ query returns a terminal result as `QUERY_RESULT|id|worker|exit|state`;
 successful completion requires exit 0 and state 2, not just exit 0 from
 the query tool. The worker's JSON log contains the numerical digest.
 The default image uses the existing polling protocol; event-driven CUDA
-and AI inference integrations are future development work.
+and AI inference integrations are future development work on Kubernetes.
+Phase 7C adds an explicit opt-in polling CUDA worker pool.
 
 Inspect metrics via an explicitly local port-forward:
 

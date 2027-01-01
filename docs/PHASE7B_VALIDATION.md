@@ -117,3 +117,8 @@ verified completion. `scripts/verify_research.sh` reproduced archived
 checksums, the 240 paired contrasts and both retained Phase 6C summaries.
 Helm lint, embedded-chart parity and shell syntax checks passed.
 No new native CUDA or live Kubernetes run is claimed for the correction.
+
+### Published correction result
+
+The corrected commit `26d117e1bc84a1a6a2e14c2f8ad344b082758beb`
+passed all four jobs in [CI run 52959083677](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52959083677): native CPU, Helm kind, Go/API-server and operator kind. This confirms the unchanged strict recovery gate on that commit, not on subsequent candidates.

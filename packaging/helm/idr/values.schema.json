@@ -2,49 +2,238 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["image", "auth", "coordinator", "worker"],
+  "required": [
+    "image",
+    "auth",
+    "coordinator",
+    "worker",
+    "gpuWorker"
+  ],
   "properties": {
     "image": {
-      "type": "object", "additionalProperties": false,
-      "required": ["repository", "tag", "pullPolicy"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "tag",
+        "pullPolicy"
+      ],
       "properties": {
-        "repository": {"type": "string", "minLength": 1},
-        "tag": {"type": "string", "minLength": 1},
-        "pullPolicy": {"enum": ["Always", "IfNotPresent", "Never"]}
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pullPolicy": {
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        }
       }
     },
     "auth": {
-      "type": "object", "additionalProperties": false,
-      "required": ["existingSecret"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "existingSecret"
+      ],
       "properties": {
         "existingSecret": {
-          "type": "string", "minLength": 1, "maxLength": 253,
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253,
           "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
         }
       }
     },
     "coordinator": {
-      "type": "object", "additionalProperties": false,
-      "required": ["storage", "drainSeconds", "resources"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "storage",
+        "drainSeconds",
+        "resources"
+      ],
       "properties": {
         "storage": {
-          "type": "object", "additionalProperties": false,
-          "required": ["size", "storageClass"],
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "size",
+            "storageClass"
+          ],
           "properties": {
-            "size": {"type": "string", "minLength": 1},
-            "storageClass": {"type": "string"}
+            "size": {
+              "type": "string",
+              "minLength": 1
+            },
+            "storageClass": {
+              "type": "string"
+            }
           }
         },
-        "drainSeconds": {"type": "integer", "minimum": 1, "maximum": 120},
-        "resources": {"type": "object"}
+        "drainSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "memory": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "ephemeral-storage": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "memory": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "ephemeral-storage": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "worker": {
-      "type": "object", "additionalProperties": false,
-      "required": ["replicas", "resources"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "replicas",
+        "resources"
+      ],
       "properties": {
-        "replicas": {"type": "integer", "minimum": 1, "maximum": 32},
-        "resources": {"type": "object"}
+        "replicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "memory": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "ephemeral-storage": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              }
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "memory": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "ephemeral-storage": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "gpuWorker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "replicas",
+        "image",
+        "imagePullPolicy"
+      ],
+      "properties": {
+        "replicas": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^\\S+$"
+        },
+        "imagePullPolicy": {
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        }
       }
     }
   }

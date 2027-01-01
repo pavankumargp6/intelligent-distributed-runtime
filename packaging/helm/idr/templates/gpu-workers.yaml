@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "idr.name" . }}-gpu-workers
+  labels:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gpu-worker
+spec:
+  serviceName: {{ include "idr.name" . }}-gpu-workers
+  replicas: {{ .Values.gpuWorker.replicas }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "idr.labels" . | nindent 6 }}
+      app.kubernetes.io/component: gpu-worker
+  template:
+    metadata:
+      labels:
+        {{- include "idr.labels" . | nindent 8 }}
+        app.kubernetes.io/component: gpu-worker
+    spec:
+      # Discover Services via DNS, not kubelet-generated *_PORT variables.
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- include "idr.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ .Values.gpuWorker.image | quote }}
+          imagePullPolicy: {{ .Values.gpuWorker.imagePullPolicy }}
+          command: ["/usr/local/bin/idr-k8s-worker"]
+          workingDir: /tmp
+          securityContext:
+            {{- include "idr.containerSecurityContext" . | nindent 12 }}
+          env:
+            {{- include "idr.authEnv" . | nindent 12 }}
+            - name: IDR_WORKER_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: IDR_COORDINATOR_SERVICE
+              value: {{ printf "%s-coordinator" (include "idr.name" .) | quote }}
+            - {name: IDR_COORDINATOR_PORT, value: "5001"}
+            - {name: IDR_INSECURE, value: "0"}
+            - {name: IDR_K8S_WORKER_POOL, value: "cuda"}
+            - {name: IDR_CUDA_WORKLOAD_BINARY, value: "/usr/local/bin/idr-workload-cuda"}
+            - {name: IDR_CUDA_MEMORY_BUDGET_BYTES, value: "67108864"}
+            - {name: NVIDIA_DRIVER_CAPABILITIES, value: "compute,utility"}
+            - {name: IDR_AGENT_INTERVAL_SECONDS, value: "1"}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi, nvidia.com/gpu: "1"}
+            limits: {cpu: "2", memory: 1Gi, nvidia.com/gpu: "1"}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}

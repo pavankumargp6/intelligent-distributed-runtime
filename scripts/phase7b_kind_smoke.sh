@@ -212,9 +212,33 @@ wait_result "$second"
 wait_active 2
 third="$(submit)"; [[ "$third" -gt "$second" ]]; wait_result "$third"
 echo 'PASS: coordinator StatefulSet self-healing, retained WAL results and monotonic IDs'
+# Validate the actual scheduler on a CPU-only cluster: GPU demand must
+# remain Pending and must not block native CPU work.
+source scripts/phase7c_gpu_pending.sh
+k patch idrc idr --type=merge -p '{"spec":{"gpuWorkerReplicas":1}}'
+assert_gpu_pending
+gpu_status_observed=0
+for i in $(seq 1 60); do
+    if k get idrc idr -o json | python3 -c '
+import json,sys
+o=json.load(sys.stdin)
+s=o["status"]
+assert s["observedGeneration"]==o["metadata"]["generation"]
+assert s["desiredGPUWorkers"]==1 and s["readyGPUWorkers"]==0
+assert any(c["type"]=="KubernetesReady" and c["status"]=="False" for c in s["conditions"])
+'; then gpu_status_observed=1; break; fi
+    sleep 2
+done
+[[ "$gpu_status_observed" -eq 1 ]]
+wait_active 2
+fourth="$(submit)"; [[ "$fourth" -gt "$third" ]]; wait_result "$fourth"
+k patch idrc idr --type=merge -p '{"spec":{"gpuWorkerReplicas":0}}'
+wait_gpu_deleted
+wait_ready 2
+echo 'PASS: GPU-unschedulable operator configuration preserved CPU progress'
 # Object deletion is delegated to the Kubernetes garbage collector; claim is retained.
 k delete idrc idr --wait --timeout=90s
-resources=(sts/idr-coordinator sts/idr-workers svc/idr-coordinator svc/idr-coordinator-peer svc/idr-workers)
+resources=(sts/idr-coordinator sts/idr-workers svc/idr-coordinator svc/idr-coordinator-peer svc/idr-workers sts/idr-gpu-workers svc/idr-gpu-workers)
 remaining=1
 for i in $(seq 1 60); do
     remaining=0

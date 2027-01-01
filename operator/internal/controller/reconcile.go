@@ -111,7 +111,7 @@ func replicaStatus(obj *unstructured.Unstructured, desired int64) (int64, bool) 
 	return ready, observed == obj.GetGeneration() && observed > 0 && ready == desired && current == desired && updated == desired
 }
 
-func (r *Reconciler) status(ctx context.Context, cr *unstructured.Unstructured, desired, workers int64, coordinator, ready bool, reason, message string) error {
+func (r *Reconciler) status(ctx context.Context, cr *unstructured.Unstructured, desired, workers, desiredGPU, gpuWorkers int64, coordinator, ready bool, reason, message string) error {
 	old, _, _ := unstructured.NestedMap(cr.Object, "status")
 	status := "False"
 	if ready {
@@ -129,6 +129,7 @@ func (r *Reconciler) status(ctx context.Context, cr *unstructured.Unstructured, 
 	}
 	next := map[string]interface{}{
 		"observedGeneration": cr.GetGeneration(), "desiredWorkers": desired, "readyWorkers": workers, "coordinatorReady": coordinator,
+		"desiredGPUWorkers": desiredGPU, "readyGPUWorkers": gpuWorkers,
 		"conditions": []interface{}{map[string]interface{}{
 			"type": "KubernetesReady", "status": status, "reason": reason, "message": message,
 			"observedGeneration": cr.GetGeneration(), "lastTransitionTime": transition,
@@ -160,7 +161,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, name string) (active bool, e
 	}
 	conf, err := readSpec(cr)
 	if err != nil {
-		_ = r.status(ctx, cr, 0, 0, false, false, "InvalidSpec", err.Error())
+		_ = r.status(ctx, cr, 0, 0, 0, 0, false, false, "InvalidSpec", err.Error())
 		return true, err
 	}
 	children, err := desired(cr, conf)
@@ -168,11 +169,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, name string) (active bool, e
 		return true, err
 	}
 	if err = r.preflight(ctx, cr, children); err != nil {
-		_ = r.status(ctx, cr, conf.replicas, 0, false, false, "ReconcileError", err.Error())
+		_ = r.status(ctx, cr, conf.replicas, 0, conf.gpuReplicas, 0, false, false, "ReconcileError", err.Error())
 		return true, err
 	}
 	fail := func(e error) (bool, error) {
-		_ = r.status(ctx, cr, conf.replicas, 0, false, false, "ReconcileError", e.Error())
+		_ = r.status(ctx, cr, conf.replicas, 0, conf.gpuReplicas, 0, false, false, "ReconcileError", e.Error())
 		return true, e
 	}
 	// Always reconcile Services first. Binding a worker pod template to the
@@ -193,14 +194,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, name string) (active bool, e
 	if serviceUID == "" {
 		return fail(fmt.Errorf("coordinator Service UID unavailable"))
 	}
-	var workers int64
-	var coordinatorReady, workersReady bool
+	var workers, gpuWorkers int64
+	var coordinatorReady, workersReady, gpuReady bool
 	for _, c := range children {
 		if c.resource != StatefulSets {
 			continue
 		}
 		isWorker := c.object.GetName() == name+"-workers"
-		if isWorker {
+		isGPU := c.object.GetName() == name+"-gpu-workers"
+		if isWorker || isGPU {
 			if e := unstructured.SetNestedField(c.object.Object, serviceUID, "spec", "template", "metadata", "annotations", ServiceAnnotation); e != nil {
 				return fail(e)
 			}
@@ -211,14 +213,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, name string) (active bool, e
 		}
 		if isWorker {
 			workers, workersReady = replicaStatus(live, conf.replicas)
+		} else if isGPU {
+			gpuWorkers, gpuReady = replicaStatus(live, conf.gpuReplicas)
 		} else {
 			_, coordinatorReady = replicaStatus(live, 1)
 		}
 	}
-	ready := coordinatorReady && workersReady
+	ready := coordinatorReady && workersReady && gpuReady
 	reason, message := "Reconciling", "Waiting for StatefulSet generations and replicas"
 	if ready {
 		reason, message = "ReplicasReady", "Kubernetes replicas ready; runtime worker registration is not checked"
 	}
-	return true, r.status(ctx, cr, conf.replicas, workers, coordinatorReady, ready, reason, message)
+	return true, r.status(ctx, cr, conf.replicas, workers, conf.gpuReplicas, gpuWorkers, coordinatorReady, ready, reason, message)
 }

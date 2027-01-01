@@ -1,4 +1,4 @@
-// Package controller reconciles a bounded, namespace-local CPU IDR cluster.
+// Package controller reconciles a bounded, namespace-local CPU/CUDA IDR cluster.
 package controller
 
 import (
@@ -41,8 +41,9 @@ var (
 var chart []byte
 
 type configuration struct {
-	replicas                  int64
+	replicas, gpuReplicas     int64
 	image, pullPolicy, secret string
+	gpuImage, gpuPullPolicy   string
 }
 
 func readSpec(cr *unstructured.Unstructured) (configuration, error) {
@@ -67,6 +68,24 @@ func readSpec(cr *unstructured.Unstructured) (configuration, error) {
 	conf.secret, ok, err = unstructured.NestedString(cr.Object, "spec", "existingSecret")
 	if err != nil || !ok || len(validation.IsDNS1123Subdomain(conf.secret)) > 0 {
 		return conf, fmt.Errorf("existingSecret must be a DNS subdomain")
+	}
+	conf.gpuReplicas, _, err = unstructured.NestedInt64(cr.Object, "spec", "gpuWorkerReplicas")
+	if err != nil || conf.gpuReplicas < 0 || conf.gpuReplicas > 32 {
+		return conf, fmt.Errorf("gpuWorkerReplicas must be an integer in 0..32")
+	}
+	conf.gpuImage, ok, err = unstructured.NestedString(cr.Object, "spec", "gpuImage")
+	if !ok {
+		conf.gpuImage = "idr-cuda:phase7c"
+	}
+	if err != nil || conf.gpuImage == "" || len(conf.gpuImage) > 512 || strings.IndexFunc(conf.gpuImage, unicode.IsSpace) != -1 {
+		return conf, fmt.Errorf("gpuImage must be a nonempty image reference without whitespace")
+	}
+	conf.gpuPullPolicy, ok, err = unstructured.NestedString(cr.Object, "spec", "gpuImagePullPolicy")
+	if !ok {
+		conf.gpuPullPolicy = "IfNotPresent"
+	}
+	if err != nil || (conf.gpuPullPolicy != "Always" && conf.gpuPullPolicy != "Never" && conf.gpuPullPolicy != "IfNotPresent") {
+		return conf, fmt.Errorf("invalid gpuImagePullPolicy")
 	}
 	return conf, nil
 }
@@ -112,6 +131,9 @@ func desired(cr *unstructured.Unstructured, conf configuration) ([]child, error)
 				return nil, fmt.Errorf("invalid generated chart container type")
 			}
 			container["image"], container["imagePullPolicy"] = conf.image, conf.pullPolicy
+			if obj.GetName() == cr.GetName()+"-gpu-workers" {
+				container["image"], container["imagePullPolicy"] = conf.gpuImage, conf.gpuPullPolicy
+			}
 			env, ok, err := unstructured.NestedSlice(container, "env")
 			if err != nil || !ok {
 				return nil, fmt.Errorf("invalid generated chart environment")
@@ -137,6 +159,10 @@ func desired(cr *unstructured.Unstructured, conf configuration) ([]child, error)
 			}
 			if obj.GetName() == cr.GetName()+"-workers" {
 				if err := unstructured.SetNestedField(obj.Object, conf.replicas, "spec", "replicas"); err != nil {
+					return nil, err
+				}
+			} else if obj.GetName() == cr.GetName()+"-gpu-workers" {
+				if err := unstructured.SetNestedField(obj.Object, conf.gpuReplicas, "spec", "replicas"); err != nil {
 					return nil, err
 				}
 			} else if obj.GetName() == cr.GetName()+"-coordinator" {
@@ -165,8 +191,8 @@ func desired(cr *unstructured.Unstructured, conf configuration) ([]child, error)
 			return nil, fmt.Errorf("unexpected generated kind %s", obj.GetKind())
 		}
 	}
-	if len(children) != 5 {
-		return nil, fmt.Errorf("expected three Services and two StatefulSets")
+	if len(children) != 7 {
+		return nil, fmt.Errorf("expected four Services and three StatefulSets")
 	}
 	return children, nil
 }

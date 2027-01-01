@@ -1,6 +1,7 @@
 # Intelligent Distributed Runtime (IDR)
 
 [![Research CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml/badge.svg?branch=research%2Fheterogeneous-runtime-v0.9)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/ci.yml?query=branch%3Aresearch%2Fheterogeneous-runtime-v0.9)
+[![Cloud-native CI](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/cloud-native.yml/badge.svg?branch=development%2Fcloud-native-ai-v1.0)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/workflows/cloud-native.yml?query=branch%3Adevelopment%2Fcloud-native-ai-v1.0)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/pavankumargp6/badge.svg)](https://hub.xerj.org/contributors/pavankumargp6)
 
 **Durable heterogeneous CPU–GPU runtime in C and CUDA for Linux.**
@@ -40,9 +41,9 @@ publication is claimed here.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
-## Cloud-native development — Phases 7A and 7B
+## Cloud-native development — Phases 7A–7C
 
-This experimental **v1.0 development branch** adds CPU-only Kubernetes
+This experimental **v1.0 development branch** adds Kubernetes
 packaging on top of the existing researched runtime. The v0.9 research
 tag, archived results, and main branch are not modified.
 
@@ -89,9 +90,42 @@ after coordinator replacement. Development version `1.0.0-dev.7b.1`
 bounds stalled persistent worker control-plane connect/send/receive calls
 in both dispatch modes (4 seconds per stalled syscall); focused fault
 fixtures reproduce the original non-progress and exercise recovery.
-All four CI gates must pass on the correction. Scaling and image changes
-are quiescent development operations; no GPU, AI inference, HA, or
-throughput improvement is claimed.
+The [corrected Phase 7B CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52959083677) passed all four jobs. Scaling and image changes
+remain quiescent development operations.
+
+### Phase 7C: NVIDIA GPU-aware Kubernetes worker pool
+
+- Separate optional GPU StatefulSet and headless Service; CPU worker IDs
+  1–32, GPU worker IDs 33–64. Default GPU replicas: zero.
+- One `nvidia.com/gpu` request and limit per GPU Pod, native CUDA 13.0
+  worker image, and fail-closed device probing before IDR registration.
+- Helm and the Go operator support 0–32 GPU replicas independently of
+  the CPU pool; CR status exposes desired and ready GPU worker counts.
+- Explicit CPU/CUDA executable allowlist and bounded 64 MiB per-worker
+  CUDA admission budget. No new scheduling or WAL algorithms.
+- Tests cover schema rejection, reconciliation, resource configuration,
+  scale-to-zero, missing-device rejection and native verified workloads.
+  CPU-only kind CI checks that a GPU Pod stays unscheduled when the
+  cluster lacks an NVIDIA device; physical Kubernetes allocation needs a
+  GPU-enabled cluster.
+
+Local CPU and Kubernetes API checks passed. On a physical Tesla T4
+(CUDA 13.0), the corrected Phase 7C loopback fixture passed all three
+native workload digest comparisons, and ten other native GPU gates
+passed on the original candidate. The legacy strict polling overlap
+gate failed three times; diagnostic replays observed overlap in 11/12
+and 10/12 bursts due to worker polling phases. A separate event-driven
+development gate ran the same matrix with the unchanged strict verifier
+and passed 12/12 overlapping bursts, 144 tasks and 4,704 records.
+This is one observed pass, not a guarantee of future overlap or a
+retroactive pass of the polling gate. A fully green GPU audit and live
+device-plugin cluster validation are not claimed. New cloud-native CI
+remains a publication check.
+
+[GPU deployment guide](docs/GPU_KUBERNETES.md) ·
+[Phase 7C validation ledger](docs/PHASE7C_VALIDATION.md). This is a GPU
+execution foundation for AI infrastructure, not a model-serving system,
+GPU autoscaler, isolation guarantee, or performance claim.
 
 ## What IDR demonstrates
 

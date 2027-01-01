@@ -47,3 +47,18 @@ spec:
   selector:
     {{- include "idr.labels" . | nindent 4 }}
     app.kubernetes.io/component: worker
+---
+# Governing Service for stable worker identity only; workers listen on
+# no ports. IDR's worker connections are outbound.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "idr.name" . }}-gpu-workers
+  labels:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gpu-worker
+spec:
+  clusterIP: None
+  selector:
+    {{- include "idr.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gpu-worker

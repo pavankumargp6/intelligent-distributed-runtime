@@ -1,8 +1,8 @@
 # Phase 7B — Namespace-scoped Kubernetes operator
 
-**Experimental CPU-only development.** This Go controller adds a Kubernetes
+**Experimental development; CPU-only by default.** This Go controller adds a Kubernetes
 control plane around the existing C runtime; it does not replace IDR's
-scheduler, change WAL/recovery semantics, add CUDA support to the image, or
+scheduler, change WAL/recovery semantics, alter the native CUDA algorithms, or
 alter any archived research evidence. The previously published v0.9
 research tag is frozen. The initial operator change retained native
 version `1.0.0-dev.7a`; a subsequent transport recovery correction bumps
@@ -15,9 +15,11 @@ reproduction; the control-plane implementation is unchanged.
 ```mermaid
 flowchart TD
     CR[IDRCluster custom resource] -->|watch and rate-limited queue| OP[Go operator]
-    OP -->|create or reconcile owned resources| S[3 Services]
+    OP -->|create or reconcile owned resources| S[4 Services]
     OP --> CS[1 coordinator StatefulSet]
-    OP --> WS[1–32 worker replicas in StatefulSet]
+    OP --> WS[1–32 CPU worker replicas in StatefulSet]
+    OP --> GS[0–32 GPU worker replicas in StatefulSet]
+    GS -->|authenticated IDR TCP protocol| S
     CS --> PVC[(Retained WAL PVC)]
     WS -->|authenticated IDR TCP protocol| S
     S --> CS
@@ -26,7 +28,9 @@ flowchart TD
 
 The v1alpha1 API is `runtime.pavankumargp6.github.io`. Its namespaced
 `IDRCluster` object declares the CPU runtime image, image pull policy,
-1–32 workers, and an existing Secret name. Default worker count is two.
+1–32 workers, and an existing Secret name. Default CPU worker count is two. Phase 7C adds optional
+`gpuWorkerReplicas` (0–32, default zero), `gpuImage` and
+`gpuImagePullPolicy`; see [GPU deployment](GPU_KUBERNETES.md).
 The Secret reference is immutable. The default coordinator is always one
 replica with a 1 GiB RWO claim and the cluster's default StorageClass.
 Multiple cluster names are supported in the same watched namespace, but
@@ -35,7 +39,7 @@ this is a trusted-development model, not multi-tenant isolation.
 The operator watches CR events using client-go's dynamic informer and a
 single rate-limited queue. Live reconciliation retries errors and requeues
 healthy resources every five seconds to check owned children. It creates
-three Services and two StatefulSets from an embedded default Helm render.
+four Services and three StatefulSets from an embedded default Helm render.
 The chart parity test detects drift between the generated asset and Helm.
 The operator sets ownership, image/Secret references, replicas, explicit
 claim retention, and the coordinator Service UID rollout marker; it uses
@@ -58,12 +62,14 @@ operator updates the worker Pod template annotation to roll workers and
 resolve the new IPv4 Service address at startup. Only operate on quiescent
 workloads: the controller does not implement application-aware draining,
 zero-downtime image upgrades, or safe in-flight scale-down. It deliberately
-does not manage HA, leader election, GPUs, NFD or device plugins yet.
+does not install NVIDIA drivers, device plugins, NFD, HA or leader
+election. Phase 7C requests a device-plugin-advertised GPU resource for
+each GPU worker, rather than managing the devices themselves.
 
 ### Status semantics
 
 `status.observedGeneration`, `desiredWorkers`, `readyWorkers`,
-`coordinatorReady`, and `KubernetesReady` report the controller's observation
+`desiredGPUWorkers`, `readyGPUWorkers`, `coordinatorReady`, and `KubernetesReady` report the controller's observation
 of StatefulSet generations and ready/current/updated replica counts. The
 condition is **not** a native IDR worker-registration or numerical
 correctness assertion. Check actual worker registration with
@@ -91,7 +97,9 @@ The Phase 7B test layers are deliberately distinct:
   gate: real containers and registered workers, verified numerical digest,
   quiescent scaling, drift repair, operator restart, Service recreation,
   worker rollout, coordinator StatefulSet recreation with retained result
-  and PVC, and owner garbage collection. It uses an independent disposable
+  and PVC, and owner garbage collection. Phase 7C adds a CPU-only GPU
+  unschedulability and scale-to-zero check; the exact Phase 7C CI run
+  is required before reporting a live-cluster pass. It uses an independent disposable
   kind cluster, isolated KUBECONFIG and temporary images. Native Phase 7A
   smoke and full regression jobs remain required in cloud-native CI.
   Do not claim this gate passed until the exact workflow run succeeds.

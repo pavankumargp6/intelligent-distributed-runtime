@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+# Worker-only image. Host driver and Kubernetes device plugin are external.
+# CUDA 13.0 matches the prior T4 research toolchain. SM75 SASS + PTX.
+ARG CUDA_DEVEL_IMAGE=nvidia/cuda:13.0.0-devel-ubuntu24.04
+ARG CUDA_RUNTIME_IMAGE=nvidia/cuda:13.0.0-runtime-ubuntu24.04
+FROM ${CUDA_DEVEL_IMAGE} AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Makefile VERSION ./
+COPY src ./src
+COPY tests ./tests
+COPY research/workloads ./research/workloads
+ARG CUDA_ARCH="-gencode arch=compute_75,code=sm_75 -gencode arch=compute_75,code=compute_75"
+RUN make -j2 all workloads-cuda CUDA_ARCH="$CUDA_ARCH"
+
+FROM ${CUDA_RUNTIME_IMAGE}
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --home /tmp --shell /usr/sbin/nologin idr
+COPY --from=build /src/build/worker_agent /usr/local/bin/worker_agent
+COPY --from=build /src/build/idr-workload-cuda /usr/local/bin/idr-workload-cuda
+COPY packaging/kubernetes/worker-entrypoint.sh /usr/local/bin/idr-k8s-worker
+RUN chmod 0755 /usr/local/bin/idr-k8s-worker
+USER 10001:10001
+WORKDIR /tmp
+ENV IDR_K8S_WORKER_POOL=cuda \
+    IDR_CUDA_WORKLOAD_BINARY=/usr/local/bin/idr-workload-cuda \
+    IDR_CUDA_MEMORY_BUDGET_BYTES=67108864 \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility
+ENTRYPOINT ["/usr/local/bin/idr-k8s-worker"]

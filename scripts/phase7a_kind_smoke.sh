@@ -220,4 +220,14 @@ second="$(submit_task)"
 [[ "$second" -gt "$first" ]]
 wait_result "$second"
 echo "PASS: retained result, stable PVC and Service, monotonic task ID, new task after restart"
+source scripts/phase7c_gpu_pending.sh
+helm upgrade idr "$chart" -n "$namespace" \
+    --set-string "image.tag=${image#*:}" --set image.pullPolicy=Never --set gpuWorker.replicas=1
+assert_gpu_pending
+wait_workers
+third="$(submit_task)"; [[ "$third" -gt "$second" ]]; wait_result "$third"
+helm upgrade idr "$chart" -n "$namespace" \
+    --set-string "image.tag=${image#*:}" --set image.pullPolicy=Never --set gpuWorker.replicas=0
+wait_gpu_deleted
+echo "PASS: Helm unschedulable GPU pool did not block CPU progress"
 echo "PASS: Phase 7A CPU-only Kubernetes smoke"

@@ -43,6 +43,8 @@ spec:
               value: {{ printf "%s-coordinator" (include "idr.name" .) | quote }}
             - {name: IDR_COORDINATOR_PORT, value: "5001"}
             - {name: IDR_INSECURE, value: "0"}
+            - {name: IDR_K8S_WORKER_POOL, value: "cpu"}
+            - {name: NVIDIA_VISIBLE_DEVICES, value: "void"}
             - {name: IDR_CPU_WORKLOAD_BINARY, value: "/usr/local/bin/idr-workload"}
             - {name: IDR_AGENT_INTERVAL_SECONDS, value: "1"}
           resources:

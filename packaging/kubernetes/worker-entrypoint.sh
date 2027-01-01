@@ -18,7 +18,13 @@ if [ "${#ordinal}" -gt 2 ] || [ "$ordinal" -ge 32 ]; then
     echo "worker ordinal must be in 0..31" >&2
     exit 2
 fi
-worker_id=$((ordinal + 1))
+# Stable disjoint identity ranges, even when either pool scales.
+# Unset preserves the Phase 7A/B CPU behavior.
+case "${IDR_K8S_WORKER_POOL:-cpu}" in
+    cpu) worker_id=$((ordinal + 1)) ;;
+    cuda) worker_id=$((ordinal + 33)) ;;
+    *) echo "invalid worker pool (expected cpu or cuda)" >&2; exit 2 ;;
+esac
 
 # ClusterIP stays stable across coordinator Pod replacement. Resolve at
 # startup only; service deletion/recreation requires worker replacement.

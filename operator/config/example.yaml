@@ -6,4 +6,5 @@ spec:
   image: idr:phase7b
   imagePullPolicy: Never
   workerReplicas: 2
+  gpuWorkerReplicas: 0
   existingSecret: idr-auth

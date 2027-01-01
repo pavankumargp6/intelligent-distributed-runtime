@@ -138,7 +138,11 @@ func TestReconcileRealAPI(t *testing.T) {
 	if condition("alpha")["status"] != "False" {
 		t.Fatal("no kubelets should be Ready")
 	}
-	children, err := desired(a, configuration{replicas: 2, image: "idr:custom", pullPolicy: "Never", secret: "custom-auth"})
+	conf, err := readSpec(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	children, err := desired(a, conf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +200,7 @@ func TestReconcileRealAPI(t *testing.T) {
 	for _, row := range []struct {
 		name string
 		n    int64
-	}{{"alpha-coordinator", 1}, {"alpha-workers", 3}} {
+	}{{"alpha-coordinator", 1}, {"alpha-workers", 3}, {"alpha-gpu-workers", 0}} {
 		o := get(sts, row.name)
 		_ = unstructured.SetNestedMap(o.Object, map[string]interface{}{"observedGeneration": o.GetGeneration(), "replicas": row.n, "readyReplicas": row.n, "currentReplicas": row.n, "updatedReplicas": row.n}, "status")
 		if _, e := sts.UpdateStatus(ctx, o, metav1.UpdateOptions{}); e != nil {
@@ -208,6 +212,50 @@ func TestReconcileRealAPI(t *testing.T) {
 		t.Fatal(condition("alpha"))
 	}
 	t.Log("PASS: status checks observed generations and replica readiness (synthetic status fixture)")
+
+	// Real admission and reconciliation of NVIDIA extended resources. No
+	// device plugin or kubelet: zero ready GPU pods must keep Ready false.
+	for _, n := range []int64{-1, 33} {
+		bad := get(crs, "alpha")
+		_ = unstructured.SetNestedField(bad.Object, n, "spec", "gpuWorkerReplicas")
+		if _, e := crs.Update(ctx, bad, metav1.UpdateOptions{}); !apierrors.IsInvalid(e) {
+			t.Fatalf("accepted invalid GPU replica count %d: %v", n, e)
+		}
+	}
+	update(crs, get(crs, "alpha"), []string{"spec", "gpuWorkerReplicas"}, int64(1))
+	update(crs, get(crs, "alpha"), []string{"spec", "gpuImage"}, "example/cuda:phase7c")
+	reconcile("alpha")
+	gpu := get(sts, "alpha-gpu-workers")
+	gpuCount, _, _ := unstructured.NestedInt64(gpu.Object, "spec", "replicas")
+	containers, _, _ := unstructured.NestedSlice(gpu.Object, "spec", "template", "spec", "containers")
+	gc := containers[0].(map[string]interface{})
+	for _, mode := range []string{"requests", "limits"} {
+		quantity, _, _ := unstructured.NestedString(gc, "resources", mode, "nvidia.com/gpu")
+		if quantity != "1" {
+			t.Fatal(gc)
+		}
+	}
+	crStatus := get(crs, "alpha")
+	desiredGPU, _, _ := unstructured.NestedInt64(crStatus.Object, "status", "desiredGPUWorkers")
+	readyGPU, _, _ := unstructured.NestedInt64(crStatus.Object, "status", "readyGPUWorkers")
+	if gpuCount != 1 || gc["image"] != "example/cuda:phase7c" || desiredGPU != 1 || readyGPU != 0 || condition("alpha")["status"] != "False" {
+		t.Fatal(gpu.Object, crStatus.Object)
+	}
+	update(sts, gpu, []string{"spec", "replicas"}, int64(0))
+	reconcile("alpha")
+	gpuCount, _, _ = unstructured.NestedInt64(get(sts, "alpha-gpu-workers").Object, "spec", "replicas")
+	if gpuCount != 1 {
+		t.Fatal("GPU replica drift not repaired")
+	}
+	// Scale back to zero; object remains owned, no orphan GPU deployment.
+	update(crs, get(crs, "alpha"), []string{"spec", "gpuWorkerReplicas"}, int64(0))
+	reconcile("alpha")
+	gpu = get(sts, "alpha-gpu-workers")
+	gpuCount, _, _ = unstructured.NestedInt64(gpu.Object, "spec", "replicas")
+	if gpuCount != 0 {
+		t.Fatal("GPU scale-down not applied")
+	}
+	t.Log("PASS: real API GPU replica validation, extended resources, pending readiness, drift repair and scale-to-zero")
 
 	// If Service identity changes, the worker template must roll and resolve
 	// the new DNS address. A replaced Service must have a new UID.
@@ -225,7 +273,11 @@ func TestReconcileRealAPI(t *testing.T) {
 	if ann != string(replacement.GetUID()) {
 		t.Fatal("worker rollout marker not changed", ann)
 	}
-	t.Log("PASS: Service recreation changes worker rollout marker")
+	gpuAnn, _, _ := unstructured.NestedString(get(sts, "alpha-gpu-workers").Object, "spec", "template", "metadata", "annotations", ServiceAnnotation)
+	if gpuAnn != string(replacement.GetUID()) {
+		t.Fatal("GPU Service marker not changed")
+	}
+	t.Log("PASS: Service recreation changes both worker rollout markers")
 
 	// Existing durable data for this exact UID is safe to retain after an
 	// owned StatefulSet is deleted. A foreign or stale UID is not.
