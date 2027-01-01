@@ -1,0 +1,279 @@
+"""Loopback-only HTTP prototype. One resident model, bounded queue and batch."""
+import argparse
+import concurrent.futures
+import http.server
+import json
+import math
+import os
+import queue
+import select
+import subprocess
+import threading
+import time
+
+INPUTS, OUTPUTS, MAX_BATCH = 32, 8, 32
+ARENA_BYTES = 23840
+MAX_BODY = 4096
+ENGINE_TIMEOUT = 10
+
+
+def validate_input(values):
+    if not isinstance(values, list) or len(values) != INPUTS:
+        raise ValueError("expected 32 features")
+    for value in values:
+        if type(value) not in (int, float) or not -16 <= value <= 16:
+            raise ValueError("features must be finite numbers within [-16,16]")
+    return [float(v) for v in values]
+
+
+class Engine:
+    def __init__(self, binary, backend, budget):
+        self.process = subprocess.Popen([str(binary), backend, str(budget)],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        bufsize=0)
+        self.rx = bytearray()
+        os.set_blocking(self.process.stdin.fileno(), False)
+        os.set_blocking(self.process.stdout.fileno(), False)
+        try:
+            if self._read(time.monotonic() + ENGINE_TIMEOUT) != f"READY {backend} {ARENA_BYTES}":
+                raise RuntimeError("unexpected engine identity")
+        except BaseException:
+            self.close()
+            raise
+
+    def _read(self, deadline):
+        fd = self.process.stdout.fileno()
+        while b"\n" not in self.rx:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([fd], [], [], remaining)[0]:
+                raise TimeoutError("engine read timeout")
+            block = os.read(fd, 4096)
+            if not block:
+                raise RuntimeError("engine closed")
+            self.rx.extend(block)
+            if len(self.rx) > 32768:
+                raise RuntimeError("oversized engine reply")
+        line, _, rest = self.rx.partition(b"\n")
+        self.rx = bytearray(rest)
+        return line.decode("ascii")
+
+    def exchange(self, line):
+        raw = memoryview((line + "\n").encode("ascii"))
+        fd = self.process.stdin.fileno()
+        deadline = time.monotonic() + ENGINE_TIMEOUT
+        while raw:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not select.select([], [fd], [], remaining)[1]:
+                raise TimeoutError("engine write timeout")
+            raw = raw[os.write(fd, raw):]
+        return self._read(deadline)
+
+    def load(self, seed):
+        if self.exchange(f"LOAD {seed}") != f"OK {seed}":
+            raise RuntimeError("model load rejected")
+
+    def run(self, rows):
+        reply = self.exchange("RUN " + str(len(rows)) + " " +
+                              " ".join(format(v, ".9g") for row in rows for v in row)).split()
+        if reply[:2] != ["OK", str(len(rows))] or len(reply) != 2 + len(rows) * OUTPUTS:
+            raise RuntimeError("invalid inference response")
+        values = list(map(float, reply[2:]))
+        if not all(map(math.isfinite, values)):
+            raise RuntimeError("nonfinite inference response")
+        return [values[i:i + OUTPUTS] for i in range(0, len(values), OUTPUTS)]
+
+    def close(self):
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait(timeout=5)
+        self.process.stdin.close()
+        self.process.stdout.close()
+
+
+class Batcher:
+    def __init__(self, engine, seed, capacity=64, max_batch=8, wait_ms=5):
+        if not 1 <= capacity <= 256 or not 1 <= max_batch <= MAX_BATCH or not 0 <= wait_ms <= 50:
+            raise ValueError("invalid limits")
+        self.engine = engine
+        self.seed = seed
+        self.capacity = capacity
+        self.max_batch = max_batch
+        self.wait = wait_ms / 1000
+        self.pending = queue.Queue(capacity)
+        self.lock = threading.Lock()
+        self.closed = False
+        self.failed = False
+        self.stop = threading.Event()
+        self.stats = {"requests": 0, "batches": 0, "max_batch": 0, "rejected": 0}
+        self.thread = threading.Thread(target=self._run, name="inference-batcher")
+        self.thread.start()
+
+    def submit(self, values):
+        row = validate_input(values)
+        future = concurrent.futures.Future()
+        with self.lock:
+            if self.closed or self.failed:
+                raise RuntimeError("service unavailable")
+            try:
+                self.pending.put_nowait((row, future))
+            except queue.Full:
+                self.stats["rejected"] += 1
+                raise
+        return future
+
+    def snapshot(self):
+        with self.lock:
+            return {**self.stats, "ready": not (self.closed or self.failed),
+                    "pending": self.pending.qsize(), "model_seed": self.seed}
+
+    def _run(self):
+        while not self.stop.is_set() or not self.pending.empty():
+            try:
+                first = self.pending.get(timeout=0.05)
+            except queue.Empty:
+                continue
+            batch = [first]
+            deadline = time.monotonic() + self.wait
+            while len(batch) < self.max_batch:
+                try:
+                    batch.append(self.pending.get(timeout=max(0, deadline - time.monotonic())))
+                except queue.Empty:
+                    break
+            try:
+                results = self.engine.run([row for row, _ in batch])
+                if len(results) != len(batch):
+                    raise RuntimeError("engine result count mismatch")
+            except Exception as exc:
+                with self.lock:
+                    self.failed = True
+                for _, future in batch:
+                    future.set_exception(exc)
+                while True:
+                    try:
+                        _, future = self.pending.get_nowait()
+                    except queue.Empty:
+                        break
+                    future.set_exception(RuntimeError("service unavailable"))
+                return
+            with self.lock:
+                self.stats["requests"] += len(batch)
+                self.stats["batches"] += 1
+                self.stats["max_batch"] = max(self.stats["max_batch"], len(batch))
+            for (_, future), result in zip(batch, results):
+                future.set_result({"logits": result, "model_seed": self.seed,
+                                   "batch_size": len(batch)})
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            self.stop.set()
+        self.thread.join()
+        self.engine.close()
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = False
+    request_queue_size = 64
+
+    def __init__(self, address, batcher):
+        self.batcher = batcher
+        self.slots = threading.BoundedSemaphore(64)
+        super().__init__(address, Handler)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def setup(self):
+        self.request.settimeout(5)
+        super().setup()
+
+    def respond(self, status, obj):
+        data = json.dumps(obj, allow_nan=False, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == "/health":
+            status = self.server.batcher.snapshot()
+            self.respond(200 if status["ready"] else 503, status)
+        else:
+            self.respond(404, {"error": "not found"})
+
+    def do_POST(self):
+        if self.path != "/infer":
+            self.respond(404, {"error": "not found"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get("Transfer-Encoding") or not 1 <= length <= MAX_BODY:
+                raise ValueError("invalid body size")
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict) or set(payload) != {"features"}:
+                raise ValueError("expected features")
+            future = self.server.batcher.submit(payload["features"])
+        except (ValueError, TypeError, OverflowError, RecursionError):
+            self.respond(400, {"error": "invalid request"})
+            return
+        except queue.Full:
+            self.respond(429, {"error": "queue full"})
+            return
+        except (RuntimeError, OSError):
+            self.respond(503, {"error": "service unavailable"})
+            return
+        try:
+            result = future.result(timeout=15)
+        except Exception:
+            self.respond(503, {"error": "inference failed"})
+            return
+        self.respond(200, result)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", default="build/idr-inference")
+    parser.add_argument("--backend", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--budget", type=int, default=ARENA_BYTES)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--port", type=int, default=8081)
+    parser.add_argument("--capacity", type=int, default=64)
+    parser.add_argument("--max-batch", type=int, default=8)
+    parser.add_argument("--wait-ms", type=int, default=5)
+    args = parser.parse_args()
+    engine = Engine(args.binary, args.backend, args.budget)
+    try:
+        engine.load(args.seed)
+        batcher = Batcher(engine, args.seed, args.capacity, args.max_batch, args.wait_ms)
+    except BaseException:
+        engine.close()
+        raise
+    try:
+        with Server(("127.0.0.1", args.port), batcher) as server:
+            print(f"READY HTTP 127.0.0.1:{server.server_port} backend={args.backend}", flush=True)
+            server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        batcher.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+# Separate development inference appliance, not an IDR task worker.
+ARG CPU_IMAGE=ubuntu:24.04
+ARG CUDA_DEVEL_IMAGE=nvidia/cuda:13.0.0-devel-ubuntu24.04
+ARG CUDA_RUNTIME_IMAGE=nvidia/cuda:13.0.0-runtime-ubuntu24.04
+
+FROM ${CPU_IMAGE} AS cpu-build
+RUN apt-get update && apt-get install -y --no-install-recommends g++ make && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Makefile VERSION ./
+COPY inference ./inference
+RUN make inference
+
+FROM ${CUDA_DEVEL_IMAGE} AS cuda-build
+RUN apt-get update && apt-get install -y --no-install-recommends g++ make && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Makefile VERSION ./
+COPY inference ./inference
+RUN make inference-cuda CUDA_ARCH="-gencode arch=compute_75,code=sm_75 -gencode arch=compute_75,code=compute_75"
+
+FROM ${CPU_IMAGE} AS cpu
+RUN apt-get update && apt-get install -y --no-install-recommends python3 libstdc++6 && rm -rf /var/lib/apt/lists/*
+COPY --from=cpu-build /src/build/idr-inference /usr/local/bin/idr-inference
+COPY inference/service.py /app/service.py
+WORKDIR /app
+USER 10001:10001
+ENTRYPOINT ["python3", "/app/service.py", "--binary", "/usr/local/bin/idr-inference", "--backend", "cpu"]
+
+FROM ${CUDA_RUNTIME_IMAGE} AS cuda
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+COPY --from=cuda-build /src/build/idr-inference-cuda /usr/local/bin/idr-inference
+COPY inference/service.py /app/service.py
+WORKDIR /app
+USER 10001:10001
+ENTRYPOINT ["python3", "/app/service.py", "--binary", "/usr/local/bin/idr-inference", "--backend", "cuda"]

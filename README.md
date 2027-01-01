@@ -41,7 +41,7 @@ publication is claimed here.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
-## Cloud-native development — Phases 7A–7C
+## Cloud-native development — Phases 7A–7D
 
 This experimental **v1.0 development branch** adds Kubernetes
 packaging on top of the existing researched runtime. The v0.9 research
@@ -119,13 +119,43 @@ development gate ran the same matrix with the unchanged strict verifier
 and passed 12/12 overlapping bursts, 144 tasks and 4,704 records.
 This is one observed pass, not a guarantee of future overlap or a
 retroactive pass of the polling gate. A fully green GPU audit and live
-device-plugin cluster validation are not claimed. New cloud-native CI
-remains a publication check.
+device-plugin cluster validation are not claimed. The [published Phase 7C
+cloud-native CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53132337935) passed all five jobs.
 
 [GPU deployment guide](docs/GPU_KUBERNETES.md) ·
 [Phase 7C validation ledger](docs/PHASE7C_VALIDATION.md). This is a GPU
 execution foundation for AI infrastructure, not a model-serving system,
 GPU autoscaler, isolation guarantee, or performance claim.
+
+### Phase 7D: native AI inference foundation
+
+- Separate persistent FP32 MLP engine (32 → 64 → 8), deterministic
+  fixture weights, CPU and native CUDA backends, explicit load/unload.
+- Bounded CUDA arena admission (23,840 bytes), resident model weights,
+  dynamic request batching, loopback-only HTTP, and overload/error handling.
+- Independent numerical reference, invalid input, model lifecycle,
+  exact memory-budget, batching and fault tests; CPU and CUDA image targets.
+- [Inference architecture and reproduction](docs/INFERENCE.md) ·
+  [Phase 7D validation ledger](docs/PHASE7D_VALIDATION.md).
+
+The focused inference suite passed six tests locally with the CPU backend
+and six tests each on a Colab CPU and a physical NVIDIA Tesla T4
+(CUDA 13.0). Both backends matched an independent numerical reference
+over 129 rows and verified bounded batching and HTTP results.
+The physical CUDA test refused an undersized arena and accepted exact
+fit. These are bounded feasibility tests; CPU median RPC latency was
+lower at all measured batch sizes in the single exploratory Colab run.
+The clean local regression, research replay, operator API-server and
+sanitizer checks also passed. A fresh physical audit passed 12 of 13
+inherited CUDA gates, including the unchanged strict event-driven
+adaptive replay (12/12 overlapping bursts, 144 tasks, 4,704 records).
+The historical polling-overlap gate still failed; it is retained in
+the validation ledger. The new image-build gates await Phase 7D branch
+CI; live Kubernetes GPU allocation has not been exercised.
+
+This is a small generated-weight model serving prototype, not a trained
+model, a production inference server, or a durable scheduler integration.
+It does not change existing research algorithms or evidence.
 
 ## What IDR demonstrates
 

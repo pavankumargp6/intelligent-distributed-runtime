@@ -1,4 +1,4 @@
-name: Cloud-native Phase 7A–7C
+name: Cloud-native Phase 7A–7D
 
 on:
   push:
@@ -27,6 +27,9 @@ jobs:
         run: |
           make test-phase7c-cpu
           python3 tests/phase7a_local_smoke.py
+          make test-phase7d-cpu
+      - name: Compile separate CPU inference image
+        run: docker build -f packaging/Dockerfile.inference --target cpu -t idr-inference:cpu .
 
   kind:
     name: CPU Docker, Helm, kind deployment and recovery
@@ -99,3 +102,14 @@ jobs:
           printf '%s\n' "$output"
           test "$rc" -eq 3
           grep -q "CUDA unavailable:" <<< "$output"
+      - name: Compile separate CUDA inference image (no GPU)
+        run: |
+          docker build -f packaging/Dockerfile.inference --target cuda -t idr-inference:cuda .
+          printf 'LOAD 42\nQUIT\n' | docker run --rm -i --entrypoint /usr/local/bin/idr-inference idr-inference:cuda cpu 23840
+          set +e
+          output="$(docker run --rm -e NVIDIA_VISIBLE_DEVICES=void --entrypoint /usr/local/bin/idr-inference idr-inference:cuda cuda 23840 2>&1)"
+          rc=$?
+          set -e
+          printf '%s\n' "$output"
+          test "$rc" -eq 3
+          grep -q 'inference engine failed:' <<< "$output"

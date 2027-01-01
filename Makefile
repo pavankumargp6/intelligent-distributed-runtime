@@ -729,3 +729,21 @@ test-phase7c-native: all workloads workloads-cuda
 .PHONY: test-phase7c-event-adaptive-native
 test-phase7c-event-adaptive-native: all workloads workloads-cuda
 	python3 tests/phase7c_event_adaptive_native.py --build $(BUILD) --output "$$(mktemp -d)/native-event"
+
+# Phase 7D: isolated, bounded FP32 model-inference prototype.
+.PHONY: inference inference-cuda test-phase7d-cpu test-phase7d-native
+inference: $(BUILD)/idr-inference
+$(BUILD)/idr-inference: inference/engine.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) -std=c++14 -O3 -Wall -Wextra -Werror $< -o $@
+
+inference-cuda: $(BUILD)/idr-inference-cuda
+$(BUILD)/idr-inference-cuda: inference/engine.cpp
+	@mkdir -p $(BUILD)
+	$(NVCC) -x cu -std=c++14 -O3 $(CUDA_ARCH) -DIDR_INFERENCE_CUDA $< -o $@
+
+test-phase7d-cpu: inference
+	python3 inference/test_inference.py --binary $(BUILD)/idr-inference --backend cpu
+
+test-phase7d-native: inference inference-cuda
+	python3 inference/test_inference.py --binary $(BUILD)/idr-inference-cuda --backend cuda
