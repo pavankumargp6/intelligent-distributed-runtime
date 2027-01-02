@@ -145,6 +145,8 @@ class InferenceTests(unittest.TestCase):
                 if not self.release.wait(5):
                     raise TimeoutError("test release")
                 raise RuntimeError("injected failure")
+            def alive(self):
+                return True
             def close(self):
                 self.release.set()
         fake = Failing()

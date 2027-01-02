@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "idr-inference.name" . }}
+  labels:
+    {{- include "idr-inference.selector" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 120
+  minReadySeconds: 2
+  strategy:
+    {{- if eq .Values.backend "cuda" }}
+    type: Recreate
+    {{- else }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+    {{- end }}
+  selector:
+    matchLabels:
+      {{- include "idr-inference.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "idr-inference.selector" . | nindent 8 }}
+      annotations:
+        idr.example/model-sha256: {{ .Values.checkpoint.sha256 | quote }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: inference
+          image: {{ .Values.image.reference | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python3", "/app/service.py"]
+          args:
+            - --binary
+            - /usr/local/bin/idr-inference
+            - --backend
+            - {{ .Values.backend | quote }}
+            - --checkpoint
+            - /model/model.idr
+            - --checkpoint-sha256
+            - {{ .Values.checkpoint.sha256 | quote }}
+            - --listen-address
+            - "0.0.0.0"
+            - --port
+            - "8081"
+            - --budget
+            - {{ .Values.limits.gpuBudgetBytes | quote }}
+            - --capacity
+            - {{ .Values.limits.capacity | quote }}
+            - --max-batch
+            - {{ .Values.limits.maxBatch | quote }}
+            - --wait-ms
+            - {{ .Values.limits.waitMs | quote }}
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: CUDA_CACHE_DISABLE
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 8081
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 20
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: {{ .Values.resources.requests.cpu | quote }}
+              memory: {{ .Values.resources.requests.memory | quote }}
+              {{- if eq .Values.backend "cuda" }}
+              nvidia.com/gpu: "1"
+              {{- end }}
+            limits:
+              cpu: {{ .Values.resources.limits.cpu | quote }}
+              memory: {{ .Values.resources.limits.memory | quote }}
+              {{- if eq .Values.backend "cuda" }}
+              nvidia.com/gpu: "1"
+              {{- end }}
+          volumeMounts:
+            - name: model
+              mountPath: /model
+              readOnly: true
+      volumes:
+        - name: model
+          configMap:
+            name: {{ .Values.checkpoint.configMap | quote }}
+            optional: false
+            items:
+              - key: model.idr
+                path: model.idr

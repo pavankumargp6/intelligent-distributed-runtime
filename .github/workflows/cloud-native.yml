@@ -1,4 +1,4 @@
-name: Cloud-native Phase 7A–7E
+name: Cloud-native Phase 7A–7F
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
         run: |
           make test-phase7c-cpu
           python3 tests/phase7a_local_smoke.py
-          make test-phase7d-cpu test-phase7e-cpu
+          make test-phase7d-cpu test-phase7e-cpu test-phase7f-cpu
       - name: Compile separate CPU inference image
         run: docker build -f packaging/Dockerfile.inference --target cpu -t idr-inference:cpu .
 
@@ -113,3 +113,19 @@ jobs:
           printf '%s\n' "$output"
           test "$rc" -eq 3
           grep -q 'inference engine failed:' <<< "$output"
+
+  inference-kind:
+    name: Checkpoint-pinned inference Helm and kind lifecycle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate chart schema and rendered contracts
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+          python3 tests/test_phase7f_chart.py
+      - name: Exercise real CPU deployment, rollback and GPU scheduling
+        run: bash scripts/phase7f_kind_smoke.sh

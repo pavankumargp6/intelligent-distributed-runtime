@@ -41,7 +41,7 @@ publication is claimed here.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
-## Cloud-native development — Phases 7A–7E
+## Cloud-native development — Phases 7A–7F
 
 This experimental **v1.0 development branch** adds Kubernetes
 packaging on top of the existing researched runtime. The v0.9 research
@@ -182,10 +182,36 @@ The unchanged inherited physical audit passed 13/13 native gates.
 Both strict adaptive polling and event-driven replays passed in this
 run; prior polling failures remain documented and repeatability is not
 established.
-The CPU/CUDA image builds and kind lifecycle jobs are required in
-cloud-native CI; no fresh candidate CI or live GPU Kubernetes allocation
-is claimed by this ledger. The prototype is not a trained-model or
+The [published Phase 7E cloud-native CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53183705914)
+passed all five jobs, including image builds and kind lifecycle tests.
+Live GPU Kubernetes allocation has not been tested. The prototype is not a trained-model or
 production serving benchmark and does not alter the frozen v0.9 study.
+
+### Phase 7F: Kubernetes-native checkpoint-pinned inference
+
+- Separate inference Helm chart: internal ClusterIP, restricted non-root
+  Pods, immutable versioned checkpoint ConfigMaps, explicit SHA-256
+  verification, health/readiness/liveness probes, CPU and CUDA resources.
+- CPU rolling updates retain prior ready replicas on invalid checkpoint
+  startup when resources permit; CUDA uses Recreate and accepts downtime
+  rather than requiring an extra GPU. Clients verify the returned digest.
+- Fail-closed nonloopback binding, idle native engine death detection,
+  and SIGTERM admission shutdown with queued-request rejection.
+- [Deployment and rollback guide](docs/INFERENCE_KUBERNETES.md) ·
+  [Phase 7F validation ledger](docs/PHASE7F_VALIDATION.md).
+
+The focused inference suites passed 17/17 locally (also 17/17 under
+combined ASan/UBSan, leak detection disabled), 17/17 on Colab CPU and
+17/17 on physical Tesla T4 (CUDA 13.0). All six Helm tests passed;
+a real Kubernetes 1.32 API server accepted both chart variants and
+restricted Pod specifications, and rejected mutation of an immutable
+checkpoint. Full inherited CPU regressions and frozen research replay
+passed. The new sixth CI job is required to exercise actual CPU kind
+rollout/rollback/recovery and the GPU scheduling negative control.
+No fresh all-scheduler CUDA audit, physical GPU Kubernetes execution,
+production model quality, or performance improvement is claimed.
+The service is unauthenticated and internal-only; network policy
+depends on CNI enforcement. The frozen v0.9 release remains unchanged.
 
 ## What IDR demonstrates
 

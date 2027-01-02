@@ -1,4 +1,4 @@
-"""Loopback-only HTTP prototype. One resident model, bounded queue and batch."""
+"""Bounded HTTP model-serving prototype; loopback unless explicitly enabled."""
 import argparse
 import concurrent.futures
 import http.server
@@ -7,6 +7,7 @@ import math
 import os
 import queue
 import select
+import signal
 import subprocess
 import threading
 import time
@@ -88,6 +89,9 @@ class Engine:
             raise RuntimeError("nonfinite inference response")
         return [values[i:i + OUTPUTS] for i in range(0, len(values), OUTPUTS)]
 
+    def alive(self):
+        return self.process.poll() is None
+
     def close(self):
         if self.process.poll() is None:
             self.process.kill()
@@ -116,11 +120,16 @@ class Batcher:
         self.thread = threading.Thread(target=self._run, name="inference-batcher")
         self.thread.start()
 
+    def _available(self):
+        # Called with the lock held. Detect an idle native-child exit as well
+        # as failures observed during inference. No probe consumes a batch slot.
+        return not (self.closed or self.failed) and self.engine.alive()
+
     def submit(self, values):
         row = validate_input(values)
         future = concurrent.futures.Future()
         with self.lock:
-            if self.closed or self.failed:
+            if not self._available():
                 raise RuntimeError("service unavailable")
             try:
                 self.pending.put_nowait((row, future))
@@ -131,7 +140,7 @@ class Batcher:
 
     def snapshot(self):
         with self.lock:
-            return {**self.stats, "ready": not (self.closed or self.failed),
+            return {**self.stats, "ready": self._available(),
                     "pending": self.pending.qsize(), **self.identity}
 
     def _run(self):
@@ -171,10 +180,21 @@ class Batcher:
                 future.set_result({"logits": result, **self.identity,
                                    "batch_size": len(batch)})
 
-    def close(self):
+    def begin_shutdown(self):
+        # Stop admission immediately, discard queued (not yet executing) work.
+        # At most the batch already taken by the worker can finish.
         with self.lock:
             self.closed = True
             self.stop.set()
+            while True:
+                try:
+                    _, future = self.pending.get_nowait()
+                except queue.Empty:
+                    break
+                future.set_exception(RuntimeError("service shutting down"))
+
+    def close(self):
+        self.begin_shutdown()
         self.thread.join()
         self.engine.close()
 
@@ -265,12 +285,17 @@ def main():
     model.add_argument("--checkpoint")
     parser.add_argument("--checkpoint-sha256")
     parser.add_argument("--port", type=int, default=8081)
+    parser.add_argument("--listen-address", choices=["127.0.0.1", "0.0.0.0"],
+                        default="127.0.0.1",
+                        help="non-loopback serving requires an explicit pinned checkpoint")
     parser.add_argument("--capacity", type=int, default=64)
     parser.add_argument("--max-batch", type=int, default=8)
     parser.add_argument("--wait-ms", type=int, default=5)
     args = parser.parse_args()
     if (args.checkpoint is None) != (args.checkpoint_sha256 is None):
         parser.error("--checkpoint and --checkpoint-sha256 must be provided together")
+    if args.listen_address != "127.0.0.1" and args.checkpoint is None:
+        parser.error("non-loopback serving requires a pinned checkpoint")
     seed = 42 if args.seed is None else args.seed
     if not 0 <= seed <= 0xffffffff:
         parser.error("seed outside uint32 range")
@@ -290,9 +315,33 @@ def main():
         engine.close()
         raise
     try:
-        with Server(("127.0.0.1", args.port), batcher) as server:
-            print(f"READY HTTP 127.0.0.1:{server.server_port} backend={args.backend}", flush=True)
-            server.serve_forever()
+        with Server((args.listen_address, args.port), batcher) as server:
+            # A signal handler must not call shutdown() from serve_forever's
+            # thread. Signal only; let a separate thread close admission and
+            # stop HTTP service while the active inference finishes.
+            stopping = threading.Event()
+
+            def handle_signal(signum, frame):
+                stopping.set()
+
+            def stop_server():
+                stopping.wait()
+                batcher.begin_shutdown()
+                server.shutdown()
+
+            previous = {sig: signal.signal(sig, handle_signal)
+                        for sig in (signal.SIGTERM, signal.SIGINT)}
+            stopper = threading.Thread(target=stop_server, daemon=True)
+            stopper.start()
+            try:
+                print(f"READY HTTP {args.listen_address}:{server.server_port} backend={args.backend}",
+                      flush=True)
+                server.serve_forever()
+            finally:
+                stopping.set()
+                stopper.join()
+                for sig, handler in previous.items():
+                    signal.signal(sig, handler)
     except KeyboardInterrupt:
         pass
     finally:

@@ -1,0 +1,23 @@
+backend: cpu
+replicas: 1
+image:
+  reference: idr-inference:phase7f-cpu
+  pullPolicy: IfNotPresent
+checkpoint:
+  # An existing, immutable ConfigMap in the release namespace; no seed fallback.
+  configMap: ""
+  sha256: ""
+limits:
+  capacity: 64
+  maxBatch: 8
+  waitMs: 5
+  gpuBudgetBytes: 23840
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: "1"
+    memory: 256Mi
+# Restrict ingress to Pods in the same namespace where the CNI enforces policy.
+# No external Service, Ingress, credentials, authentication or TLS are provided.

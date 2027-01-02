@@ -755,3 +755,11 @@ test-phase7e-cpu: inference
 
 test-phase7e-native: inference-cuda
 	python3 inference/test_checkpoint.py --binary $(BUILD)/idr-inference-cuda --backend cuda
+
+# Phase 7F: pinned network serving lifecycle; same probe logic on CPU/CUDA.
+.PHONY: test-phase7f-cpu test-phase7f-native
+test-phase7f-cpu: inference
+	python3 inference/test_serving.py --binary $(BUILD)/idr-inference --backend cpu
+
+test-phase7f-native: inference-cuda
+	python3 inference/test_serving.py --binary $(BUILD)/idr-inference-cuda --backend cuda
