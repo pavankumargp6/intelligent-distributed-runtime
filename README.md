@@ -9,7 +9,7 @@
 |---|---|---|
 | Default runtime | v0.8.0 — C/POSIX systems demonstration | Source and usage below |
 | Heterogeneous research | v0.9.0-research.1 — experimental software pre-release; manuscript draft | [Release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1) |
-| Cloud-native AI | v1.0 development — Phase 7F complete (6/6 CI jobs) | [Development branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/development/cloud-native-ai-v1.0) |
+| Cloud-native AI | v1.0 development — Phase 7F CI verified (6/6); Phase 7G candidate tested | [Development branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/development/cloud-native-ai-v1.0) |
 
 ## Cloud-native AI infrastructure — v1.0 development
 
@@ -25,6 +25,9 @@ into the default runtime or the frozen research release.
 | 7D | Persistent FP32 CPU/CUDA inference, resident model weights, bounded batching, HTTP endpoints and backpressure | [Inference guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/INFERENCE.md) |
 | 7E | SHA-256-pinned FP32 model checkpoints, bounded artifact validation, CPU/CUDA loading and model identity in HTTP responses | [Checkpoint guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/MODEL_CHECKPOINT.md) |
 | 7F | Kubernetes-native inference, immutable checkpoint ConfigMaps, health probes, model rollout/rollback and engine recovery | [Inference deployment guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/INFERENCE_KUBERNETES.md) |
+| 7G (candidate) | Deadline-aware dynamic FIFO batching, queue backpressure, request expiry and batch accounting | Development branch integration and CI pending |
+
+**Phase 7G candidate validation:** Full inherited CPU regressions, 25/25 focused inference tests locally (also under combined ASan/UBSan, leak detection disabled), seven Helm checks, real Kubernetes API admission and operator integration passed. Google Colab passed 14/14 focused gates including 25/25 CPU and 25/25 physical Tesla T4 inference tests. Across local CPU, Colab CPU and Colab T4, 72 benchmark cells verified 9,216 rows. On the T4 burst fixture the median cell P95 was 3.976 ms for singleton versus 1.756 ms for dynamic batching, but paced P95 worsened from 0.380 to 2.473 ms. These fixed-load, non-HTTP measurements on a small FP32 fixture do not establish general performance superiority. This is candidate evidence; Phase 7G integration CI, fresh Docker/kind lifecycle and physical Kubernetes GPU allocation are not yet verified. The research manuscript remains an unpublished working draft.
 
 **Phase 7F validation:** [All six GitHub Actions jobs passed](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53249719460) on commit [`008ab7e`](https://github.com/pavankumargp6/intelligent-distributed-runtime/commit/008ab7e8f368cf0906094b56925b5163faed31be), including real CPU kind inference deployment, checkpoint rollout/rollback, engine and Pod recovery, GPU-unschedulable negative control, and CPU/CUDA image compilation. Focused inference suites passed 17/17 locally (also 17/17 with ASan/UBSan, leak detection disabled), 17/17 on Colab CPU and 17/17 on physical Tesla T4 (CUDA 13.0). Live GPU allocation inside Kubernetes has not been validated; the CUDA execution tests ran outside Kubernetes. See the [Phase 7F validation ledger](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/PHASE7F_VALIDATION.md).
 
