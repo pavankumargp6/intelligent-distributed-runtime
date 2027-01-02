@@ -9,14 +9,14 @@ IDR combines authenticated task submission, write-ahead-log (WAL)
 recovery, worker leases, cost-aware scheduling, optional native CUDA
 execution, and reproducible performance evaluation.
 
-> **Published research preview: [v0.9.0-research.1](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1).**
+> **Research software pre-release: [v0.9.0-research.1](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1).**
 > Experimental source-only pre-release, tagged at commit
 > `29d8285087a0e00121053b8371f4c4b07a1fede6`.
 > Not a production scheduler or a stable v0.9.0 release.
 > The original v0.8.0 code line on `main` remains separate.
 
-[Download the research release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1)
-· [Working paper (PDF)](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/IDR_Research_Preprint.pdf)
+[Download the research software pre-release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1)
+· [Working manuscript draft (PDF)](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/IDR_Research_Preprint.pdf)
 · [Final quality audit](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/RELEASE_AUDIT.md)
 · [Tag validation](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/TAG_VALIDATION.md)
 · [Reproduce the evidence](research/RELEASE_NOTES.md#reproduce)
@@ -35,9 +35,10 @@ execution, and reproducible performance evaluation.
 - The final audit retains report-only analyzer findings and explains
   the limitations; no fresh GPU run was performed for the release commit.
 
-The tagged release is the reproducible snapshot. The working paper has
-not undergone formal peer review; no DOI or external preprint
-publication is claimed here.
+The tagged software pre-release is the reproducible snapshot. The research
+manuscript is a working draft, not a formal publication. The draft PDF is
+included with the software pre-release; no journal, conference, or external
+preprint publication is claimed.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
@@ -206,8 +207,11 @@ combined ASan/UBSan, leak detection disabled), 17/17 on Colab CPU and
 a real Kubernetes 1.32 API server accepted both chart variants and
 restricted Pod specifications, and rejected mutation of an immutable
 checkpoint. Full inherited CPU regressions and frozen research replay
-passed. The new sixth CI job is required to exercise actual CPU kind
-rollout/rollback/recovery and the GPU scheduling negative control.
+passed. The [Phase 7F cloud-native CI run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53249719460)
+passed all six jobs on commit [`008ab7e`](https://github.com/pavankumargp6/intelligent-distributed-runtime/commit/008ab7e8f368cf0906094b56925b5163faed31be),
+including actual CPU kind inference deployment, checkpoint rollout/rollback,
+engine and Pod recovery, the GPU-unschedulable negative control, and
+CPU/CUDA image compilation.
 No fresh all-scheduler CUDA audit, physical GPU Kubernetes execution,
 production model quality, or performance improvement is claimed.
 The service is unauthenticated and internal-only; network policy
