@@ -1,0 +1,14 @@
+{
+  "Makefile": "1e6a893c6e0286812e3f462b80b8c36764afc72d7bddc65bdb8b6ee95f966bef",
+  "VERSION": "21dd7d0ca3e978e7c6c6ef94292a6553dd39e7f34e7bbeb0ad0093ebfa52d182",
+  "inference/checkpoint.py": "93d6e91c6af6869d1fa69872c0589af9d33e7b7ed532ee548e76dd87da1a9843",
+  "inference/engine.cpp": "6b7a3e204cf96490f183c2be5d53235bbcae9cabd6e8d6f99b47e7e42fa259da",
+  "inference/metrics.py": "12d4c8a4015df607a3f4a9775aae80fa29080880a4aeb21b45b24dafa6471a82",
+  "inference/service.py": "6b52f5bd6bc1d0bc252a8166aa7f9807098ad2644443d918c5954be5ae22e0f1",
+  "inference/test_batching.py": "369f4ec25ed43c92a0261e3534e59a739ed991617b1b4d950757dc053cd1cb3e",
+  "inference/test_checkpoint.py": "a29fb360a95e112a755cc94544418d60081e2f5237705ef96d7a122fcce1689b",
+  "inference/test_inference.py": "fe15ae3a4bc8411591ea4d270c6309adb875c5c2a5c6803c75b186d2ef0c77a0",
+  "inference/test_metrics.py": "8ab32783e07a3324bfdd91f0b7b9cccf1b7bbdc9d9d288fbee9a12a3c84d2f9e",
+  "inference/test_serving.py": "1ef473ee28102cf9bdf0bbb3a43e356ea6944fa17d8649bbd06309e55eab1562",
+  "packaging/Dockerfile.inference": "2fa5298ac5d2bb487e108d5ae4a7faf0923325796388091e53d00dc035c63332"
+}

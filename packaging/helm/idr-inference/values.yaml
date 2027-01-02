@@ -1,7 +1,7 @@
 backend: cpu
 replicas: 1
 image:
-  reference: idr-inference:phase7g-cpu
+  reference: idr-inference:phase7h-cpu
   pullPolicy: IfNotPresent
 checkpoint:
   # An existing, immutable ConfigMap in the release namespace; no seed fallback.
@@ -22,3 +22,15 @@ resources:
     memory: 256Mi
 # Restrict ingress to Pods in the same namespace where the CNI enforces policy.
 # No external Service, Ingress, credentials, authentication or TLS are provided.
+
+# Scrape hints only; configure a per-Pod Prometheus discovery job separately.
+metrics:
+  scrapeAnnotations: false
+# CPU only; metrics-server for cpu, custom.metrics.k8s.io adapter for queue.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  metric: cpu
+  cpuUtilization: 65
+  queueAverage: 8

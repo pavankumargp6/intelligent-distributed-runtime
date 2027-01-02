@@ -136,3 +136,10 @@ model replacement, rollback, native-child liveness recovery, Pod
 replacement and GPU-unschedulable negative control. It does not require
 or demonstrate actual GPU scheduling. See [the validation ledger](PHASE7F_VALIDATION.md)
 for executed versus pending gates.
+
+## Phase 7H observability extension
+
+The inference listener also exposes `/metrics`. The chart has optional
+per-Pod scrape annotations and CPU-only HPA. See
+[INFERENCE_OBSERVABILITY.md](INFERENCE_OBSERVABILITY.md) for exact semantics,
+dependency requirements and limitations.

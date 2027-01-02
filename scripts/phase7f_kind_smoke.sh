@@ -212,3 +212,18 @@ done
 test "$seen" -eq 1
 echo "PASS no GPU resource: GPU pod unschedulable, no fake execution"
 echo "PASS Phase 7F CPU kind rollout/recovery and GPU scheduling negative control"
+# Separate opt-in HPA release; no metrics-server or custom adapter is installed.
+# Validate object lifecycle and actual per-Pod scrape, not metric-driven scaling.
+helm upgrade --install idr-serve-hpa "$chart" "${common[@]}" "${pin_a[@]}" \
+    --set autoscaling.enabled=true,autoscaling.metric=cpu,metrics.scrapeAnnotations=true --wait --timeout 4m
+kubectl -n "$ns" get hpa idr-serve-hpa -o json | python3 -c 'import json,sys
+s=json.load(sys.stdin)["spec"]
+assert s["scaleTargetRef"]["name"]=="idr-serve-hpa" and s["minReplicas"]==1 and s["maxReplicas"]==4
+assert s["metrics"][0]["resource"]["name"]=="cpu"'
+kubectl -n "$ns" exec deployment/idr-serve-hpa -- python3 -c 'import urllib.request
+with urllib.request.urlopen("http://127.0.0.1:8081/metrics",timeout=5) as r:
+    body=r.read().decode()
+assert "idr_inference_ready 1\n" in body and "idr_inference_pending_requests 0\n" in body'
+helm uninstall idr-serve-hpa --namespace "$ns"
+if kubectl -n "$ns" get hpa idr-serve-hpa >/dev/null 2>&1; then exit 1; fi
+echo "PASS CPU HPA lifecycle and per-Pod metrics; no live scaling claim"

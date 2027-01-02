@@ -5,7 +5,9 @@ metadata:
   labels:
     {{- include "idr-inference.selector" . | nindent 4 }}
 spec:
+  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicas }}
+  {{- end }}
   revisionHistoryLimit: 3
   progressDeadlineSeconds: 120
   minReadySeconds: 2
@@ -27,6 +29,11 @@ spec:
         {{- include "idr-inference.selector" . | nindent 8 }}
       annotations:
         idr.example/model-sha256: {{ .Values.checkpoint.sha256 | quote }}
+        {{- if .Values.metrics.scrapeAnnotations }}
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "8081"
+        {{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false

@@ -15,6 +15,7 @@ import threading
 import time
 
 from checkpoint import load_checkpoint
+from metrics import Histogram, render
 
 INPUTS, OUTPUTS, MAX_BATCH = 32, 8, 32
 ARENA_BYTES = 23840
@@ -146,6 +147,7 @@ class Batcher:
                       "failed_requests": 0, "cancelled": 0, "shutdown_discarded": 0,
                       "queue_us_total": 0, "queue_us_max": 0, "engine_us_total": 0}
         self.batch_sizes = [0] * (max_batch + 1)
+        self.histograms = {key: Histogram() for key in ("queue", "engine", "success")}
         self.thread = threading.Thread(target=self._run, name="inference-batcher")
         self.thread.start()
 
@@ -199,13 +201,22 @@ class Batcher:
             self._reject(expired, DeadlineExceeded("expired before dispatch"))
         return future
 
+    def _snapshot_locked(self):
+        return {**self.stats, "ready": self._available(),
+                "pending": len(self.pending), "in_flight": self.in_flight,
+                "capacity": self.capacity, "batch_limit": self.max_batch,
+                "wait_ms": round(self.wait * 1000), "deadline_ms": self.deadline_ms,
+                "batch_sizes": self.batch_sizes[1:], **self.identity}
+
     def snapshot(self):
         with self.cv:
-            return {**self.stats, "ready": self._available(),
-                    "pending": len(self.pending), "in_flight": self.in_flight,
-                    "capacity": self.capacity, "batch_limit": self.max_batch,
-                    "wait_ms": round(self.wait * 1000), "deadline_ms": self.deadline_ms,
-                    "batch_sizes": self.batch_sizes[1:], **self.identity}
+            return self._snapshot_locked()
+
+    def prometheus(self):
+        with self.cv:
+            stats = self._snapshot_locked()
+            histograms = {key: value.snapshot() for key, value in self.histograms.items()}
+        return render(stats, histograms)
 
     def _drain(self, counter):
         """Under cv: remove queued requests and classify their terminal outcomes."""
@@ -253,6 +264,8 @@ class Batcher:
                         self.stats["max_batch"] = max(self.stats["max_batch"], len(batch))
                         self.batch_sizes[len(batch)] += 1
                         waits = [int((now - req.admitted) * 1e6) for req in batch]
+                        for wait_us in waits:
+                            self.histograms["queue"].observe(wait_us)
                         self.stats["queue_us_total"] += sum(waits)
                         self.stats["queue_us_max"] = max(self.stats["queue_us_max"], max(waits))
             self._reject(expired, DeadlineExceeded("expired before dispatch"))
@@ -268,7 +281,9 @@ class Batcher:
                     self.failed = True
                     self.in_flight = 0
                     self.stats["failed_requests"] += len(batch)
-                    self.stats["engine_us_total"] += int((time.monotonic() - start) * 1e6)
+                    elapsed = int((time.monotonic() - start) * 1e6)
+                    self.stats["engine_us_total"] += elapsed
+                    self.histograms["engine"].observe(elapsed)
                     queued = self._drain("failed_requests")
                 self._reject([req.future for req in batch], RuntimeError("engine failure: " + str(exc)))
                 self._reject(queued, RuntimeError("service unavailable"))
@@ -276,10 +291,15 @@ class Batcher:
             finished = time.monotonic()
             with self.cv:
                 self.in_flight = 0
-                self.stats["engine_us_total"] += int((finished - start) * 1e6)
+                elapsed = int((finished - start) * 1e6)
+                self.stats["engine_us_total"] += elapsed
+                self.histograms["engine"].observe(elapsed)
                 late = [req.future.deadline <= finished for req in batch]
                 self.stats["expired_after_dispatch"] += sum(late)
                 self.stats["requests"] += len(batch) - sum(late)
+                for req, is_late in zip(batch, late):
+                    if not is_late:
+                        self.histograms["success"].observe(int((finished - req.admitted) * 1e6))
             for req, result, is_late in zip(batch, results, late):
                 if is_late:
                     req.future.set_exception(DeadlineExceeded("expired during execution"))
@@ -335,8 +355,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def respond(self, status, obj):
         data = json.dumps(obj, allow_nan=False, separators=(",", ":")).encode()
+        self.respond_bytes(status, data, "application/json")
+
+    def respond_bytes(self, status, data, content_type):
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Connection", "close")
         self.end_headers()
@@ -346,6 +369,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/health":
             status = self.server.batcher.snapshot()
             self.respond(200 if status["ready"] else 503, status)
+        elif self.path == "/metrics":
+            self.respond_bytes(200, self.server.batcher.prometheus().encode("ascii"),
+                               "text/plain; version=0.0.4; charset=utf-8")
         else:
             self.respond(404, {"error": "not found"})
 

@@ -42,7 +42,7 @@ preprint publication is claimed.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
-## Cloud-native development — Phases 7A–7G
+## Cloud-native development — Phases 7A–7H
 
 This experimental **v1.0 development branch** adds Kubernetes
 packaging on top of the existing researched runtime. The v0.9 research
@@ -236,16 +236,40 @@ verified 9,216 rows. On the T4 burst fixture, median cell P95 was
 3.976 ms (singleton) versus 1.756 ms (dynamic); the paced fixture
 regressed from 0.380 to 2.473 ms. This is a fixed-load, non-HTTP,
 small-model comparison, not peak throughput or universal speedup.
-Fresh GitHub Actions, Docker/kind and GPU Kubernetes execution on this
-candidate have not yet been verified. The frozen v0.9 research
-software pre-release and unpublished manuscript remain unchanged.
+The [Phase 7G GitHub Actions run](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53283362098) passed all six jobs on `1e4aad0`, including CPU Docker/kind lifecycle, operator integration and CUDA image compilation. GPU execution inside Kubernetes remains unverified.
+
+### Phase 7H: Inference observability and CPU autoscaling
+
+- Read-only Prometheus text metrics for admitted, dispatched and terminal
+  requests, queue/in-flight gauges, exact batch sizes and fixed-bucket
+  latency histograms. Scrapes do not enqueue work or expose features or model digests.
+- Per-Pod scrape hints, a Prometheus discovery example, a Grafana
+  dashboard configuration and optional CPU-only HPA with bounded replica
+  range and scale-down stabilization. CPU resource or per-Pod pending
+  queue metrics require an installed metrics-server or custom metrics adapter.
+- [Observability guide](docs/INFERENCE_OBSERVABILITY.md) ·
+  [Phase 7H validation ledger](docs/PHASE7H_VALIDATION.md).
+
+All 14 focused Google Colab gates passed: 30/30 inference tests each
+for CPU and physical Tesla T4 (CUDA 13.0), including five new metrics
+checks and 64 independently checked HTTP rows per backend. The metrics
+and HPA contract tests include deterministic queue/failure controls,
+real Helm rendering and Kubernetes API admission. All 22 local command
+gates passed, including full regression, bounded sanitizer suites, and
+operator integration. A separate native T4 audit passed all 16 gates
+(13 native test targets plus hardware/toolchain/build), including both
+strict adaptive concurrency replays with their unchanged acceptance rules.
+Fresh Phase 7H GitHub Actions and actual Docker/kind lifecycle remain pending. No
+live metric-driven scaling, Grafana deployment, physical Kubernetes GPU
+allocation or performance improvement is claimed. The frozen v0.9
+research software pre-release and unpublished manuscript remain unchanged.
 
 ## What IDR demonstrates
 
 - **Cloud-native AI infrastructure:** Helm deployment, durable coordinator
   recovery, Go Kubernetes operator, optional NVIDIA GPU workers, and a
-  separate bounded CPU/CUDA inference service with digest-pinned checkpoints
-  and deadline-aware dynamic batching.
+  separate bounded CPU/CUDA inference service with digest-pinned checkpoints,
+  deadline-aware dynamic batching, bounded inference telemetry and optional CPU-only autoscaling.
 - **Linux systems:** sockets, framed TCP, `poll`, `fork/execvp`, durable
   acknowledgments, WAL 2.0, crash recovery, and explicit uncertain outcomes.
 - **Heterogeneous dispatch:** native CPU/CUDA workloads, capability and

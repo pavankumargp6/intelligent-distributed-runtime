@@ -771,3 +771,11 @@ test-phase7g-cpu: inference
 
 test-phase7g-native: inference-cuda
 	python3 inference/test_batching.py --binary $(BUILD)/idr-inference-cuda --backend cuda
+
+# Phase 7H: bounded Prometheus metrics on actual native inference.
+.PHONY: test-phase7h-cpu test-phase7h-native
+test-phase7h-cpu: inference
+	python3 inference/test_metrics.py --binary $(BUILD)/idr-inference --backend cpu
+
+test-phase7h-native: inference-cuda
+	python3 inference/test_metrics.py --binary $(BUILD)/idr-inference-cuda --backend cuda

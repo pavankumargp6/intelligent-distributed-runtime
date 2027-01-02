@@ -1,0 +1,51 @@
+{{- if .Values.autoscaling.enabled }}
+{{- if ne .Values.backend "cpu" }}
+{{- fail "autoscaling is CPU-only; CUDA replicas must be explicitly provisioned" }}
+{{- end }}
+{{- if gt (int .Values.autoscaling.minReplicas) (int .Values.autoscaling.maxReplicas) }}
+{{- fail "autoscaling.minReplicas must not exceed maxReplicas" }}
+{{- end }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "idr-inference.name" . }}
+  labels:
+    {{- include "idr-inference.selector" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "idr-inference.name" . }}
+  minReplicas: {{ .Values.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+  metrics:
+    {{- if eq .Values.autoscaling.metric "cpu" }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.autoscaling.cpuUtilization }}
+    {{- else }}
+    - type: Pods
+      pods:
+        metric:
+          name: idr_inference_pending_requests
+        target:
+          type: AverageValue
+          averageValue: {{ .Values.autoscaling.queueAverage | quote }}
+    {{- end }}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+{{- end }}

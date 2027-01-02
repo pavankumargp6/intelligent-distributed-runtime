@@ -66,3 +66,8 @@ print(json.dumps({"apiVersion":"v1","kind":"Pod","metadata":{"name":d["metadata"
 PY
 done
 echo "PASS API-server accepted both chart variants and their restricted Pod specs; rejected immutable mutation"
+for metric in cpu queue; do
+    "$helm" template "audit-hpa-$metric" packaging/helm/idr-inference --namespace idr-phase7f --set "autoscaling.enabled=true,autoscaling.metric=$metric,metrics.scrapeAnnotations=true" --set-string checkpoint.configMap=model-a --set-string "checkpoint.sha256=$digest" >"$tmp/hpa-$metric.yaml"
+    k -n idr-phase7f apply --dry-run=server -f "$tmp/hpa-$metric.yaml"
+done
+echo "PASS actual API server accepted both autoscaling/v2 HPA variants (no metrics controller)"

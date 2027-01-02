@@ -1,0 +1,12 @@
+# Append to Prometheus Adapter's rules configuration; not a standalone manifest.
+seriesQuery: 'idr_inference_pending_requests{job="idr-inference",namespace!="",pod!=""}'
+resources:
+  overrides:
+    namespace:
+      resource: namespace
+    pod:
+      resource: pod
+name:
+  matches: '^idr_inference_pending_requests$'
+  as: idr_inference_pending_requests
+metricsQuery: 'max(<<.Series>>{job="idr-inference",<<.LabelMatchers>>}) by (<<.GroupBy>>)'

@@ -1,0 +1,294 @@
+{
+  "title": "IDR inference",
+  "uid": "idr-inference-7h",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus"
+      },
+      {
+        "name": "namespace",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": "label_values(idr_inference_ready{job=\"idr-inference\"}, namespace)",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Ready pods",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(idr_inference_ready{job=\"idr-inference\",namespace=~\"$namespace\"})",
+          "legendFormat": "Ready"
+        },
+        {
+          "refId": "B",
+          "expr": "count(idr_inference_ready{job=\"idr-inference\",namespace=~\"$namespace\"})",
+          "legendFormat": "Scraped"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Queue occupancy",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(idr_inference_pending_requests{job=\"idr-inference\",namespace=~\"$namespace\"})",
+          "legendFormat": "Pending"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(idr_inference_queue_capacity{job=\"idr-inference\",namespace=~\"$namespace\"})",
+          "legendFormat": "Capacity"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(idr_inference_in_flight_requests{job=\"idr-inference\",namespace=~\"$namespace\"})",
+          "legendFormat": "Active"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Request rates",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(idr_inference_accepted_requests_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "Admitted"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(idr_inference_completed_requests_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "Completed"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(idr_inference_queue_rejections_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "Rejected"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Terminal failures and expiry",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(idr_inference_failed_requests_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "failed_requests_total"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(idr_inference_expired_before_dispatch_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "expired_before_dispatch_total"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(idr_inference_expired_after_dispatch_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "expired_after_dispatch_total"
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(idr_inference_cancelled_requests_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "cancelled_requests_total"
+        },
+        {
+          "refId": "E",
+          "expr": "sum(rate(idr_inference_shutdown_discarded_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "shutdown_discarded_total"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Successful request duration",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(idr_inference_successful_request_seconds_bucket{job=\"idr-inference\",namespace=~\"$namespace\"}[5m])))",
+          "legendFormat": "P50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(idr_inference_successful_request_seconds_bucket{job=\"idr-inference\",namespace=~\"$namespace\"}[5m])))",
+          "legendFormat": "P95"
+        },
+        {
+          "refId": "C",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(idr_inference_successful_request_seconds_bucket{job=\"idr-inference\",namespace=~\"$namespace\"}[5m])))",
+          "legendFormat": "P99"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Queue / native RPC P95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(idr_inference_queue_wait_seconds_bucket{job=\"idr-inference\",namespace=~\"$namespace\"}[5m])))",
+          "legendFormat": "Queue"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(idr_inference_engine_rpc_seconds_bucket{job=\"idr-inference\",namespace=~\"$namespace\"}[5m])))",
+          "legendFormat": "RPC"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Native batch attempts by size",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (size) (rate(idr_inference_batches_by_size_total{job=\"idr-inference\",namespace=~\"$namespace\"}[5m]))",
+          "legendFormat": "Size {{size}}"
+        }
+      ]
+    }
+  ]
+}
