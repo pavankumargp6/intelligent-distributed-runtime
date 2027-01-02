@@ -8,8 +8,8 @@
 | Track | Status | Starting point |
 |---|---|---|
 | Default runtime | v0.8.0 — C/POSIX systems demonstration | Source and usage below |
-| Heterogeneous research | v0.9.0-research.1 — published research preview | [Release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1) |
-| Cloud-native AI | v1.0 development — Phase 7E published (13/13 physical GPU gates) | [Development branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/development/cloud-native-ai-v1.0) |
+| Heterogeneous research | v0.9.0-research.1 — experimental software pre-release; manuscript draft | [Release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1) |
+| Cloud-native AI | v1.0 development — Phase 7F complete (6/6 CI jobs) | [Development branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/development/cloud-native-ai-v1.0) |
 
 ## Cloud-native AI infrastructure — v1.0 development
 
@@ -24,8 +24,11 @@ into the default runtime or the frozen research release.
 | 7C | Optional NVIDIA GPU worker pool, device probing and bounded CUDA admission | [GPU deployment guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/GPU_KUBERNETES.md) |
 | 7D | Persistent FP32 CPU/CUDA inference, resident model weights, bounded batching, HTTP endpoints and backpressure | [Inference guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/INFERENCE.md) |
 | 7E | SHA-256-pinned FP32 model checkpoints, bounded artifact validation, CPU/CUDA loading and model identity in HTTP responses | [Checkpoint guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/MODEL_CHECKPOINT.md) |
+| 7F | Kubernetes-native inference, immutable checkpoint ConfigMaps, health probes, model rollout/rollback and engine recovery | [Inference deployment guide](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/INFERENCE_KUBERNETES.md) |
 
-**Phase 7E validation:** Published in commit [`bde0ead`](https://github.com/pavankumargp6/intelligent-distributed-runtime/commit/bde0ead09d519ee4085ff245a4d7ec3e3a8123d3). Phase 7D and 7E inference suites passed 24/24 focused tests across Colab CPU and physical Tesla T4 (CUDA 13.0); each checkpoint backend verified 86 independent-reference rows and 32 loopback HTTP requests. The complete inherited physical GPU audit passed 13/13 gates on the tested candidate, including both strict adaptive replays, without relaxing the criteria. Local full CPU regression, sanitizer checks (leak detection disabled), Go/Kubernetes API-server tests and frozen research replay passed. Published-commit CI: [Cloud-native Phase 7A–7E](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53183705914). See the [Phase 7E validation ledger](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/PHASE7E_VALIDATION.md) for evidence and limitations. This is a fixed-shape model-serving prototype, not a general pretrained-model platform or production benchmark. Live GPU Kubernetes allocation is not yet validated.
+**Phase 7F validation:** [All six GitHub Actions jobs passed](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53249719460) on commit [`008ab7e`](https://github.com/pavankumargp6/intelligent-distributed-runtime/commit/008ab7e8f368cf0906094b56925b5163faed31be), including real CPU kind inference deployment, checkpoint rollout/rollback, engine and Pod recovery, GPU-unschedulable negative control, and CPU/CUDA image compilation. Focused inference suites passed 17/17 locally (also 17/17 with ASan/UBSan, leak detection disabled), 17/17 on Colab CPU and 17/17 on physical Tesla T4 (CUDA 13.0). Live GPU allocation inside Kubernetes has not been validated; the CUDA execution tests ran outside Kubernetes. See the [Phase 7F validation ledger](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/PHASE7F_VALIDATION.md).
+
+**Phase 7E validation:** Recorded at commit [`bde0ead`](https://github.com/pavankumargp6/intelligent-distributed-runtime/commit/bde0ead09d519ee4085ff245a4d7ec3e3a8123d3). Phase 7D and 7E inference suites passed 24/24 focused tests across Colab CPU and physical Tesla T4 (CUDA 13.0); each checkpoint backend verified 86 independent-reference rows and 32 loopback HTTP requests. The complete inherited physical GPU audit passed 13/13 gates on the tested candidate, including both strict adaptive replays, without relaxing the criteria. Local full CPU regression, sanitizer checks (leak detection disabled), Go/Kubernetes API-server tests and frozen research replay passed. Commit-specific CI: [Cloud-native Phase 7A–7E](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53183705914). See the [Phase 7E validation ledger](https://github.com/pavankumargp6/intelligent-distributed-runtime/blob/development/cloud-native-ai-v1.0/docs/PHASE7E_VALIDATION.md) for evidence and limitations. This is a fixed-shape model-serving prototype, not a general pretrained-model platform or production benchmark. Live GPU Kubernetes allocation is not yet validated.
 
 **Phase 7D validation:** [GitHub Actions — all five jobs passed](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/53139896811)
 on commit [`0defd00`](https://github.com/pavankumargp6/intelligent-distributed-runtime/commit/0defd005ee8548ca83b1a3e16a654df11ac074f6),
@@ -51,12 +54,12 @@ To try the inference CPU tests, use the development branch:
 ```bash
 git clone --branch development/cloud-native-ai-v1.0 https://github.com/pavankumargp6/intelligent-distributed-runtime.git
 cd intelligent-distributed-runtime
-make test-phase7d-cpu test-phase7e-cpu
+make test-phase7d-cpu test-phase7e-cpu test-phase7f-cpu
 ```
 
 
 
-## Published research preview — v0.9.0-research.1
+## Research software pre-release — v0.9.0-research.1
 
 IDR's heterogeneous CPU–GPU research track is available as an
 **experimental, source-only pre-release**. It extends the C/POSIX
@@ -66,7 +69,7 @@ CUDA services.
 
 [Research release](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/tag/v0.9.0-research.1) ·
 [Research branch](https://github.com/pavankumargp6/intelligent-distributed-runtime/tree/research/heterogeneous-runtime-v0.9) ·
-[Working paper (PDF)](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/IDR_Research_Preprint.pdf) ·
+[Working manuscript draft (PDF)](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/IDR_Research_Preprint.pdf) ·
 [Final quality audit](https://github.com/pavankumargp6/intelligent-distributed-runtime/releases/download/v0.9.0-research.1/RELEASE_AUDIT.md) ·
 [Release CI (12/12 passed)](https://github.com/pavankumargp6/intelligent-distributed-runtime/actions/runs/52339863651)
 
@@ -79,7 +82,9 @@ AddressSanitizer and UndefinedBehaviorSanitizer (leak detection disabled).
 Report-only analyzer findings and experimental limitations are retained in
 the audit.
 
-The paper is a working research report, not a peer-reviewed publication.
+The research manuscript is a working draft, not a formal publication.
+The software pre-release and its draft manuscript attachment do not constitute
+publication in a journal, conference, or external preprint archive.
 The versioned tag preserves the audited snapshot; **the v0.8.0 runtime
 described below remains the separate default-branch line**.
 
