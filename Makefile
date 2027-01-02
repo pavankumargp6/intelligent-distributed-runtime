@@ -763,3 +763,11 @@ test-phase7f-cpu: inference
 
 test-phase7f-native: inference-cuda
 	python3 inference/test_serving.py --binary $(BUILD)/idr-inference-cuda --backend cuda
+
+# Phase 7G: deadline-aware dynamic batching and paired inference benchmark.
+.PHONY: test-phase7g-cpu test-phase7g-native
+test-phase7g-cpu: inference
+	python3 inference/test_batching.py --binary $(BUILD)/idr-inference --backend cpu
+
+test-phase7g-native: inference-cuda
+	python3 inference/test_batching.py --binary $(BUILD)/idr-inference-cuda --backend cuda

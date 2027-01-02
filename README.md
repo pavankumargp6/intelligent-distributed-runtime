@@ -42,7 +42,7 @@ preprint publication is claimed.
 
 **AI assistance:** Git history records Codex as the author and pavankumargp6 as the committer of `29d8285` ("Retain worker coverage counters and exercise CPU integration paths"). This statement is limited to the assistance evidenced by that commit; it does not establish the scope of AI assistance elsewhere.
 
-## Cloud-native development — Phases 7A–7F
+## Cloud-native development — Phases 7A–7G
 
 This experimental **v1.0 development branch** adds Kubernetes
 packaging on top of the existing researched runtime. The v0.9 research
@@ -217,11 +217,35 @@ production model quality, or performance improvement is claimed.
 The service is unauthenticated and internal-only; network policy
 depends on CNI enforcement. The frozen v0.9 release remains unchanged.
 
+### Phase 7G: Deadline-aware dynamic inference batching
+
+- Admission-relative deadlines and a bounded FIFO collection window;
+  HTTP 429 on queue saturation and 504 on expiry. Active native work
+  is not preempted; pending expiry, cancellation and shutdown are accounted.
+- Configurable batch/queue/deadline limits in the inference Helm chart,
+  per-batch distribution and service timing counters on `/health`.
+- [Batching guide](docs/INFERENCE_BATCHING.md) ·
+  [Phase 7G validation ledger](docs/PHASE7G_VALIDATION.md).
+
+Full inherited CPU regression, 25/25 focused inference tests locally and
+under combined ASan/UBSan, seven Helm checks, real Kubernetes API
+admission and operator integration passed. All 14 focused Colab gates
+passed, including 25/25 CPU and 25/25 physical Tesla T4 inference tests.
+Across local CPU, Colab CPU and Colab T4, 72 paired benchmark cells
+verified 9,216 rows. On the T4 burst fixture, median cell P95 was
+3.976 ms (singleton) versus 1.756 ms (dynamic); the paced fixture
+regressed from 0.380 to 2.473 ms. This is a fixed-load, non-HTTP,
+small-model comparison, not peak throughput or universal speedup.
+Fresh GitHub Actions, Docker/kind and GPU Kubernetes execution on this
+candidate have not yet been verified. The frozen v0.9 research
+software pre-release and unpublished manuscript remain unchanged.
+
 ## What IDR demonstrates
 
 - **Cloud-native AI infrastructure:** Helm deployment, durable coordinator
   recovery, Go Kubernetes operator, optional NVIDIA GPU workers, and a
-  separate bounded CPU/CUDA inference service with digest-pinned checkpoints.
+  separate bounded CPU/CUDA inference service with digest-pinned checkpoints
+  and deadline-aware dynamic batching.
 - **Linux systems:** sockets, framed TCP, `poll`, `fork/execvp`, durable
   acknowledgments, WAL 2.0, crash recovery, and explicit uncertain outcomes.
 - **Heterogeneous dispatch:** native CPU/CUDA workloads, capability and

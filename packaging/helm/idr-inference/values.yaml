@@ -1,7 +1,7 @@
 backend: cpu
 replicas: 1
 image:
-  reference: idr-inference:phase7f-cpu
+  reference: idr-inference:phase7g-cpu
   pullPolicy: IfNotPresent
 checkpoint:
   # An existing, immutable ConfigMap in the release namespace; no seed fallback.
@@ -11,6 +11,7 @@ limits:
   capacity: 64
   maxBatch: 8
   waitMs: 5
+  deadlineMs: 15000
   gpuBudgetBytes: 23840
 resources:
   requests:

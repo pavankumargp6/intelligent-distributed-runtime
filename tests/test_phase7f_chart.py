@@ -46,6 +46,7 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(args["--checkpoint"], "/model/model.idr")
         self.assertEqual(args["--checkpoint-sha256"], PIN)
         self.assertNotIn("--seed", args)
+        self.assertEqual(args["--deadline-ms"], "15000")
         self.assertEqual(spec["template"]["metadata"]["annotations"]["idr.example/model-sha256"], PIN)
         self.assertEqual(pod["volumes"][0]["configMap"],
                          {"name": "model-a", "optional": False,
@@ -92,6 +93,7 @@ class ChartTests(unittest.TestCase):
         invoke("template", "idr", CHART, valid=False)
         for arg in ("backend=invalid", "replicas=0", "replicas=17",
                     "limits.capacity=257", "limits.maxBatch=33",
+                    "limits.deadlineMs=0", "limits.deadlineMs=15001",
                     "limits.waitMs=51", "limits.gpuBudgetBytes=23839",
                     "checkpoint.sha256=bad", "checkpoint.configMap=bad/name",
                     "image.pullPolicy=Sometimes", "resources.requests.nvidia\\.com/gpu=2"):
@@ -107,6 +109,12 @@ class ChartTests(unittest.TestCase):
         self.assertNotEqual(a["Deployment"]["spec"]["template"],
                             b["Deployment"]["spec"]["template"])
         self.assertEqual(a["Service"]["spec"], b["Service"]["spec"])
+
+    def test_custom_batch_deadline(self):
+        obj = render("--set", "limits.maxBatch=16", "--set", "limits.waitMs=10",
+                     "--set", "limits.deadlineMs=250")
+        args = obj["Deployment"]["spec"]["template"]["spec"]["containers"][0]["args"]
+        self.assertEqual(dict(zip(args[::2], args[1::2]))["--deadline-ms"], "250")
 
     def test_lint(self):
         for backend in ("cpu", "cuda"):

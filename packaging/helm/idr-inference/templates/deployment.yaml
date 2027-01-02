@@ -63,6 +63,8 @@ spec:
             - {{ .Values.limits.maxBatch | quote }}
             - --wait-ms
             - {{ .Values.limits.waitMs | quote }}
+            - --deadline-ms
+            - {{ .Values.limits.deadlineMs | quote }}
           env:
             - name: PYTHONDONTWRITEBYTECODE
               value: "1"

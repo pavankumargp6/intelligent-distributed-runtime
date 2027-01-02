@@ -1,4 +1,4 @@
-name: Cloud-native Phase 7A–7F
+name: Cloud-native Phase 7A–7G
 
 on:
   push:
@@ -23,11 +23,12 @@ jobs:
           make test
           make test-workloads-runtime test-phase5c test-phase6c-auto-cpu
           bash scripts/verify_research.sh
+          python3 scripts/verify_phase7g.py
       - name: Test Kubernetes worker identity adapter
         run: |
           make test-phase7c-cpu
           python3 tests/phase7a_local_smoke.py
-          make test-phase7d-cpu test-phase7e-cpu test-phase7f-cpu
+          make test-phase7d-cpu test-phase7e-cpu test-phase7f-cpu test-phase7g-cpu
       - name: Compile separate CPU inference image
         run: docker build -f packaging/Dockerfile.inference --target cpu -t idr-inference:cpu .
 

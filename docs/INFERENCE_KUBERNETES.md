@@ -1,4 +1,4 @@
-# Kubernetes-native checkpoint-pinned inference (Phase 7F)
+# Kubernetes-native checkpoint-pinned inference (Phases 7F–7G)
 
 The independently deployed inference appliance is separate from the IDR
 coordinator, task workers, WAL and `IDRCluster` operator. It still serves the
@@ -46,9 +46,9 @@ settings before deployment. Use unique immutable ConfigMap names per model.
 
 ```bash
 make inference
-docker build -f packaging/Dockerfile.inference --target cpu -t idr-inference:phase7f-cpu .
+docker build -f packaging/Dockerfile.inference --target cpu -t idr-inference:phase7g-cpu .
 # Push to a trusted registry or load into the intended local cluster.
-# For kind, for example: kind load docker-image idr-inference:phase7f-cpu --name YOUR_CLUSTER
+# For kind, for example: kind load docker-image idr-inference:phase7g-cpu --name YOUR_CLUSTER
 
 # Independently predictable fixture: all matrices zero, output bias 0.125
 python3 -c 'import json; print(json.dumps([0.0]*2624+[0.125]*8))' > model-a.json
@@ -59,7 +59,7 @@ python3 inference/checkpoint_configmap.py --checkpoint model-a.idr --sha256 "$di
   | kubectl -n idr-serving apply -f -
 kubectl -n idr-serving get configmap model-a -o jsonpath='{.immutable}'
 helm upgrade --install idr-serve packaging/helm/idr-inference -n idr-serving \
-  --set-string image.reference=idr-inference:phase7f-cpu \
+  --set-string image.reference=idr-inference:phase7g-cpu \
   --set-string checkpoint.configMap=model-a \
   --set-string checkpoint.sha256="$digest" --wait --timeout 4m
 kubectl -n idr-serving port-forward svc/idr-serve 8081:8081
@@ -78,6 +78,16 @@ immutable ConfigMap from the verified snapshot; the chart references it but
 does not itself enforce immutability on externally created maps. Keep all
 referenced immutable maps and revision history for rollback.
 
+## Dynamic batching (Phase 7G)
+
+Configure `limits.capacity` (pending rows), `limits.maxBatch`,
+`limits.waitMs` and `limits.deadlineMs` (default and ceiling). A client may
+provide an integer `deadline_ms` with its features. The collection window
+starts with the oldest admission; short deadlines trigger immediate dispatch
+within the FIFO head batch. Queue saturation returns HTTP 429; expired
+requests return HTTP 504, without preempting an already executing native
+call. See [batching behavior and evaluation](INFERENCE_BATCHING.md).
+
 ## Model updates and rollback
 
 Generate a new checkpoint with a new filename and immutable ConfigMap name;
@@ -95,7 +105,7 @@ restore a retained revision. A deleted old artifact cannot be restored by Helm.
 
 ## CUDA mode
 
-Build `docker build -f packaging/Dockerfile.inference --target cuda -t idr-inference:phase7f-cuda .`,
+Build `docker build -f packaging/Dockerfile.inference --target cuda -t idr-inference:phase7g-cuda .`,
 then provide the accessible image reference and `--set backend=cuda`.
 Each replica requests and limits one `nvidia.com/gpu`; the node must provide
 a compatible CUDA driver and NVIDIA device plugin. The logical CUDA budget
@@ -109,7 +119,7 @@ serving is tested outside Kubernetes; GPU device-plugin execution is untested.
 ## Tests
 
 ```bash
-make test-phase7d-cpu test-phase7e-cpu test-phase7f-cpu
+make test-phase7d-cpu test-phase7e-cpu test-phase7f-cpu test-phase7g-cpu
 make test-phase7d-native test-phase7e-native test-phase7f-native \
   CUDA_ARCH="-gencode arch=compute_75,code=sm_75 -gencode arch=compute_75,code=compute_75"
 python3 -m pip install PyYAML==6.0.2
